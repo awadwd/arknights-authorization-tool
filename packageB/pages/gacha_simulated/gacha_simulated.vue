@@ -1085,8 +1085,8 @@ export default {
           return 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
           // #endif
         },
-        () => 'https://cdn.jsdelivr.net/gh/awadwd/ArknightsAuthorization_Series-mirror@main/Box_Id.json',
-        () => 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main/Box_Id.json',
+        () => 'https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data@main/Box_Id.json',
+        () => 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
       ];
       let success = false;
       for (const getUrl of sourceUrls) {

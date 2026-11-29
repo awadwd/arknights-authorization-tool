@@ -120,7 +120,7 @@ macos/
 
 ## 安装
 
-从 [Releases](https://github.com/awadwd/Arknights-Authorization-Tool/releases) 下载
+从 [Releases](https://github.com/awadwd/arknights-authorization-tool/releases) 下载
 `AkPassport-x.y.z-macos.zip`，解压出 `方舟通行证谷子查询工具.app`，拖进「应用程序」即可。
 
 > 包名本身是中文的。Finder、桌面、启动台显示的标签取的就是 `.app` 这个文件名，

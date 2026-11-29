@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5173, // 可选，保持与现在一致
     proxy: {
       '/api': {
-        target: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main',
+        target: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       },

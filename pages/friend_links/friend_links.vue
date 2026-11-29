@@ -83,7 +83,7 @@ const FRIEND_LINKS_DATA = [
 		icon: 'https://tvax4.sinaimg.cn/crop.0.0.600.600.180/0071VPLMly8icon0qkud5j30go0gowfn.jpg', title: '明日方舟朝陇山官方账号',content: '通行证上新官方消息渠道',link:'https://weibo.com/u/6441489862',type:0,notice:''
 	},
 	{
-		icon: '/static/github.png', title: '本项目Github数据仓库',content: '通行证数据仓库',link:'https://github.com/awadwd/ArknightsAuthorization_Series-mirror',type:0,notice:'推荐有开发能力的博士们使用~'
+		icon: '/static/github.png', title: '本项目Github数据仓库',content: '通行证数据仓库',link:'https://github.com/awadwd/arknights-authorization-data',type:0,notice:'推荐有开发能力的博士们使用~'
 	},
 ];
 // ============================================

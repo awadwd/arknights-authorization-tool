@@ -19,8 +19,8 @@
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/awadwd/Arknights-Authorization-Tool.git
-cd Arknights-Authorization-Tool
+git clone https://github.com/awadwd/arknights-authorization-tool.git
+cd arknights-authorization-tool
 
 # 2. 安装依赖（如果 package.json 存在）
 npm install
@@ -131,7 +131,7 @@ npm install
 
 ## 数据来源
 
-- 通行证周边数据来源：[awadwd/ArknightsAuthorization-Series-mirror](https://github.com/awadwd/ArknightsAuthorization_Series-mirror)
+- 通行证周边数据来源：[awadwd/arknights-authorization-data](https://github.com/awadwd/arknights-authorization-data)
 - 感谢所有贡献者
 
 ---

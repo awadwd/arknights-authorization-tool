@@ -117,7 +117,7 @@ about: / data: / blob:
 **实际是**：三条边界都卡死 —— 只认固定仓库、只覆盖程序目录、不执行任何远程代码。
 
 **检查阶段**
-- 请求：`GET https://api.github.com/repos/awadwd/Arknights-Authorization-Tool/releases?per_page=10`
+- 请求：`GET https://api.github.com/repos/awadwd/arknights-authorization-tool/releases?per_page=10`
 - 只认**带 Windows 绿色包（名字含 `Win` 的 `.zip`）**的发布——同仓库还有安卓版 `v1.50.43`，版本体系不同，不隔离会永远误报
 - 只读元数据（版本号、说明、下载地址、sha256），不改本机任何设置
 

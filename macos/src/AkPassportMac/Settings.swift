@@ -317,7 +317,7 @@ final class SettingsViewController: NSViewController {
             self?.onNavigate?("packageA/aboutus/aboutus")
         })
         buttons.addArrangedSubview(button("项目主页") { [weak self] in
-            self?.onOpenURL?(URL(string: "https://github.com/awadwd/Arknights-Authorization-Tool")!)
+            self?.onOpenURL?(URL(string: "https://github.com/awadwd/arknights-authorization-tool")!)
         })
 
         let row = NSStackView(views: [nameStack, NSView(), buttons])

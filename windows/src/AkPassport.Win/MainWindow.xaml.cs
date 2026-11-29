@@ -1969,7 +1969,7 @@ public sealed partial class MainWindow : Window
 		try
 		{
 			await Windows.System.Launcher.LaunchUriAsync(
-				new Uri("https://github.com/awadwd/Arknights-Authorization-Tool"));
+				new Uri("https://github.com/awadwd/arknights-authorization-tool"));
 		}
 		catch (Exception ex)
 		{
