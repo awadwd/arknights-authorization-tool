@@ -6,7 +6,7 @@ module.exports = {
         disableHostCheck: true,
         proxy: {
             '/api': {
-                target: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main',
+                target: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main',
                 changeOrigin: true,
                 secure: true,
                 pathRewrite: {

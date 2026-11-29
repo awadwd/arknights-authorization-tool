@@ -16,7 +16,7 @@ internal static class Program
 	internal const string AppName = "方舟通行证谷子查询工具";
 	internal const string ExeName = "AkPassport.Win.exe";
 	internal const string UninstallerName = "卸载.exe";
-	internal const string Publisher = "AkPassport";
+	internal const string Publisher = "Arknights Authorization";
 
 	private const string RegUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AkPassportWin";
 	private const string RegRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -963,7 +963,7 @@ internal static class SetupLog
 
 	internal static string FilePath =>
 		Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-			"AkPassport-setup.log");
+			"ArknightsAuthorization-setup.log");
 
 	internal static void Write(string message)
 	{

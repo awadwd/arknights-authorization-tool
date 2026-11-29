@@ -1825,7 +1825,7 @@ export default {
     // local / custom 不参与网络下载，自动跳过
     buildSourceList(order, primaryUrl) {
       const sources = [];
-      const githubRepo = "awadwd/ArknightsAuthorization_Series-mirror";
+      const githubRepo = "awadwd/arknights-authorization-data";
       const boxFile = "Box_Id.json";
       const gitcodeUrl = "https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/" + boxFile;
       const githubUrl = "https://raw.githubusercontent.com/" + githubRepo + "/main/" + boxFile;

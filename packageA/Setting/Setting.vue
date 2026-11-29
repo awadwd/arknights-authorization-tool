@@ -4173,7 +4173,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main/searchWord.json',
+		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json',
 
 
 
@@ -4181,7 +4181,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-		guessNewBoxUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main/guessNew_Box_Id.json'
+		guessNewBoxUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/guessNew_Box_Id.json'
 
 
 
@@ -4365,7 +4365,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-			characterUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main/Box_Id.json',
+			characterUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
 
 
 
@@ -22089,7 +22089,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 			// 获取搜索词数据源列表
 			getSearchWordSources(primaryUrl) {
 				const sources = [];
-				const githubRepo = 'awadwd/ArknightsAuthorization_Series-mirror';
+				const githubRepo = 'awadwd/arknights-authorization-data';
 				const swFile = 'searchWord.json';
 				if (primaryUrl) sources.push({ name: '知晓云', url: primaryUrl });
 				sources.push({ name: 'GitCode', url: FIXED_SEARCH_URL });
@@ -22156,7 +22156,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 			// 获取预测数据源列表
 			getGuessDataSources(primaryUrl) {
 				const sources = [];
-				const githubRepo = 'awadwd/ArknightsAuthorization_Series-mirror';
+				const githubRepo = 'awadwd/arknights-authorization-data';
 				const gbFile = 'guessNew_Box_Id.json';
 				if (primaryUrl) sources.push({ name: '知晓云', url: primaryUrl });
 				sources.push({ name: 'GitCode', url: FALLBACK_GUESS_URL });

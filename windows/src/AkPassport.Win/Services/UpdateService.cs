@@ -55,8 +55,8 @@ public static class UpdateService
 {
 	// 开源仓库：正式版会发在这里的 Releases
 	public const string Owner = "awadwd";
-	public const string Repo = "Arknights-Authorization-Tool";
-	public const string RepoUrl = "https://github.com/awadwd/Arknights-Authorization-Tool";
+	public const string Repo = "arknights-authorization-tool";
+	public const string RepoUrl = "https://github.com/awadwd/arknights-authorization-tool";
 	public const string ReleasesUrl = RepoUrl + "/releases";
 
 	/// <summary>
@@ -81,7 +81,7 @@ public static class UpdateService
 	{
 		var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
 		// GitHub API 强制要求 User-Agent，缺了直接 403
-		client.DefaultRequestHeaders.UserAgent.ParseAdd("AkPassport-Win/" + CurrentVersion);
+		client.DefaultRequestHeaders.UserAgent.ParseAdd("ArknightsAuthorization-Win/" + CurrentVersion);
 		client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 		return client;
 	}

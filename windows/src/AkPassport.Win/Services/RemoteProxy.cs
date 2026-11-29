@@ -73,7 +73,7 @@ public sealed class RemoteProxy
 	public async Task<ProxyResult> GetAsync(string uri, IEnumerable<KeyValuePair<string, string>>? headers = null)
 	{
 		using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-		request.Headers.TryAddWithoutValidation("User-Agent", "AkPassportWin/1.0");
+		request.Headers.TryAddWithoutValidation("User-Agent", "ArknightsAuthorization/1.0");
 
 		if (headers is not null)
 		{

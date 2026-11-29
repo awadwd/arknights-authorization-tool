@@ -745,7 +745,7 @@ import * as boxDataSync from "@/utils/boxDataSync.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
-		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main/searchWord.json'
+		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json'
 	};
 	
 	// 知晓云配置 - 开源版本clientId为空，商业版请配置知晓云
@@ -2830,7 +2830,7 @@ validateSearchWords(searchWords) {
 					const ds = uni.getStorageSync('dataSource');
 					if (ds === 'local' || ds === 'custom') return sources;
 				} catch (e) { this.logError(e); }
-				const githubRepo = 'awadwd/ArknightsAuthorization_Series-mirror';
+				const githubRepo = 'awadwd/arknights-authorization-data';
 				const boxFile = 'Box_Id.json';
 				
 				// #ifdef H5

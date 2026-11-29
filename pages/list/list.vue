@@ -446,13 +446,13 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 	import { boxCtx, emptyFacets, FACET_GROUPS, optionsOf, optionLabel, matchCharFacets, hasFacets } from "@/utils/avatarPref.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
-		boxIdUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main/Box_Id.json'
+		boxIdUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json'
 	};
 	
 	// 知晓云配置 - 开源版本clientId为空，商业版请配置知晓云
 	const KNOW_CLOUD_CONFIG = {
 		clientId: '21680db9b1362913357c',
-		baseUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthorization_Series-mirror/refs/heads/main',
+		baseUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main',
 		tableNames: {
 			Version: ''          // 开源版本使用 GitHub 直链
 		}
@@ -1293,7 +1293,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					const ds = uni.getStorageSync('dataSource');
 					if (ds === 'local' || ds === 'custom') return sources;
 				} catch (e) { this.logError(e); }
-				const githubRepo = 'awadwd/ArknightsAuthorization_Series-mirror';
+				const githubRepo = 'awadwd/arknights-authorization-data';
 				const boxFile = 'Box_Id.json';
 				
 				// #ifdef H5

@@ -248,17 +248,17 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				// GitHub 开源贡献数据
 				githubRepos: [
 					{
-						full: 'awadwd/Arknights-Authorization-Tool',
-						name: 'Arknights-Authorization-Tool',
+						full: 'awadwd/arknights-authorization-tool',
+						name: 'arknights-authorization-tool',
 						desc: '谷子查询工具主程序仓库',
-						url: 'https://github.com/awadwd/Arknights-Authorization-Tool',
+						url: 'https://github.com/awadwd/arknights-authorization-tool',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					},
 					{
-						full: 'awadwd/ArknightsAuthorization_Series-mirror',
+						full: 'awadwd/arknights-authorization-data',
 						name: 'Series-mirror',
 						desc: '数据仓库（Series 镜像）',
-						url: 'https://github.com/awadwd/ArknightsAuthorization_Series-mirror',
+						url: 'https://github.com/awadwd/arknights-authorization-data',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					}
 				],
@@ -514,11 +514,11 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 			},
 			
 			gotogithubmainrepo() {
-				openLink("https://github.com/awadwd/Arknights-Authorization-Tool");
+				openLink("https://github.com/awadwd/arknights-authorization-tool");
 			},
 			
 			gotogithubdatabaserepo() {
-				openLink("https://github.com/awadwd/ArknightsAuthorization_Series-mirror");
+				openLink("https://github.com/awadwd/arknights-authorization-data");
 			},
 			
 			// 跳转到公告页面（新增方法）

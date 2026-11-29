@@ -5,6 +5,9 @@
 
 基于 UniApp 的明日方舟谷子（周边）通行证查询工具，支持微信小程序、H5、App 多端。
 
+> 英文名统一为 **Arknights Authorization**（与周边盒面印的 ARKNIGHTS AUTHORIZATION 一致）。
+> 不要再使用 `AkPassport` 这类自造缩写；仓库名统一小写 kebab（`arknights-authorization-*`）。
+
 支持查询盲盒/亚克力挂件/立牌等多种周边商品的详细信息、价格与稀有度，并提供「今日宜挂」抽签、「模拟抽卡」等趣味功能。
 
 ---
@@ -19,8 +22,8 @@
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/awadwd/Arknights-Authorization-Tool.git
-cd Arknights-Authorization-Tool
+git clone https://github.com/awadwd/arknights-authorization-tool.git
+cd arknights-authorization-tool
 
 # 2. 安装依赖（如果 package.json 存在）
 npm install
@@ -131,7 +134,7 @@ npm install
 
 ## 数据来源
 
-- 通行证周边数据来源：[awadwd/ArknightsAuthorization-Series-mirror](https://github.com/awadwd/ArknightsAuthorization_Series-mirror)
+- 通行证周边数据来源：[awadwd/arknights-authorization-data](https://github.com/awadwd/arknights-authorization-data)
 - 感谢所有贡献者
 
 ---

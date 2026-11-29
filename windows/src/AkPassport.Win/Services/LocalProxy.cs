@@ -33,7 +33,7 @@ public sealed class LocalProxy
 	{
 		var tail = uri[("https://app.local".Length + Prefix.Length)..];
 		using var request = new HttpRequestMessage(HttpMethod.Get, Upstream + tail);
-		request.Headers.TryAddWithoutValidation("User-Agent", "AkPassportWin/1.0");
+		request.Headers.TryAddWithoutValidation("User-Agent", "ArknightsAuthorization/1.0");
 
 		using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead);
 		var body = await response.Content.ReadAsByteArrayAsync();
