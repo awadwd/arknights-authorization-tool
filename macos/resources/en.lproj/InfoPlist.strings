@@ -1,3 +1,5 @@
-/* English fallback. Keeps Finder/Dock from showing the raw bundle name. */
-"CFBundleName" = "AkPassport";
-"CFBundleDisplayName" = "AkPassport";
+/* English fallback. Keeps Finder/Dock from showing the raw bundle name.
+   官方规范英文名是 Arknights Authorization（见周边盒面 ARKNIGHTS AUTHORIZATION），
+   不再使用 AkPassport 这个自造缩写。 */
+"CFBundleName" = "Arknights Authorization";
+"CFBundleDisplayName" = "Arknights Authorization";

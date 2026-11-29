@@ -81,7 +81,7 @@ public static class UpdateService
 	{
 		var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
 		// GitHub API 强制要求 User-Agent，缺了直接 403
-		client.DefaultRequestHeaders.UserAgent.ParseAdd("AkPassport-Win/" + CurrentVersion);
+		client.DefaultRequestHeaders.UserAgent.ParseAdd("ArknightsAuthorization-Win/" + CurrentVersion);
 		client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 		return client;
 	}

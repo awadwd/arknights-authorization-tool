@@ -5,6 +5,9 @@
 
 基于 UniApp 的明日方舟谷子（周边）通行证查询工具，支持微信小程序、H5、App 多端。
 
+> 英文名统一为 **Arknights Authorization**（与周边盒面印的 ARKNIGHTS AUTHORIZATION 一致）。
+> 不要再使用 `AkPassport` 这类自造缩写；仓库名统一小写 kebab（`arknights-authorization-*`）。
+
 支持查询盲盒/亚克力挂件/立牌等多种周边商品的详细信息、价格与稀有度，并提供「今日宜挂」抽签、「模拟抽卡」等趣味功能。
 
 ---
