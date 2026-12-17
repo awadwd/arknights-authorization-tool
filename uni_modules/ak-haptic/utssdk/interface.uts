@@ -1,0 +1,37 @@
+/**
+ * ak-haptic —— 类型与方法签名声明
+ *
+ * 背景：uni.vibrateShort() 在 App 端 iOS 上走的是
+ * AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)，也就是
+ * **系统通知震动本身**，所以「点按钮的反馈」和「来通知」手感一模一样，
+ * 容易让用户误会。本插件用原生触感引擎替换掉它：
+ *   · iOS     → UISelectionFeedbackGenerator（最轻）/ UIImpactFeedbackGenerator（中等）
+ *   · Android → VibrationEffect 预定义效果（EFFECT_TICK / EFFECT_CLICK）
+ */
+
+/**
+ * 触感强度。语义与 uni.vibrateShort 的 type 对齐，但 App 端为原生实现：
+ *   light  —— 最轻，适合「点击 / 选中 / 切换」等高频操作
+ *   medium —— 中等，适合「长按 / 拖拽落位 / 重要按钮」
+ *   heavy  —— 重，适合「删除 / 危险操作 / 强提示」
+ * 非法值一律按 light 处理。
+ */
+export type AkHapticStyle = 'light' | 'medium' | 'heavy'
+
+/**
+ * 触发一次触感反馈。
+ * App 端：真实原生触感（iOS Taptic Engine / Android VibrationEffect）
+ * 其它端：由 utils/haptic.js 降级为 uni.vibrateShort，本函数不会被调用。
+ * @param style 触感强度
+ */
+export type AkImpact = (style : AkHapticStyle) => void
+
+/**
+ * 预热原生触感引擎，可显著降低首次触发的延迟。
+ * iOS 上建议在「即将触发」前 1~2 秒调用（例如进入编辑态、打开弹窗时）。
+ * Android 上为空操作。
+ */
+export type AkPrepare = () => void
+
+/** 当前设备是否支持原生触感（Android 无振动马达时返回 false） */
+export type AkIsSupported = () => boolean

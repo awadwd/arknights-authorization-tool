@@ -1,0 +1,40 @@
+{
+  "id": "ak-haptic",
+  "displayName": "触感反馈（Haptic）",
+  "version": "1.0.0",
+  "description": "App 端精细触感：iOS 走 UIImpactFeedbackGenerator/UISelectionFeedbackGenerator（Taptic Engine），Android 走 VibrationEffect 预定义效果；小程序/H5 自动降级到 uni.vibrateShort",
+  "keywords": [
+    "触感",
+    "震动",
+    "haptic",
+    "vibrate",
+    "Taptic"
+  ],
+  "engines": {
+    "HBuilderX": "^4.25"
+  },
+  "dcloudext": {
+    "type": "uts",
+    "sale": {
+      "regular": {
+        "price": "0.00"
+      },
+      "sourcecode": {
+        "price": "0.00"
+      }
+    }
+  },
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": [],
+    "platforms": {
+      "client": {
+        "App": {
+          "app-vue": "y",
+          "app-nvue": "y"
+        }
+      }
+    },
+    "treeShaking": false
+  }
+}

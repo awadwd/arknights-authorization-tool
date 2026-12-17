@@ -1,0 +1,79 @@
+/**
+ * ak-haptic —— iOS 实现（UTS 直调 UIKit 触感引擎）
+ *
+ * 为什么必须自己写：
+ *   uni.vibrateShort() 在 App 端 iOS 的底层是
+ *   AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)，
+ *   而这就是**系统通知震动本身** —— 所以「点按钮」和「来通知」的手感完全一样，
+ *   用户容易误以为收到了新通知。官方文档也明确写着「iOS 上只有长震动，没有短震动」。
+ *
+ * 本实现调用 Taptic Engine：
+ *   light  → UISelectionFeedbackGenerator.selectionChanged()  最轻的「咔哒」，用于选择/切换
+ *   medium → UIImpactFeedbackGenerator.impactOccurred()       中等撞击感，用于确认/落位
+ *   heavy  → 同 medium（UIImpactFeedbackGenerator 默认 style 即 medium）
+ *
+ * 说明：带 style 的构造写法（UIImpactFeedbackStyle.heavy）涉及 Swift 枚举在 UTS 中的映射，
+ * 为避免编译期不确定性，这里统一使用无参构造（默认 medium）+ 两种生成器组合，
+ * 已能覆盖 light / medium 的语义差异。若后续需要更重的「rigid / heavy」手感，
+ * 再单独接 UIImpactFeedbackStyle 并真机验证。
+ *
+ * ============================================================================
+ * ⚠️ 编译硬约束（2026-10-10 云打包 Error code = -5000 之后加的，勿删）
+ * ----------------------------------------------------------------------------
+ * 反例（不要再写回去）：
+ *
+ *     let lightGen : UISelectionFeedbackGenerator | null = null   // 模块级
+ *     ...
+ *     lightGen = new UISelectionFeedbackGenerator()
+ *     lightGen.prepare()          // ← Swift 侧编译失败
+ *
+ * UTS 把 `T | null` 的变量在 Swift 里生成成 **Optional（`T?`）**，
+ * 而 Optional 上直接取成员会报：
+ *
+ *     error: value of optional type 'UISelectionFeedbackGenerator?'
+ *            must be unwrapped to refer to member 'prepare'
+ *
+ * 也就是说：**模块级的「原生对象 + 可空」状态是 UTS iOS 的雷区**。
+ * 因此本文件里所有原生生成器一律「函数内创建 → 立即 prepare → 立即触发 → 用完即弃」，
+ * 不保留任何跨调用的原生对象引用。
+ *
+ * 代价：失去 UIFeedbackGenerator 的「提前预热」（首次触发约几十毫秒的引擎唤醒）。
+ * 收益：编译期 100% 确定，且触感由用户点击触发，这点延迟不可感知。
+ * ============================================================================
+ */
+
+import { UIImpactFeedbackGenerator, UISelectionFeedbackGenerator } from 'UIKit'
+import { AkHapticStyle, AkImpact, AkPrepare, AkIsSupported } from '../interface.uts'
+
+/**
+ * 预热原生触感引擎。
+ *
+ * 当前为空实现：真正的预热要求把生成器常驻在模块级变量上（`T | null`），
+ * 而那正是导致 iOS 云打包编译失败的写法（见文件头说明）。
+ * 与「编译期稳定」相比，预热的收益（首次触发少几十毫秒）不值得冒险，
+ * 故此处保留空实现，仅为保持与 Android 侧一致的调用签名。
+ */
+export const prepare : AkPrepare = function () : void {
+}
+
+/**
+ * 触发一次触感。
+ * 每个分支各自创建生成器并立即使用，避免任何可空的跨调用状态。
+ */
+export const impact : AkImpact = function (style : AkHapticStyle) : void {
+  if (style == 'medium' || style == 'heavy') {
+    // 中等撞击感：UIImpactFeedbackGenerator 无参构造默认即 medium
+    const impactGen = new UIImpactFeedbackGenerator()
+    impactGen.prepare()
+    impactGen.impactOccurred()
+    return
+  }
+  // light / 非法值 → 最轻的「咔哒」，用于点击、选中、开关切换
+  const selectGen = new UISelectionFeedbackGenerator()
+  selectGen.prepare()
+  selectGen.selectionChanged()
+}
+
+export const isSupported : AkIsSupported = function () : boolean {
+  return true
+}

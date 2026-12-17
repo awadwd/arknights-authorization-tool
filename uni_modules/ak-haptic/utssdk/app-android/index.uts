@@ -1,0 +1,82 @@
+/**
+ * ak-haptic —— Android 实现（UTS 直调 Android SDK）
+ *
+ * 为什么不用 uni.vibrateShort：
+ *   它的 Android 实现是「毫秒级固定震动」，没有按下图效果分层，
+ *   且无法表达「轻点 / 中按 / 重击」的语义差别。
+ *
+ * 本实现按 API 等级分三档：
+ *   API 29+ (Android 10)  → VibrationEffect.createPredefined(EFFECT_TICK / EFFECT_CLICK)
+ *                           —— 系统预调好的「咔哒」触感，最接近 iOS Taptic
+ *   API 26+ (Android 8)   → VibrationEffect.createOneShot(ms, DEFAULT_AMPLITUDE)
+ *   更低版本              → vibrator.vibrate(ms)（已废弃但唯一可用）
+ */
+
+import Vibrator from 'android.os.Vibrator'
+import VibrationEffect from 'android.os.VibrationEffect'
+import Context from 'android.content.Context'
+import Build from 'android.os.Build'
+import UTSAndroid from 'io.dcloud.uts.UTSAndroid'
+import { AkHapticStyle, AkImpact, AkPrepare, AkIsSupported } from '../interface.uts'
+
+/** 取系统振动服务；无马达 / 服务不可用时返回 null */
+function vibrator() : Vibrator | null {
+  const ctx = UTSAndroid.getAppContext()
+  if (ctx == null) {
+    return null
+  }
+  const vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator | null
+  if (vib == null || !vib.hasVibrator()) {
+    return null
+  }
+  return vib
+}
+
+/** 各档位在 API < 29 时的震动时长（毫秒） */
+function durationOf(style : string) : number {
+  if (style == 'heavy') {
+    return 32
+  }
+  if (style == 'medium') {
+    return 22
+  }
+  return 12
+}
+
+/** API 29+ 使用的系统预定义效果 id */
+function presetOf(style : string) : number {
+  if (style == 'heavy') {
+    return VibrationEffect.EFFECT_HEAVY_CLICK
+  }
+  if (style == 'medium') {
+    return VibrationEffect.EFFECT_CLICK
+  }
+  return VibrationEffect.EFFECT_TICK
+}
+
+export const impact : AkImpact = function (style : AkHapticStyle) : void {
+  const vib = vibrator()
+  if (vib == null) {
+    return
+  }
+  if (Build.VERSION.SDK_INT >= 29) {
+    // 系统预定义效果：由 ROM 调好的短促触感，不做固定时长震动
+    // ★ .toInt() 必须有：UTS 的 `number` 在 Kotlin 侧是 `Number`（装箱），
+    //   而 createPredefined 的形参是 Kotlin `Int`，不转会报
+    //   'Argument type mismatch: actual type is Number, but Int was expected'
+    vib.vibrate(VibrationEffect.createPredefined(presetOf(style).toInt()))
+  } else if (Build.VERSION.SDK_INT >= 26) {
+    vib.vibrate(VibrationEffect.createOneShot(durationOf(style).toLong(),
+      VibrationEffect.DEFAULT_AMPLITUDE))
+  } else {
+    vib.vibrate(durationOf(style).toLong())
+  }
+}
+
+/** Android 无需预热（与 iOS 保持同签名，方便统一调用） */
+export const prepare : AkPrepare = function () : void {
+}
+
+export const isSupported : AkIsSupported = function () : boolean {
+  return vibrator() != null
+}

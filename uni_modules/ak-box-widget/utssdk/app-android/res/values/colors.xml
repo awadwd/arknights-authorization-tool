@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 卡片底色：半透明深色，在浅色与深色壁纸上都能保证文字可读，
+         同时与 App 深色主题（theme-ark #1B1D1E）保持同一色系。
+         Android 12+ 会再叠加系统圆角与投影。 -->
+    <color name="ak_widget_bg">#E61B1D1E</color>
+    <color name="ak_widget_title">#F2FFFFFF</color>
+    <color name="ak_widget_sub">#99FFFFFF</color>
+    <color name="ak_widget_accent">#FF7FB8FF</color>
+</resources>

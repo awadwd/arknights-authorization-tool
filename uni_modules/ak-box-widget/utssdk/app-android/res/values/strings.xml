@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 桌面小组件选择器里显示的名称 -->
+    <string name="ak_widget_label">通行证盒号</string>
+    <string name="ak_widget_default_title">盒号</string>
+    <string name="ak_widget_refresh">刷新</string>
+    <string name="ak_widget_search">搜索</string>
+    <!-- 模式按钮上显示的是「点一下会切到哪种模式」，所以卡片模式下显示「列表」 -->
+    <string name="ak_widget_mode_list">列表</string>
+    <string name="ak_widget_mode_card">卡片</string>
+    <string name="ak_widget_prev">上一盒</string>
+    <string name="ak_widget_next">下一盒</string>
+    <string name="ak_widget_no_char">暂无干员信息</string>
+    <!-- 高度只有 2 行时的干员翻组按钮（运行时会替换成「第1/2组」这种页码文案） -->
+    <string name="ak_widget_char_page">第1/2组</string>
+    <string name="ak_widget_empty">打开 App 同步盒号数据</string>
+    <string name="ak_widget_description">逐个查看通行认证盒号与所含干员。干员头像右下角：白色星标 = 该干员只有精一（没有一对），金色星标 = 有一对（精一 + 精二）</string>
+
+    <!-- ============ 模拟抽卡小组件 ============ -->
+    <!-- 桌面小组件选择器里显示的名称（与盒号组件区分开） -->
+    <string name="ak_gacha_widget_label">模拟抽卡</string>
+    <string name="ak_gacha_widget_title">模拟抽卡</string>
+    <string name="ak_gacha_draw1">抽取</string>
+    <string name="ak_gacha_draw10">混池十连</string>
+    <string name="ak_gacha_reset">开新盒</string>
+    <string name="ak_gacha_idle">点「抽取」或「混池十连」试试手气</string>
+    <string name="ak_gacha_mode_box">单盒</string>
+    <string name="ak_gacha_mode_mix">混池</string>
+    <string name="ak_gacha_detail">详情</string>
+    <string name="ak_gacha_prev">&#9664;</string>
+    <string name="ak_gacha_next">&#9654;</string>
+    <string name="ak_gacha_widget_description">在桌面直接模拟抽卡：单盒（无放回，抽完自动开新盒）/ 混池（有放回）两种模式，可切换盒号、开新盒、单抽或混池十连。规则与 App 的模拟抽卡页一致：每抽 ￥25，无市价的卡免费，每日初始资金 ￥1000 且跨天重置；抽卡结果会记录到 App 的抽卡历史与盈亏统计里。头像外圈表示精炼等级——淡白圈 = 精一，金圈 = 精二。点「详情」可打开 App 页面查看抽卡历史、欧非度统计与对战模式。</string>
+</resources>

@@ -1,0 +1,60 @@
+/**
+ * ak-box-widget —— 统一导出入口
+ *
+ * 编译到 Android 时使用 app-android/index.uts 的实现；
+ * 其它平台（H5 / 小程序）提供空实现，保证多端编译通过、业务代码无需写条件编译。
+ */
+
+// #ifdef APP-ANDROID
+export * from './app-android/index.uts'
+// #endif
+
+// #ifndef APP-ANDROID
+/**
+ * 非 Android 平台的空实现。
+ * 这样调用方（utils/boxWidget.js）可以无条件 import，不需要到处写 #ifdef。
+ */
+export function sync(payloadJson : string) : void {
+  // 非 Android 平台：无桌面小组件概念，静默忽略
+}
+
+export function clear() : void {
+}
+
+export function refresh() : void {
+}
+
+export function isSupported() : boolean {
+  return false
+}
+
+export function requestPin() : boolean {
+  return false
+}
+
+export function requestPinGacha() : boolean {
+  return false
+}
+
+export function gachaJournal() : string {
+  return ''
+}
+
+export function clearGachaJournal() : void {
+}
+
+export function gachaSetPnl(
+  balance : number,
+  today : number,
+  count : number,
+  cost : number,
+  gain : number,
+  totalCount : number
+) : void {
+}
+// #endif
+
+export type {
+  AkWidgetItem,
+  AkWidgetPayload
+} from './interface.uts'

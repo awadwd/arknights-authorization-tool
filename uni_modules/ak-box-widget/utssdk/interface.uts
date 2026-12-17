@@ -1,0 +1,96 @@
+/**
+ * ak-box-widget —— 类型与方法签名声明
+ *
+ * 设计要点：所有跨层数据一律用「JSON 字符串」传递。
+ * 原因：UTS <-> Kotlin 之间的对象/数组映射（UTSJSONObject、UTSArray）在
+ * 异步与嵌套场景下极易出现类型不匹配与无法取值的坑；而字符串是两端
+ * 语义完全一致的原子类型，序列化成本可忽略（盒号列表仅几 KB）。
+ */
+
+/** 小组件列表项（与 Kotlin 侧 org.json 解析的字段一一对应） */
+export type AkWidgetItem = {
+  /** 盒号，如 "1.0"。点击该项时会作为 boxId 传给 App 详情页 */
+  id : string
+  /** 主标题，如 "通行认证 1.0" */
+  title : string
+  /** 副标题，如 "首发 2020/05/01 · 25元/抽" */
+  sub : string
+  /** 右上角角标文案，可为空字符串 */
+  badge : string
+}
+
+/** 推送给小组件的完整数据包 */
+export type AkWidgetPayload = {
+  /** 数据生成时间戳（毫秒），用于展示「更新于 xx:xx」 */
+  updated : number
+  /** 总计盒数，用于头部展示 */
+  total : number
+  /** 头部标题 */
+  header : string
+  /** 列表数据，建议只推送前 N 条（桌面能看的有限） */
+  items : AkWidgetItem[]
+}
+
+/** 把数据写入小组件并立即刷新 @param payloadJson AkWidgetPayload 的 JSON 字符串 */
+export type AkSync = (payloadJson : string) => void
+
+/** 清空小组件数据（登出 / 重置时用） */
+export type AkClear = () => void
+
+/** 仅触发一次重绘，不改变数据 */
+export type AkRefresh = () => void
+
+/** 当前设备/启动器是否支持桌面小组件 */
+export type AkIsSupported = () => boolean
+
+/** 请求把小组件固定到桌面（Android 8.0+ 会弹系统确认框）@returns 是否成功发起请求 */
+export type AkRequestPin = () => boolean
+
+/**
+ * 请求把「模拟抽卡」小组件固定到桌面。
+ *
+ * 抽卡组件与盒号组件是两个独立的组件（系统组件列表里各占一项），
+ * 所以「添加到桌面」也要分别发起。
+ *
+ * 卡池不需要单独推送：它就装在盒号 payload 的 gacha 段里
+ * （含盒型 / 市价 / 热度，抽卡盈亏与分类筛选都靠它）。
+ *
+ * @returns 是否成功发起请求
+ */
+export type AkRequestPinGacha = () => boolean
+
+/**
+ * 取走小组件积攒的抽卡回写日志（JSON 字符串；没有内容时返回空串）。
+ *
+ * 小组件在桌面抽卡时无法直接写 App 的 Storage，于是把自己每次抽卡
+ * 追加进一份原生日志；App 启动 / 回到前台时由 JS 取走、合并进页面的
+ * 抽卡历史、盈亏与盒进度，然后必须调用 clearGachaJournal() 清空。
+ *
+ * 合并是幂等的：日志条目的 id 单调递增，重复合并同一条不会重复计入。
+ */
+export type AkGachaJournal = () => string
+
+/** 回写日志已合并完毕，清空它（日志 id 继续递增，不复用） */
+export type AkClearGachaJournal = () => void
+
+/**
+ * 用 App 页面的**权威盈亏**覆盖小组件的本地镜像。
+ *
+ * 「完全打通」下页面是唯一事实来源，小组件只做乐观本地累计；
+ * 每次合并回写日志后把页面算出来的真值推回去，两边就会收敛。
+ *
+ * @param balance    今日剩余资金
+ * @param today      今日盈亏
+ * @param count      今日付费抽数
+ * @param cost       累计投入
+ * @param gain       累计回款
+ * @param totalCount 累计付费抽数
+ */
+export type AkGachaSetPnl = (
+  balance : number,
+  today : number,
+  count : number,
+  cost : number,
+  gain : number,
+  totalCount : number
+) => void

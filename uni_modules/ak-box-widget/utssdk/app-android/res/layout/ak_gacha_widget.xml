@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  模拟抽卡小组件布局 —— 控件与逻辑对齐 App 的 pages/gacha_simulated/gacha_simulated.vue。
+
+  RemoteViews 只支持有限的一组 View 类，且禁止使用 View 标签（注意：本注释里也提到了它），
+  这里只用 LinearLayout / FrameLayout / TextView / ImageView，全部在白名单内。
+
+  控件对照（页面 -> 小组件）：
+    普通/混池           -> ak_gacha_mode   （点击切换，页面上的 checkbox 在这里变成 chip）
+    上一盒/下一盒        -> ak_gacha_prev / ak_gacha_next
+    盒号 + 剩余 x/y      -> ak_gacha_boxttl
+    开新盒（重置当前盒）  -> ak_gacha_reset
+    抽取（单抽）         -> ak_gacha_draw   （单盒=无放回顺序抽；混池=有放回随机）
+    混池十连            -> ak_gacha_ten_btn
+    今日/余额/已抽/最近  -> ak_gacha_pnl / ak_gacha_recent
+    抽卡历史·统计·对战·分享 -> ak_gacha_detail（跳转到页面，这部分不做进小组件）
+
+  正文三态共用一个 FrameLayout，靠 setViewVisibility 切换：
+    ak_gacha_single  单抽结果：横向「大头像 + 名称 + 精炼·盒号」
+    ak_gacha_ten     十连结果：摘要一行 + 5×2 头像格
+    ak_gacha_idle    空态：引导文案 / 累计抽数
+
+  抽卡格子 ak_gacha_t_img_1..10 的编号与 AkWidgetViews.GACHA_CELLS 严格对应，改名要两边同步。
+  精炼等级由 AkWidgetImageLoader 直接画在头像位图上（淡白圈 = 精一，金圈 = 精二），
+  所以这里不需要给 ImageView 准备 background —— XML 换 background 的办法在部分 ROM 上
+  会抛 ActionException（曾导致组件显示「加载失败」）。
+
+  高度 2~3 行可调（见 res/xml/ak_gacha_widget_info.xml），完整内容约 170dp：
+    保底 = 内边距16 + 头部23 + 正文66 + 按钮24 = 129
+    追加顺序 = 盒号行 23 -> 盈亏行 18（见 AkWidgetViews.buildGacha）
+    3 行(180dp) 能装下全部；2 行(110~140dp) 会依次收起盈亏行、盒号行。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ak_gacha_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/ak_widget_bg"
+    android:padding="8dp">
+
+    <!-- 头部：标题 + 卡池规模 + 模式切换 + 详情（跳页面） -->
+    <LinearLayout
+        android:id="@+id/ak_gacha_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/ak_gacha_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ak_gacha_widget_title"
+            android:textColor="@color/ak_widget_title"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/ak_gacha_pool"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/ak_gacha_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_mode_box"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/ak_gacha_detail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_detail"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- 正文：单抽 / 十连 / 空态 -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- ============ 单抽结果 ============ -->
+        <LinearLayout
+            android:id="@+id/ak_gacha_single"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/ak_gacha_s_img"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ak_widget_avatar_ph" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/ak_gacha_s_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ak_widget_title"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/ak_gacha_s_meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="10sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============ 十连结果 ============ -->
+        <LinearLayout
+            android:id="@+id/ak_gacha_ten"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/ak_gacha_ten_sum"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="2dp"
+                android:textColor="@color/ak_widget_sub"
+                android:textSize="10sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_1"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_2"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_3"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_4"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_5"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_6"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_7"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_8"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_9"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+
+                <ImageView
+                    android:id="@+id/ak_gacha_t_img_10"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ak_widget_avatar_ph" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============ 空态 ============ -->
+        <TextView
+            android:id="@+id/ak_gacha_idle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="@string/ak_gacha_idle"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp" />
+    </FrameLayout>
+
+    <!-- 盈亏行：今日 / 余额 / 已抽 · 最近 -->
+    <LinearLayout
+        android:id="@+id/ak_gacha_pnlrow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/ak_gacha_pnl"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/ak_gacha_recent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp"
+            android:maxLines="1" />
+    </LinearLayout>
+
+    <!-- 盒号行：上一盒 / 盒号·类型·剩余 / 下一盒（混池模式整行收起） -->
+    <LinearLayout
+        android:id="@+id/ak_gacha_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/ak_gacha_prev"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_prev"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/ak_gacha_boxttl"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/ak_gacha_next"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_next"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- 操作行：抽取 / 混池十连 / 开新盒 -->
+    <LinearLayout
+        android:id="@+id/ak_gacha_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/ak_gacha_draw"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_draw1"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/ak_gacha_ten_btn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:gravity="center"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_draw10"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/ak_gacha_reset"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:gravity="center"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_gacha_reset"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>

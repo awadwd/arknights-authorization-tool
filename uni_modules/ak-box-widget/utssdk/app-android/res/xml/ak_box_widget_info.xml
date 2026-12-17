@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  小组件的尺寸与刷新策略。
+
+  ── 尺寸：宽度锁死 4 列，高度 2~3 行可调 ───────────────────────────
+  格位换算用官方公式  minWidth = 70 × 列数 − 30 ：
+      4 列 = 250dp        2 行 = 110dp        3 行 = 180dp
+
+  · minWidth / minHeight   决定「首次拖到桌面」的默认格位 → 4 列 × 2 行
+  · resizeMode="vertical"  只给上下把手，宽度拖不动
+  · minResizeWidth  = 250dp  下界仍是 4 列宽
+  · minResizeHeight = 110dp  高度下界 2 行
+  · maxResizeWidth  = 250dp  宽度上界 4 列（与下界相同 = 锁死）
+  · maxResizeHeight = 180dp  高度上界 3 行
+
+  ⚠️ maxResizeWidth / maxResizeHeight / targetCellWidth / targetCellHeight 都是 API 31 属性。
+     本项目**已实测**云打包 compileSdk = 36 —— 读 unpackage/debug/android_debug.apk 的
+     二进制 AndroidManifest 得到 minSdk=21 / targetSdk=28 / compileSdk=36，
+     所以可以安全使用；若将来 compileSdk 降到 31 以下，aapt2 会报
+     "attribute android:maxResizeHeight not found" 而中断打包。
+     Android 11(API 30) 及以下会忽略 maxResize*：用户可能拖到 3 行以上，
+     但 AkWidgetViews 的高度预算会让内容维持原样、只在下方留白，不会错版。
+
+  ── 高度预算（与 AkWidgetViews.kt 里的 V_* 常量一一对应）─────────
+  完整卡片 ≈ 176dp = 内边距 5+5 + 头部 20（13sp≈18 + 下间距 2）
+                   + 发售信息 14 + 尺寸/价格 13 + 干员两行 96（含各自上间距 2）
+                   + 翻页条 23
+  ✅ 176dp ≤ 3 行的 180dp —— 所以 3 行高度**能装下完整卡片**，不需要取舍。
+     （早期版本卡片约 202dp，且 V_* 还漏算了干员行的 marginTop，
+      造成「第二行干员贴边被裁」与「同尺寸不同设备布局不一致」。）
+  fit() 现在只是 2 行高度（≈110~140dp）与启动器上报高度偏小时的安全网：
+    先保底「头部 + 第一行干员」，再依次追加 翻页条 → 发售信息 → 第二行干员 → 尺寸/价格。
+  ⚠️ 第二行干员放不下时**不是**「另外 4 位看不见了」，而是自动退化成
+    「一屏 4 位 + 「第1/2组」翻组按钮」——点一下翻到另外 4 位，干员照样能看全。
+
+  ── 刷新 ─────────────────────────────────────────────────────
+  updatePeriodMillis 的下限是系统强制的 30 分钟，设为 0 表示完全交给 App 主动刷新。
+  这里保留 30 分钟，作为「App 长期未打开」时的兜底重绘。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:maxResizeWidth="250dp"
+    android:maxResizeHeight="180dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:description="@string/ak_widget_description"
+    android:initialLayout="@layout/ak_box_widget"
+    android:resizeMode="vertical"
+    android:widgetCategory="home_screen" />

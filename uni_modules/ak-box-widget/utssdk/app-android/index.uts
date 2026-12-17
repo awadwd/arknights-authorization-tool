@@ -1,0 +1,70 @@
+/**
+ * ak-box-widget —— Android 平台实现（UTS -> Kotlin 桥接层）
+ *
+ * 本文件只做「转发」，不带任何业务逻辑，全部落到 Kotlin 的 AkBoxWidgetNative。
+ *
+ * 关于包名：Kotlin 混编代码的包名与 UTS 插件默认包名保持一致
+ * （插件 id = ak-box-widget -> uts.sdk.modules.akBoxWidget），
+ * 因此这里可以直接使用类名，无需 import。
+ * 若编译报「找不到名称 AkBoxWidgetNative」，说明包名未对齐，
+ * 在文件顶部补上：import { AkBoxWidgetNative } from 'uts.sdk.modules.akBoxWidget'
+ */
+
+import { AkSync, AkClear, AkRefresh, AkIsSupported, AkRequestPin, AkRequestPinGacha,
+  AkGachaJournal, AkClearGachaJournal, AkGachaSetPnl } from '../interface.uts'
+
+export const sync : AkSync = function (payloadJson : string) : void {
+  AkBoxWidgetNative.syncKotlin(payloadJson)
+}
+
+export const clear : AkClear = function () : void {
+  AkBoxWidgetNative.clearKotlin()
+}
+
+export const refresh : AkRefresh = function () : void {
+  AkBoxWidgetNative.refreshKotlin()
+}
+
+export const isSupported : AkIsSupported = function () : boolean {
+  return AkBoxWidgetNative.isSupportedKotlin()
+}
+
+export const requestPin : AkRequestPin = function () : boolean {
+  return AkBoxWidgetNative.requestPinKotlin()
+}
+
+/**
+ * 把「模拟抽卡」小组件固定到桌面。
+ * 与 requestPin 的区别只是目标是另一个 AppWidgetProvider，
+ * 数据源（卡池）随盒号 payload 一起推（其中独立的 gacha 段），无需额外同步。
+ */
+export const requestPinGacha : AkRequestPinGacha = function () : boolean {
+  return AkBoxWidgetNative.requestPinGachaKotlin()
+}
+
+/**
+ * 取走小组件攒下的抽卡日志（JSON 字符串）。
+ * 调用方（utils/boxWidget.js）合并进页面历史 / 盈亏 / 进度后必须 clearGachaJournal()。
+ */
+export const gachaJournal : AkGachaJournal = function () : string {
+  return AkBoxWidgetNative.gachaJournalKotlin()
+}
+
+export const clearGachaJournal : AkClearGachaJournal = function () : void {
+  AkBoxWidgetNative.clearGachaJournalKotlin()
+}
+
+/** 用页面权威盈亏覆盖小组件的本地镜像（合并日志后调用，两边收敛） */
+export const gachaSetPnl : AkGachaSetPnl = function (
+  balance : number,
+  today : number,
+  count : number,
+  cost : number,
+  gain : number,
+  totalCount : number
+) : void {
+  AkBoxWidgetNative.gachaSetPnlKotlin(
+    balance as number, today as number, count as number,
+    cost as number, gain as number, totalCount as number
+  )
+}

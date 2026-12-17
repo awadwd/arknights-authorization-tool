@@ -1,0 +1,37 @@
+/**
+ * ak-haptic —— 统一导出入口
+ *
+ * 编译到 Android / iOS 时分别使用 app-android / app-ios 下的原生实现；
+ * 其它平台（H5 / 小程序）提供空实现，保证多端编译通过，
+ * 业务代码只需 import utils/haptic.js，无需到处写条件编译。
+ */
+
+// #ifdef APP-ANDROID
+export * from './app-android/index.uts'
+// #endif
+
+// #ifdef APP-IOS
+export * from './app-ios/index.uts'
+// #endif
+
+// #ifndef APP-PLUS
+/**
+ * 非 App 平台的空实现。
+ * 说明：H5 / 小程序端由 utils/haptic.js 直接调用 uni.vibrateShort 降级，
+ * 不会走到这里；这里只是为了让 import 在多端都能解析成功。
+ */
+export function impact(style : string) : void {
+  // 非 App 平台：交由 utils/haptic.js 降级处理
+}
+
+export function prepare() : void {
+}
+
+export function isSupported() : boolean {
+  return false
+}
+// #endif
+
+export type {
+  AkHapticStyle
+} from './interface.uts'

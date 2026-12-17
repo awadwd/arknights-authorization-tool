@@ -1,0 +1,572 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  小组件主布局（卡片 / 列表 双模式）。
+
+  RemoteViews 只支持有限的一组 View 类，且禁止使用 <View> 标签
+  （会抛 Class not allowed to be inflated）。
+  这里只用了 LinearLayout / FrameLayout / TextView / ImageView / ListView，全部在白名单内。
+
+  两个模式共用一套布局，靠 setViewVisibility 切换，避免维护两份 RemoteViews：
+    ak_widget_card   卡片模式（单盒：干员头像 + 名称 + 发售信息）
+    ak_widget_list   列表模式（盒号列表，数据来自 RemoteViewsService）
+    ak_widget_empty  无数据空态
+
+  干员格里的 id 编号（_1.._8）与 AkWidgetViews.kt 的循环下标严格对应，改名要两边同步。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ak_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/ak_widget_bg"
+    android:padding="5dp">
+
+    <!-- 头部：标题 + 计数 + 搜索 / 模式切换 / 刷新 -->
+    <LinearLayout
+        android:id="@+id/ak_widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:id="@+id/ak_widget_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ak_widget_default_title"
+            android:textColor="@color/ak_widget_title"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/ak_widget_count"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/ak_widget_search"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_widget_search"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/ak_widget_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_widget_mode_list"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/ak_widget_refresh"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_widget_refresh"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- ============ 卡片模式 ============ -->
+        <LinearLayout
+            android:id="@+id/ak_widget_card"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/ak_widget_meta1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ak_widget_title"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/ak_widget_meta2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="0dp"
+                android:textColor="@color/ak_widget_sub"
+                android:textSize="10sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <LinearLayout
+                android:id="@+id/ak_widget_chars_row1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_1"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_1"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_2"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_2"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_3"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_3"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_4"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_4"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_4"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <!-- 干员翻组：只在「高度只有 2 行（第二行干员放不下）且干员多于 4 位」时出现。
+                 点一下在第 1 / 第 2 组之间切换，文案「第1/2组」同时充当页码指示。 -->
+            <TextView
+                android:id="@+id/ak_widget_char_page"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="2dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:background="@drawable/ak_widget_chip_bg"
+                android:text="@string/ak_widget_char_page"
+                android:textColor="@color/ak_widget_accent"
+                android:textSize="9sp"
+                android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/ak_widget_chars_row2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_5"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_5"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_5"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_6"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_6"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_6"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_7"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_7"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_7"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ak_widget_char_img_8"
+                        android:layout_width="34dp"
+                        android:layout_height="32dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ak_widget_avatar_ph" />
+
+                    <!-- 右下角状态徽标：白色空心星 = 单精一（只有精一、没有一对）；
+                         金色实心星 = 有一对（精一+精二）。资源见 res/drawable-nodpi/ak_widget_elite*.png -->
+                    <ImageView
+                        android:id="@+id/ak_widget_char_badge_8"
+                        android:layout_width="15dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/ak_widget_char_name_8"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ak_widget_sub"
+                    android:textSize="9sp" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/ak_widget_chars_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:text="@string/ak_widget_no_char"
+                android:textColor="@color/ak_widget_sub"
+                android:textSize="10sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- ============ 列表模式 ============ -->
+        <ListView
+            android:id="@+id/ak_widget_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbars="none"
+            android:visibility="gone" />
+
+        <!-- ============ 空态 ============ -->
+        <TextView
+            android:id="@+id/ak_widget_empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="@string/ak_widget_empty"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- 底部翻页（仅卡片模式显示） -->
+    <LinearLayout
+        android:id="@+id/ak_widget_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingTop="2dp">
+
+        <TextView
+            android:id="@+id/ak_widget_prev"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_widget_prev"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/ak_widget_pos"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/ak_widget_sub"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/ak_widget_next"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="@drawable/ak_widget_chip_bg"
+            android:text="@string/ak_widget_next"
+            android:textColor="@color/ak_widget_accent"
+            android:textSize="10sp" />
+    </LinearLayout>
+</LinearLayout>

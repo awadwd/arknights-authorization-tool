@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ak-haptic 原生声明
+
+  只需一条 VIBRATE 权限（normal 级，安装即授予，无运行时弹窗）。
+  若该权限未被合并进最终 APK，可把 <uses-permission> 原样复制到项目根目录的 AndroidManifest.xml 里（双保险）。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="uts.sdk.modules.akHaptic">
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+</manifest>

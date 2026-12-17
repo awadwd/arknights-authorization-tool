@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ak-box-widget 原生组件声明
+
+  说明：
+  1. 【不要写 package 属性】。HBuilderX 的 UTS 编译器（uni-uts-v1/dist/kotlin.js 的
+     resolveAndroidResourceClass）只要「本目录有 res/ 且 manifest 里有 package」
+     就会往生成的 index.kt 里注入 `import <package>.R`；但本地真机运行的
+     kotlin 编译 server 并不产出这个 R 类（R 实际由 aapt 生成在应用 applicationId 包下），
+     于是必然报「找不到名称 R」→ kotlin 编译失败。
+     本插件的全部资源访问都走 AkWidgetRes.getIdentifier()，从不使用 R，
+     所以删掉 package 后既不注入 import，也不影响任何功能。
+  2. android:name 一律写全限定名（而非 ".AkBoxWidgetProvider"），
+     不依赖 package 属性的相对名解析，manifest 合并时更不容易出错。
+  3. 组件声明若在插件的 AndroidManifest.xml 中未被合并进最终 APK，
+     可把 <receiver>/<service> 两段原样复制到项目根目录的 AndroidManifest.xml 里（双保险）。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- 小组件本体：系统在 App 未运行时也会通过广播拉起本类 -->
+        <receiver
+            android:name="uts.sdk.modules.akBoxWidget.AkBoxWidgetProvider"
+            android:label="@string/ak_widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ak_box_widget_info" />
+        </receiver>
+
+        <!-- 列表数据源：必须声明 BIND_REMOTEVIEWS 权限，否则系统不会绑定，
+             小组件会一直卡在加载态 -->
+        <service
+            android:name="uts.sdk.modules.akBoxWidget.AkBoxRemoteViewsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- 模拟抽卡小组件：与盒号组件并列的第二个小组件，
+             在系统组件列表里以 ak_gacha_widget_label（「模拟抽卡」）单独出现。
+             两个组件共用同一份数据与图片缓存，但 appWidgetId / 抽卡结果各自独立。 -->
+        <receiver
+            android:name="uts.sdk.modules.akBoxWidget.AkGachaWidgetProvider"
+            android:label="@string/ak_gacha_widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ak_gacha_widget_info" />
+        </receiver>
+
+    </application>
+</manifest>

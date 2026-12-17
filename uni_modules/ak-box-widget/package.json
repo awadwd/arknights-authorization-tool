@@ -1,0 +1,40 @@
+{
+  "id": "ak-box-widget",
+  "displayName": "通行证桌面小组件（盒号 + 模拟抽卡）",
+  "version": "1.1.0",
+  "description": "Android 桌面小组件：①盒号列表，逐个查看盒号与所含干员；②模拟抽卡，支持单抽 / 十连。点击可直达 App 内对应页面",
+  "keywords": [
+    "桌面小组件",
+    "widget",
+    "appwidget",
+    "盒号",
+    "模拟抽卡"
+  ],
+  "engines": {
+    "HBuilderX": "^4.25"
+  },
+  "dcloudext": {
+    "type": "uts",
+    "sale": {
+      "regular": {
+        "price": "0.00"
+      },
+      "sourcecode": {
+        "price": "0.00"
+      }
+    }
+  },
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": [],
+    "platforms": {
+      "client": {
+        "App": {
+          "app-vue": "y",
+          "app-nvue": "y"
+        }
+      }
+    },
+    "treeShaking": false
+  }
+}

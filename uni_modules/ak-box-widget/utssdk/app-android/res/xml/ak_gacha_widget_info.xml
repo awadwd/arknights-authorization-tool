@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  模拟抽卡小组件的尺寸与刷新策略。
+
+  ── 尺寸：宽度锁死 4 列，高度 2~3 行可调 ───────────────────────────
+  格位换算用官方公式  minWidth = 70 × 列数 − 30 ：
+      4 列 = 250dp        2 行 = 110dp        3 行 = 180dp
+
+  · minHeight = 180dp      默认就是 3 行 —— 十连要「摘要 + 两行格子」才够放
+  · resizeMode="vertical"  只给上下把手，宽度拖不动
+  · minResizeHeight = 110  用户压到 2 行也允许，此时由 buildGacha 主动隐藏摘要行
+  · maxResizeHeight = 180  高度上界 3 行
+  · targetCellWidth/Height 是 API 31 的「默认格位」声明（4 × 3）
+
+  ⚠️ maxResize* / targetCell* 都是 API 31 属性。本项目**已实测**云打包 compileSdk = 36
+     （读 unpackage/debug/android_debug.apk 的二进制 AndroidManifest：minSdk=21 /
+     targetSdk=28 / compileSdk=36），所以可以安全使用；若 compileSdk 降到 31 以下，
+     aapt2 会报 "attribute android:maxResizeHeight not found" 而中断打包。
+     Android 11(API 30) 及以下会忽略 maxResize*：用户可能拖得更大，
+     此时内容维持原样、只在下方留白，不会错版。
+
+  ── 高度预算（与 AkWidgetViews.kt 的 G_* 常量对应）─────────────────
+  根内边距 8+8=16 / header ≈24 / 操作行 24+4 / 盒号行 23 / 盈亏行 17
+  十连头像是正文里最高的一态：摘要 14 + 两行 26dp 格 ≈ 70
+  完整内容 ≈ 178dp ≤ 3 行(180dp)，默认高度即可全部显示；
+  2 行(110dp) 时 buildGacha 会依次收起 盒号行 → 盈亏行，
+  再不够就把十连头像格降级成一行文字摘要（见 tenSummary）。
+
+  ── 刷新 ─────────────────────────────────────────────────────
+  抽卡是用户主动点按钮触发的，updatePeriodMillis 只作为「App 长期未打开」时的兜底重绘。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:maxResizeWidth="250dp"
+    android:maxResizeHeight="180dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="1800000"
+    android:description="@string/ak_gacha_widget_description"
+    android:initialLayout="@layout/ak_gacha_widget"
+    android:resizeMode="vertical"
+    android:widgetCategory="home_screen" />
