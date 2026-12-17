@@ -277,6 +277,15 @@ jobs:
           ldd "$CLI" 2>/dev/null | grep -iE "not found|ssl" || true
           ldd "$(dirname "$CLI")/HBuilderX" 2>/dev/null | grep -iE "not found|ssl" || true
 
+      - name: 还原 manifest 引用的应用图标
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          # manifest.json 的 icons 指向 unpackage/res/icons/*.png，而 unpackage/ 被 gitignore，
+          # 干净 checkout 里没有这些图 → HBuilderX 云打包会报 4 次「文件不存在」并中断。
+          mkdir -p unpackage/res/icons
+          cp -v build/app-icons/*.png unpackage/res/icons/
+          ls -la unpackage/res/icons | head -25
+
       - name: 云打包 Android（自有证书）
         if: steps.gate.outputs.ok == 'true'
         env:
