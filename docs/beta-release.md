@@ -6,7 +6,7 @@
 
 | 工作流 | 触发 | 产物 |
 |---|---|---|
-| `release.yml` | 推送 `v*` tag（或手动 `workflow_dispatch`） | Windows zip + Setup.exe；macOS `.app` zip；Android apk（配好 Secrets 后） |
+| `release.yml` | 推送 `v*` tag（或手动 `workflow_dispatch`） | Windows zip + Setup.exe；macOS `.app` zip；Android apk（优先离线打包，失败自动回退云打包；需按 [android-offline-build.md](android-offline-build.md) 配置） |
 | `promote-release.yml` | 手动 `workflow_dispatch` | 把已验证的测试版 Release 附件原样转成正式版 Release |
 
 ### tag 规则（版本号必须一致）
@@ -44,8 +44,12 @@
 | `ANDROID_CERT_PASSWORD` | 证书别名密码（certpassword，通常与库密码相同） |
 | `ANDROID_CERT_ALIAS` | 证书别名，例如 `1`（不填默认取 `1`） |
 
-- **Android 云打包是可选步骤**：没配 `DCLOUD_USERNAME` / `DCLOUD_PASSWORD` / `ANDROID_KEYSTORE_BASE64`
-  时 `android` job 会输出 notice 并跳过，Windows + macOS 照常发布。
+- **Android 先离线打包、失败再云打包**：
+  - `android_offline` 优先执行，需要额外配置 `ANDROID_OFFLINE_APPKEY`（Secret）与
+    `ANDROID_OFFLINE_SDK_URL`（Variable，DCloud 离线 SDK zip 直链），详见 [android-offline-build.md](android-offline-build.md)。
+  - 离线打包失败或未配置时，`android` 云打包任务自动接手；云打包也没配
+    `DCLOUD_USERNAME` / `DCLOUD_PASSWORD` / `ANDROID_KEYSTORE_BASE64` 则输出 notice 并跳过，
+    Windows + macOS 照常发布。
 - HBuilderX Linux CLI 默认下载 5.39 正式版；如需换版本，新增仓库变量 `HBUILDERX_CLI_URL` 覆盖。
 - keystore 文件本身**不要**提交进仓库；只在本地保存，或编码后放 Secret。
 

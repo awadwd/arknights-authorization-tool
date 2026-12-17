@@ -1,6 +1,7 @@
 name: Release Build
 
-# 统一出包：Windows + macOS 每次必出；Android 配好 DCloud 云打包 Secrets 后自动出。
+# 统一出包：Windows + macOS 每次必出；Android 优先离线打包（Gradle + 离线 SDK），
+# 离线失败/未配置时自动回退 DCloud 云打包。
 # 推 v* tag 触发并发布到 GitHub Release：
 #   - tag 带预发布后缀（如 v1.50.56-beta.1）→ Release 标为 prerelease（测试版）
 #   - tag 为纯版本号（如 v1.50.56）→ 正式版
@@ -24,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      version_code: ${{ steps.v.outputs.version_code }}
       macos_version: ${{ steps.v.outputs.macos_version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       is_tag: ${{ steps.v.outputs.is_tag }}
@@ -49,7 +51,9 @@ jobs:
               print(plistlib.load(f).get('CFBundleShortVersionString', '').strip())
           PY
           )
+          VCODE=$(grep -oE '"versionCode"[[:space:]]*:[[:space:]]*[0-9]+' manifest.json | grep -oE '[0-9]+$' | head -1 || true)
           if [ -z "$VER" ]; then echo "::error::manifest.json 没读到 versionName"; exit 1; fi
+          if [ -z "$VCODE" ]; then echo "::error::manifest.json 没读到 versionCode"; exit 1; fi
           if [ "$VER" != "$CSVER" ]; then
             echo "::error::版本号不一致：manifest=$VER csproj=$CSVER。两处必须相同（打 tag 前一起改）。"
             exit 1
@@ -72,6 +76,7 @@ jobs:
           fi
           {
             echo "version=$VER"
+            echo "version_code=$VCODE"
             echo "prerelease=$PRE"
             echo "is_tag=$IS_TAG"
           } >> "$GITHUB_OUTPUT"
@@ -229,8 +234,271 @@ jobs:
   # 说明：Actions 的 artifact 下载时 GitHub 会再包一层 zip，所以 Windows 拆成
   # Setup / Portable 两个 artifact；Release 页面的附件则是分开的独立文件。
 
-  android:
+  android_offline:
     needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      built: ${{ steps.gate.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查离线打包配置
+        id: gate
+        env:
+          ANDROID_OFFLINE_APPKEY: ${{ secrets.ANDROID_OFFLINE_APPKEY }}
+          ANDROID_OFFLINE_SDK_URL: ${{ vars.ANDROID_OFFLINE_SDK_URL || secrets.ANDROID_OFFLINE_SDK_URL }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          DCLOUD_USERNAME: ${{ secrets.DCLOUD_USERNAME }}
+          DCLOUD_PASSWORD: ${{ secrets.DCLOUD_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$ANDROID_OFFLINE_APPKEY" ] && missing="$missing ANDROID_OFFLINE_APPKEY(Secret)"
+          [ -z "$ANDROID_OFFLINE_SDK_URL" ] && missing="$missing ANDROID_OFFLINE_SDK_URL(Variable/Secret)"
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && missing="$missing ANDROID_KEYSTORE_BASE64(Secret)"
+          [ -z "$DCLOUD_USERNAME" ] && missing="$missing DCLOUD_USERNAME(Secret)"
+          [ -z "$DCLOUD_PASSWORD" ] && missing="$missing DCLOUD_PASSWORD(Secret)"
+          if [ -n "$missing" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::离线打包未配置:$missing；将自动回退云打包。"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 安装 Java 17
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 准备 Android SDK（platform 35/36 与 build-tools）
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME" -path '*/cmdline-tools/*/bin/sdkmanager' 2>/dev/null | head -1 || true)"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            for pkg in "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "build-tools;35.0.0"; do
+              yes | "$SDKMANAGER" "$pkg" >/dev/null 2>&1 || echo "::warning::sdkmanager 安装 $pkg 未成功，继续尝试构建"
+            done
+          else
+            echo "::warning::未找到 sdkmanager，直接使用 runner 自带 Android SDK"
+          fi
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          ls "${ANDROID_HOME:-/nonexistent}/platforms" "${ANDROID_HOME:-/nonexistent}/build-tools" 2>/dev/null || true
+
+      - name: 安装 HBuilderX Linux 依赖
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libsecret-1-0 libasound2t64 \
+            || sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libsecret-1-0 libasound2
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libssl.so.1.1 ]; then
+            curl -fL --retry 3 "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.0g-2ubuntu4_amd64.deb" -o /tmp/libssl1.1.deb
+            sudo dpkg -i /tmp/libssl1.1.deb
+          fi
+          ls -la /usr/lib/x86_64-linux-gnu/libssl.so.1.1 /usr/lib/x86_64-linux-gnu/libcrypto.so.1.1
+
+      - name: 下载 HBuilderX Linux CLI
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          HBUILDERX_URL: ${{ vars.HBUILDERX_CLI_URL || 'https://download1.dcloud.net.cn/download/HBuilderX.5.39.2026120809.linux_x64.full.tar.gz' }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 "$HBUILDERX_URL" -o /tmp/hx.tar.gz
+          mkdir -p /opt/hbuilderx
+          tar -xzf /tmp/hx.tar.gz -C /opt/hbuilderx
+          CLI="$(find /opt/hbuilderx -maxdepth 4 -type f -name cli | head -1)"
+          test -n "$CLI"
+          echo "HB_DIR=$(dirname "$CLI")" >> "$GITHUB_ENV"
+          ls -la "$(dirname "$CLI")" | head
+
+      - name: 还原 manifest 引用的应用图标
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          mkdir -p unpackage/res/icons
+          cp -v build/app-icons/*.png unpackage/res/icons/
+          ls -la unpackage/res/icons | head -25
+
+      - name: 缓存离线 SDK 解压目录
+        id: sdk-cache
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ak-android-sdk
+          key: ak-android-offline-sdk-${{ vars.ANDROID_OFFLINE_SDK_KEY || '5.39.2026120809' }}
+
+      - name: 下载并解压离线 SDK
+        if: steps.gate.outputs.ok == 'true' && steps.sdk-cache.outputs.cache-hit != 'true'
+        env:
+          SDK_URL: ${{ vars.ANDROID_OFFLINE_SDK_URL || secrets.ANDROID_OFFLINE_SDK_URL }}
+          SDK_TOKEN: ${{ secrets.ANDROID_OFFLINE_SDK_TOKEN }}
+        run: |
+          set -euo pipefail
+          SDK_DIR="$RUNNER_TEMP/ak-android-sdk"
+          mkdir -p "$SDK_DIR"
+          AUTH=()
+          if [ -n "${SDK_TOKEN:-}" ]; then AUTH=(-H "Authorization: Bearer $SDK_TOKEN"); fi
+          curl --http1.1 -fL --retry 5 --retry-delay 3 --retry-all-errors "${AUTH[@]}" \
+            "$SDK_URL" -o "$RUNNER_TEMP/ak-sdk.zip"
+          SIZE=$(stat -c%s "$RUNNER_TEMP/ak-sdk.zip")
+          echo "SDK zip size: $SIZE bytes"
+          if [ "$SIZE" -lt 20000000 ]; then
+            echo "::error::离线 SDK 压缩包异常小（$SIZE bytes），请检查 ANDROID_OFFLINE_SDK_URL 是否指向 Android-SDK zip"
+            exit 1
+          fi
+          python3 scripts/android_offline_pack.py extract-sdk "$RUNNER_TEMP/ak-sdk.zip" "$SDK_DIR"
+          rm -f "$RUNNER_TEMP/ak-sdk.zip"
+
+      - name: 校验离线 SDK 已就绪
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          test -n "$(find "$RUNNER_TEMP/ak-android-sdk" -type d -name 'HBuilder-Integrate-AS' | head -1)"
+          find "$RUNNER_TEMP/ak-android-sdk" -maxdepth 5 -name '*.aar' | head -10
+
+      - name: 生成 App 本地打包资源（HBuilderX CLI）
+        id: res
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          DCLOUD_USERNAME: ${{ secrets.DCLOUD_USERNAME }}
+          DCLOUD_PASSWORD: ${{ secrets.DCLOUD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
+          sleep 2
+          cd "$HB_DIR"
+          ./cli open > /tmp/hx-open.log 2>&1 &
+          for i in $(seq 1 30); do
+            if pgrep -f "HBuilderX" >/dev/null 2>&1 && ./cli ver >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          tail -20 /tmp/hx-open.log || true
+          sleep 3
+          LOGIN_OUT=/tmp/hx-login.log
+          LOGIN_OK=0
+          for i in 1 2 3; do
+            set +e
+            ./cli user login --username "$DCLOUD_USERNAME" --password "$DCLOUD_PASSWORD" > "$LOGIN_OUT" 2>&1
+            RC=$?
+            set -e
+            echo "--- 第 $i 次登录 exit=$RC ---"
+            cat "$LOGIN_OUT" || true
+            if [ "$RC" -eq 0 ] || grep -q "user login:OK" "$LOGIN_OUT"; then LOGIN_OK=1; break; fi
+            sleep 5
+          done
+          if [ "$LOGIN_OK" != "1" ]; then
+            echo "::error::HBuilderX 登录失败（生成本地资源需要登录 DCloud）"
+            exit 1
+          fi
+          ./cli project open --path "$GITHUB_WORKSPACE" || true
+          find_res() {
+            find "$GITHUB_WORKSPACE" \
+              \( -path "$GITHUB_WORKSPACE/node_modules" -o -path "$GITHUB_WORKSPACE/.git" \) -prune -o \
+              -name app-config.js -print -quit 2>/dev/null || true
+          }
+          RES_OK=0
+          for PLAT in APP app-android app_android; do
+            echo "=== cli publish --platform $PLAT --type appResource ==="
+            set +e
+            ./cli publish --platform "$PLAT" --type appResource --project "$GITHUB_WORKSPACE" 2>&1 | tee /tmp/publish.log
+            set -e
+            CFG="$(find_res)"
+            if [ -n "$CFG" ]; then
+              echo "res_dir=$(dirname "$CFG")" >> "$GITHUB_OUTPUT"
+              echo "资源目录：$(dirname "$CFG")"
+              RES_OK=1
+              break
+            fi
+            echo "--platform $PLAT 未产出资源，尝试下一个参数"
+          done
+          if [ "$RES_OK" != "1" ]; then
+            echo "::error::HBuilderX 未能生成本地打包资源（见上方 cli publish 输出）"
+            tail -60 /tmp/publish.log || true
+            exit 1
+          fi
+
+      - name: 准备离线工程（图标/权限/签名/AppKey/资源）
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          AK_OFFLINE_APPKEY: ${{ secrets.ANDROID_OFFLINE_APPKEY }}
+          AK_KEY_ALIAS: ${{ secrets.ANDROID_CERT_ALIAS }}
+          AK_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          AK_KEY_PASS: ${{ secrets.ANDROID_CERT_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          AK_VERSION: ${{ needs.prepare.outputs.version }}
+          AK_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          KS="$RUNNER_TEMP/ak-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
+          test -s "$KS"
+          export AK_KEYSTORE="$KS"
+          export AK_KEY_ALIAS="${AK_KEY_ALIAS:-1}"
+          python3 scripts/android_offline_pack.py prepare \
+            "$RUNNER_TEMP/ak-android-sdk" "${{ steps.res.outputs.res_dir }}" \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/ak-offline-build" "$RUNNER_TEMP/ak-offline.env"
+          cat "$RUNNER_TEMP/ak-offline.env"
+
+      - name: Gradle 构建离线 APK
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          AK_OFFLINE_APPKEY: ${{ secrets.ANDROID_OFFLINE_APPKEY }}
+          AK_KEY_ALIAS: ${{ secrets.ANDROID_CERT_ALIAS }}
+          AK_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          AK_KEY_PASS: ${{ secrets.ANDROID_CERT_PASSWORD }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/ak-offline.env"
+          export AK_KEYSTORE
+          export AK_KEY_ALIAS="${AK_KEY_ALIAS:-1}"
+          test -s "$AK_KEYSTORE"
+          cd "$BUILD_PROJECT"
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace "$GRADLE_TASK"
+          APK=$(ls -t "$BUILD_PROJECT/$MODULE"/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
+          if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+            echo "::error::未找到离线打包产出的 APK"
+            find "$BUILD_PROJECT" -name '*.apk' | head || true
+            exit 1
+          fi
+          mkdir -p dist-android
+          OUT="dist-android/Arknights-Authorization-Android-${VERSION}.apk"
+          cp "$APK" "$OUT"
+          ls -lh "$OUT"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AAPT" ]; then
+            BADGING=$("$AAPT" dump badging "$OUT")
+            echo "$BADGING" | head -4
+            echo "$BADGING" | grep -q "name='com.ArknightsAuthorizationSeries'" || { echo "::error::APK 包名不符"; exit 1; }
+            echo "$BADGING" | grep -q "versionCode='${VERSION_CODE}'" || { echo "::error::APK versionCode 不符（期望 ${VERSION_CODE}）"; exit 1; }
+            echo "$BADGING" | grep -q "versionName='${VERSION}'" || { echo "::error::APK versionName 不符（期望 ${VERSION}）"; exit 1; }
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$OUT" | head -8
+          fi
+
+      - name: 上传产物
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arknights-Authorization-Android
+          path: dist-android/*.apk
+          if-no-files-found: error
+  android:
+    needs: [prepare, android_offline]
+    # 离线打包成功时跳过云打包；离线失败/未配置时自动回退
+    if: >-
+      always() &&
+      (needs.android_offline.result != 'success' || needs.android_offline.outputs.built != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -378,7 +646,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [prepare, windows, macos, android]
+    needs: [prepare, windows, macos, android_offline, android]
     # Android 失败/跳过不阻塞 Win + macOS 的发布（android 未配 Secrets 时结果是 skipped）
     if: >-
       always() &&
