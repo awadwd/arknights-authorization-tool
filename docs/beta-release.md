@@ -11,23 +11,23 @@
 
 ### tag 规则（版本号必须一致）
 
-- 正式版：`v1.50.56` → Release 为正式版
-- 测试版：`v1.50.56-beta.1` → Release 标为 prerelease（测试版）
+- 正式版：`v1.50.57` → Release 为正式版
+- 测试版：`v1.50.57-beta.1` → Release 标为 prerelease（测试版）
 - 构建前 `prepare` 任务会校验：**tag 的基础版本 = `manifest.json versionName` = Windows `.csproj <Version>`**，不一致直接失败。
 - macOS 用独立版本号（`macos/Info.plist` 的 `CFBundleShortVersionString`，当前 `0.5.x`），产物名 `AkPassport-Mac-<mac版本>-macOS.zip`，
   macOS 客户端按资产名里的版本号判断更新；打 tag 前也要顺手递增 `CFBundleShortVersionString` / `CFBundleVersion`。
-- 同一个基础版本只建议出一轮测试版；要发 `-beta.2` 就把 manifest + csproj（以及 macOS 的 Info.plist）一起升到下一个版本（如 `1.50.57` / macOS `0.5.1`），再打 `v1.50.57-beta.1`。
+- 同一个基础版本只建议出一轮测试版；要发 `-beta.2` 就把 manifest + csproj（以及 macOS 的 Info.plist）一起升到下一个版本（如 `1.50.57` / macOS `0.5.2`），再打 `v1.50.57-beta.1`。
   原因：包内真实版本号始终是干净的 `1.50.x` / `0.5.x`（方便测试版晋升正式版时不改包、不触发循环更新），
   同版本号的 `-beta.2` 对已装该版本的设备不会判为“更新”。
 
 ### 测试版 → 正式版
 
-1. 推 `v1.50.56-beta.1`，CI 产出 prerelease Release（测试人员在设置里打开「接受测试版更新」即可收到）。
+1. 推 `v1.50.57-beta.1`，CI 产出 prerelease Release（测试人员在设置里打开「接受测试版更新」即可收到）。
 2. 验证可用后，在 Actions 手动运行 **Promote Beta to Stable**：
-   - `beta_tag` = `v1.50.56-beta.1`
-   - `stable_tag` = `v1.50.56`
-3. 工作流把测试版 Release 的附件原样挂到 `v1.50.56` 正式版下（不重新打包，测过哪版就发哪版），并删除旧测试版 Release 与 tag。
-4. 正式用户下次检查更新即收到 `v1.50.56`。
+   - `beta_tag` = `v1.50.57-beta.1`
+   - `stable_tag` = `v1.50.57`
+3. 工作流把测试版 Release 的附件原样挂到 `v1.50.57` 正式版下（不重新打包，测过哪版就发哪版），并删除旧测试版 Release 与 tag。
+4. 正式用户下次检查更新即收到 `v1.50.57`。
 
 ## 二、必需的 GitHub Secrets
 
