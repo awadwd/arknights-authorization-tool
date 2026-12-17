@@ -183,13 +183,18 @@ jobs:
           cp -f windows/dist/setup/AkPassportSetup.exe "windows/dist/Arknights-Authorization-Win-$VER-Setup.exe"
           ls -la windows/dist
 
-      - name: 上传产物
+      - name: 上传安装程序产物
         uses: actions/upload-artifact@v4
         with:
-          name: Arknights-Authorization-Windows
-          path: |
-            windows/dist/*.zip
-            windows/dist/*-Setup.exe
+          name: Arknights-Authorization-Windows-Setup
+          path: windows/dist/*-Setup.exe
+          if-no-files-found: error
+
+      - name: 上传绿色版产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arknights-Authorization-Windows-Portable
+          path: windows/dist/*-win-x64.zip
           if-no-files-found: error
 
   macos:
@@ -220,6 +225,9 @@ jobs:
           name: Arknights-Authorization-macOS
           path: macos/dist/release/*.zip
           if-no-files-found: error
+
+  # 说明：Actions 的 artifact 下载时 GitHub 会再包一层 zip，所以 Windows 拆成
+  # Setup / Portable 两个 artifact；Release 页面的附件则是分开的独立文件。
 
   android:
     needs: prepare
