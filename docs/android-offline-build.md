@@ -15,21 +15,17 @@
 
 ## 一次性准备（需要你在网页上操作）
 
-### 1. 下载 DCloud Android 离线 SDK
+### 1. DCloud Android 离线 SDK（已托管）
 
-- 版本必须与工作流里的 HBuilderX 一致：`5.39.2026120809`
-- 下载页：<https://nativesupport.dcloud.net.cn/AppDocs/download/android.html>
-  （正式版对应的百度网盘 / 和彩云链接，文件约 300MB，解压后含 `HBuilder-Integrate-AS` 与 `SDK/`）
-- 把 zip 放到一个 CI 能直接下载的 HTTPS 直链上，然后二选一配置：
-  - 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 `ANDROID_OFFLINE_SDK_URL`（推荐）
-  - 或同路径 **Secrets** 新增 `ANDROID_OFFLINE_SDK_URL`
-- 可选配置：
-  - Variable `ANDROID_OFFLINE_SDK_KEY`：SDK 缓存键，默认 `5.39.2026120809`；**升级 SDK 时一定要改这个值**（例如 `5.39.2026120809-v2`），否则会命中旧缓存。
-  - Secret `ANDROID_OFFLINE_SDK_TOKEN`：若 SDK 放在私有 GitHub Release 资产等需要鉴权的地方，工作流会带 `Authorization: Bearer <token>` 下载。
+- 版本必须与工作流里的 HBuilderX 一致：`5.39.2026120809`（SDK 包为 `Android-SDK@5.39.82703_20261209.zip`）
+- 已作为本仓库 Release 资产托管（tag `sdk-5.39.82703`，pre-release，**tag 故意不以 v 开头**，否则会触发发行构建）：
+  `https://github.com/awadwd/arknights-authorization-tool/releases/download/sdk-5.39.82703/Android-SDK-5.39.82703_20261209.zip`
+- 仓库 Variable `ANDROID_OFFLINE_SDK_URL` 已指向该地址。
+- 升级 SDK：重新上传 zip 到新的 `sdk-*` tag Release，更新 `ANDROID_OFFLINE_SDK_URL`，
+  同时把 Variable `ANDROID_OFFLINE_SDK_KEY` 改成新版本串（否则会命中旧的解压缓存）。
 
-> 注意：网盘的分享页链接（`pan.baidu.com/s/...`、`yun.139.com/...`）不是直链，CI 里无法直接下载；
-> 需要转存到 GitHub Release 资产 / 对象存储 / 自有服务器等能直接 `curl` 的地址。
-> 仓库是公开仓库，往 Release 放 SDK 前请自行确认是否符合 DCloud SDK 的再分发许可。
+> 官方原下载页只给百度网盘 / 和彩云分享链接，CI 不能直接 `curl`。
+> 工作流解压时会跳过 zip 里 macOS 自带的 `__MACOSX/` 与 `._*` 伪文件，避免覆盖真实模板。
 
 ### 2. 申请 Android 离线 AppKey
 
