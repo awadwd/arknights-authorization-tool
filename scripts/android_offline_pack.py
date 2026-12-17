@@ -135,6 +135,25 @@ def read_app_manifest(ws):
     }
 
 
+
+def drop_cn_mirrors(gradle_file):
+    """Official template pins maven.aliyun.com first; its 502s fail Gradle
+    outright (it does not fall through to google()/mavenCentral() on 5xx).
+    Drop the mirrors so dependencies resolve from Google Maven + Maven Central."""
+    if not gradle_file.is_file():
+        return
+    s = gradle_file.read_text(encoding="utf-8")
+    s = re.sub(
+        r"^[ \t]*maven\s*\{\s*url\s*['\"]https://maven\.aliyun\.com/[^'\"]*['\"]\s*\}[ \t]*\r?\n?",
+        "",
+        s,
+        flags=re.M,
+    )
+    if "mavenCentral()" not in s:
+        s = s.replace("google()", "google()\n        mavenCentral()")
+    gradle_file.write_text(s, encoding="utf-8")
+    print("rewrote repositories in %s" % gradle_file)
+
 def find_module(project_root):
     settings = project_root / "settings.gradle"
     candidates = []
@@ -358,6 +377,7 @@ def cmd_prepare(sdk_root, resources_dir, workspace, build_root, env_file):
         shutil.rmtree(project_root)
     project_root.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(template, project_root)
+    drop_cn_mirrors(project_root / "build.gradle")
 
     android_home = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
     if android_home:
