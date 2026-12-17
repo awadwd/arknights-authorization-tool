@@ -111,6 +111,7 @@ internal static class DesktopPatches
 		const string tops =
 			"['pages/desktop_home/desktop_home','pages/Search/Search','pages/list/list',"
 			+ "'packageB/pages/gacha_simulated/gacha_simulated','packageB/pages/mystarbox/mystarbox',"
+			+ "'packageB/pages/gacha_next/gacha_next',"
 			+ "'pages/card_share/card_share','packageA/calendar/calendar',"
 			+ "'pages/daily_recommend/daily_recommend','pages/box_feedback_new/box_feedback_new',"
 			// 终末地包：同样是侧边栏顶层页面，别再叠一条 uni 自带标题栏

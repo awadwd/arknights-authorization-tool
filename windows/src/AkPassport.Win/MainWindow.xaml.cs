@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
 		new("通行证查询", "pages/Search/Search", Symbol.Find),
 		new("通行证列表", "pages/list/list", Symbol.List),
 		new("模拟抽卡", "packageB/pages/gacha_simulated/gacha_simulated", Symbol.Play),
+		new("模拟抽卡Next", "packageB/pages/gacha_next/gacha_next", Symbol.Play),
 		new("我的收藏", "packageB/pages/mystarbox/mystarbox", Symbol.Favorite),
 	};
 

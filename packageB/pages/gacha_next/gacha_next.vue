@@ -1,5 +1,5 @@
 <template>
-  <view class="gn" :class="'gn-' + themeMode">
+  <view class="gn" :class="['gn-' + themeMode, { 'gn-wide': wideLayout }]">
 
     <!-- ==================== 首页 ==================== -->
     <view class="gn-home" v-if="scene === 'home'" :style="{ paddingTop: topPad + 'px' }">
@@ -555,6 +555,7 @@ import { charMeta } from '@/utils/charMeta.js';
 import { markDailyTask } from '@/utils/dailyTask.js';
 import * as preload from '@/utils/preload.js';
 import * as boxColors from '@/utils/boxColors.js';
+import wideLayout, { isShell } from '@/utils/wideLayout.js';
 
 /* 价格统一取整（参考价/千岛价都可能带小数），无效值返回 undefined 表示「没有价」 */
 function rint(v) {
@@ -654,6 +655,10 @@ const C39 = {
 };
 
 export default {
+  /* wideLayout 只在桌面壳内（Windows / macOS 的 chrome.webview）且宽度 ≥720 时为 true，
+     手机 App / 小程序 / 普通浏览器恒为 false —— PC 双栏与鼠标手势都只挂在 .gn-wide 上。 */
+  mixins: [wideLayout],
+
   data() {
     return {
       themeMode: 'dark',
@@ -1043,9 +1048,75 @@ export default {
   onUnload() {
     // 离开页面把播放器全释放，别留一堆 InnerAudioContext 在后台
     try { sfx.dispose(); } catch (e) {}
+    // #ifdef H5
+    this.unbindPcMouse();
+    // #endif
+  },
+
+  onReady() {
+    // #ifdef H5
+    // PC 壳内把盒顶撕拉 / 抽出通行证两段手势接到鼠标上（手机端仍走触摸事件）
+    this.bindPcMouse();
+    // #endif
   },
 
   methods: {
+    /* ---------- 鼠标手势（仅 PC 壳内生效，等价触摸事件，不影响安卓 / 小程序） ---------- */
+    pointerOf(e) {
+      const t = (e && e.touches && e.touches[0])
+        || (e && e.changedTouches && e.changedTouches[0])
+        || e || {};
+      return { x: t.clientX || 0, y: t.clientY || 0 };
+    },
+
+    bindPcMouse() {
+      // #ifdef H5
+      if (this._pcBound || typeof document === 'undefined' || !isShell()) return;
+      this._pcBound = true;
+      this._pcMode = '';
+      this._pcDocDown = (e) => {
+        if (!this.wideLayout || (e.button !== undefined && e.button !== 0)) return;
+        const t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('.gn .case')) {
+          this._pcMode = 'top';
+          this.topDown(e);
+        } else if (t.closest('.gn .pouch')) {
+          this._pcMode = 'pouch';
+          this.pouchDown(e);
+        }
+        if (this._pcMode) e.preventDefault();
+      };
+      this._pcDocMove = (e) => {
+        if (this._pcMode === 'top') this.topMove(e);
+        else if (this._pcMode === 'pouch') this.pouchMove(e);
+      };
+      this._pcDocUp = (e) => {
+        const mode = this._pcMode;
+        this._pcMode = '';
+        if (mode === 'top') this.topUp(e);
+        else if (mode === 'pouch') this.pouchUp(e);
+      };
+      document.addEventListener('mousedown', this._pcDocDown);
+      document.addEventListener('mousemove', this._pcDocMove);
+      document.addEventListener('mouseup', this._pcDocUp);
+      // #endif
+    },
+
+    unbindPcMouse() {
+      // #ifdef H5
+      if (!this._pcBound || typeof document === 'undefined') return;
+      this._pcBound = false;
+      this._pcMode = '';
+      if (this._pcDocDown) document.removeEventListener('mousedown', this._pcDocDown);
+      if (this._pcDocMove) document.removeEventListener('mousemove', this._pcDocMove);
+      if (this._pcDocUp) document.removeEventListener('mouseup', this._pcDocUp);
+      this._pcDocDown = null;
+      this._pcDocMove = null;
+      this._pcDocUp = null;
+      // #endif
+    },
+
     /* 一处算齐整张正面需要的绑定。
        版式照着官方实物（通行认证 17.0）：白脊 0–17.65% 印竖排条码，
        17.65% 起是色块，色块里英文名 / 编号 / 职业图标 / 阵营水印。 */
@@ -1517,17 +1588,17 @@ export default {
     /* ---------- 盒顶撕拉手势（阶段 1） ---------- */
     topDown(e) {
       if (this.phase !== 'case' && this.phase !== 'toptear') return;
-      const t = e.touches[0];
-      this._tsx = t.clientX;
-      this._tsy = t.clientY;
+      const t = this.pointerOf(e);
+      this._tsx = t.x;
+      this._tsy = t.y;
       this._tdrag = true;
     },
 
     topMove(e) {
       if (!this._tdrag) return;
-      const t = e.touches[0];
-      const dx = t.clientX - this._tsx;
-      const dy = t.clientY - this._tsy;
+      const t = this.pointerOf(e);
+      const dx = t.x - this._tsx;
+      const dy = t.y - this._tsy;
       // 必须横向为主，避免上滑误触
       if (this.phase === 'case') {
         if (dx > 6 && Math.abs(dx) > Math.abs(dy) * 1.2) this.phase = 'toptear';
@@ -1580,14 +1651,14 @@ export default {
     /* ---------- 抽卡手势（阶段 3：选中的那一包向上抽出） ---------- */
     pouchDown(e) {
       if (this.phase !== 'pouch') return;
-      this._py = e.touches[0].clientY;
+      this._py = this.pointerOf(e).y;
       this._pdrag = true;
     },
 
     pouchMove(e) {
       if (!this._pdrag) return;
-      const t = e.touches[0];
-      const dy = t.clientY - this._py;
+      const t = this.pointerOf(e);
+      const dy = t.y - this._py;
       this.ty = Math.max(-470, Math.min(0, dy));
       if (this.ty < -60) {
         this.hint = this.ty < -220 ? '松手 · 抽出' : '继续往上抽';

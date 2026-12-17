@@ -147,6 +147,7 @@ export default {
 				{ name: '干员查询', desc: '按干员找盒号与盒内信息', url: '/pages/Search/Search' },
 				{ name: '盒号列表', desc: '浏览全部通行证与干员', url: '/pages/list/list' },
 				{ name: '模拟抽卡', desc: '试试手气，记录盈亏', url: '/packageB/pages/gacha_simulated/gacha_simulated' },
+				{ name: '模拟抽卡Next', desc: '拆盒挑格 · 全新抽卡体验', url: '/packageB/pages/gacha_next/gacha_next' },
 				{ name: '通行证展柜', desc: '按盒号整理你的收藏', url: '/package_card/card_share/card_share' },
 				{ name: '今日宜挂', desc: '看看今天适合挂什么', url: '/pages/daily_recommend/daily_recommend' },
 				// 桌面端原先漏了这两个入口：PRTS 帮查做了 PC 适配但没有门，游戏入口只在手机首页有
@@ -464,6 +465,11 @@ export default {
 	color: #949aa4;
 	margin-top: 3px;
 	line-height: 1.5;
+}
+
+/* 快捷入口是奇数个时，末项占满一行，别在右边留半格空白 */
+.wh-action:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
 }
 
 /* 公告 */

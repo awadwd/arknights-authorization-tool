@@ -14,6 +14,7 @@ enum Patches {
     private static let topRoutes = [
         "pages/desktop_home/desktop_home", "pages/Search/Search", "pages/list/list",
         "packageB/pages/gacha_simulated/gacha_simulated", "packageB/pages/mystarbox/mystarbox",
+        "packageB/pages/gacha_next/gacha_next",
         "pages/card_share/card_share", "packageA/calendar/calendar",
         "pages/daily_recommend/daily_recommend", "pages/box_feedback_new/box_feedback_new",
         // Vue 设置页。桌面端的「设置」已由原生页接管，但 H5 内部仍有入口指向它

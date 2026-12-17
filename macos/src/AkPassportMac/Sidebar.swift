@@ -38,12 +38,15 @@ enum NavCatalog {
     static let endsPrefix = "package_ArknightEnds/"
 
     /// 原生设置页的伪路由。它不对应 H5 里的任何页面 —— 外壳看到这个值就把
-    /// WebView 藏起来、换上原生设置视图。
+    /// WebView 藏起来、换上原生设置视图。方舟与终末地各有一套原生设置页。
     static let nativeSettings = "native/settings"
+    /// 终末地原生设置页 + 终末地原生首页（后者复用 H5 路由 `package_ArknightEnds/index/index`，
+    /// 由 `AppDelegate` 拦截并盖原生视图，WebView 留在原地负责拉数据 / 写 localStorage）。
+    static let nativeAeSettings = "native/ae-settings"
 
     /// 这个路由是不是由原生视图接管（不走 H5）。
     static func isNative(_ route: String) -> Bool {
-        route == nativeSettings
+        route == nativeSettings || route == nativeAeSettings
     }
 
     /// 明日方舟。
@@ -57,6 +60,7 @@ enum NavCatalog {
             NavEntry(title: "通行证查询", route: "pages/Search/Search", symbol: "magnifyingglass"),
             NavEntry(title: "通行证列表", route: "pages/list/list", symbol: "list.bullet"),
             NavEntry(title: "模拟抽卡", route: "packageB/pages/gacha_simulated/gacha_simulated", symbol: "sparkles"),
+            NavEntry(title: "模拟抽卡Next", route: "packageB/pages/gacha_next/gacha_next", symbol: "sparkles"),
             NavEntry(title: "我的收藏", route: "packageB/pages/mystarbox/mystarbox", symbol: "star"),
         ],
         secondary: [
@@ -92,14 +96,16 @@ enum NavCatalog {
             NavEntry(title: "自定义搜索词", route: "package_ArknightEnds/custom-words/custom-words", symbol: "text.badge.plus"),
             NavEntry(title: "公告", route: "package_ArknightEnds/more-notice/more-notice", symbol: "megaphone"),
         ],
-        settings: NavEntry(title: "设置", route: "package_ArknightEnds/Setting/Setting", symbol: "gearshape")
+        settings: NavEntry(title: "设置", route: NavCatalog.nativeAeSettings, symbol: "gearshape")
     )
 
     static let all: [Toolkit] = [ark, ends]
 
     /// 按路由反查工具包。方舟的 `owns` 是兜底（非终末地即方舟），所以顺序不能颠倒。
     static func toolkit(for route: String) -> Toolkit {
-        all.first { $0.owns(route: route) } ?? ark
+        // 终末地原生设置页的伪路由不带包前缀，得显式归到终末地
+        if route == nativeAeSettings { return ends }
+        return all.first { $0.owns(route: route) } ?? ark
     }
 
     static func toolkit(id: String?) -> Toolkit {

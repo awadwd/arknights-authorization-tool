@@ -27,6 +27,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsVC: SettingsViewController?
     private var settingsView: NSView?
     private var settingsStore: SettingsStore?
+    /// 终末地原生页：首页与设置各一套，与方舟设置页同级叠在 WebView 之上。
+    private var aeStore: AeStore?
+    private var aeHomeVC: AeHomeViewController?
+    private var aeHomeView: NSView?
+    private var aeSettingsVC: AeSettingsViewController?
+    private var aeSettingsView: NSView?
     private let card = NSView()
     private var cardMaxWidth: NSLayoutConstraint?
     private var currentRoute = ""
@@ -126,8 +132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shell.onExternalLink = { url in NSWorkspace.shared.open(url) }
         shell.onRouteChange = { [weak self] route in self?.handleRouteChange(route) }
         shell.onLoad = { [weak self] in
-            guard let self, self.nativeRoute != nil else { return }
-            self.settingsVC?.refresh()
+            guard let self, let route = self.nativeRoute else { return }
+            self.refreshNative(route)
         }
         self.shell = shell
 
@@ -166,6 +172,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settingsVC = settingsVC
         self.settingsView = settingsView
 
+        // 终末地原生页：与设置页相同，用 isHidden 切换，不摘 WebView（它还要负责拉数据 / 写存储）。
+        let aeStore = AeStore(shell: shell)
+        let aeHomeVC = AeHomeViewController(store: aeStore)
+        aeHomeVC.onNavigate = { [weak self] route in self?.navigate(to: route) }
+        aeHomeVC.onSettings = { [weak self] in
+            self?.navigate(to: NavCatalog.nativeAeSettings)
+        }
+        let aeSettingsVC = AeSettingsViewController(store: aeStore)
+        aeSettingsVC.onNavigate = { [weak self] route in self?.navigate(to: route) }
+        aeSettingsVC.onOpenURL = { url in NSWorkspace.shared.open(url) }
+        let aeHomeView = aeHomeVC.view
+        aeHomeView.translatesAutoresizingMaskIntoConstraints = false
+        aeHomeView.isHidden = true
+        card.addSubview(aeHomeView)
+        let aeSettingsView = aeSettingsVC.view
+        aeSettingsView.translatesAutoresizingMaskIntoConstraints = false
+        aeSettingsView.isHidden = true
+        card.addSubview(aeSettingsView)
+        self.aeStore = aeStore
+        self.aeHomeVC = aeHomeVC
+        self.aeHomeView = aeHomeView
+        self.aeSettingsVC = aeSettingsVC
+        self.aeSettingsView = aeSettingsView
+
         // 卡片宽度 = min(可用宽度, 上限)。上限随「宽屏页 / 工具页」切换：
         // 工具页超过 1060 后 rpx 会把移动端布局拉得过宽，首页则允许铺满。
         let fill = card.widthAnchor.constraint(
@@ -195,6 +225,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsView.bottomAnchor.constraint(equalTo: card.bottomAnchor),
             settingsView.leadingAnchor.constraint(equalTo: card.leadingAnchor),
             settingsView.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+
+            aeHomeView.topAnchor.constraint(equalTo: card.topAnchor),
+            aeHomeView.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+            aeHomeView.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            aeHomeView.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+
+            aeSettingsView.topAnchor.constraint(equalTo: card.topAnchor),
+            aeSettingsView.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+            aeSettingsView.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            aeSettingsView.trailingAnchor.constraint(equalTo: card.trailingAnchor),
         ])
 
         let contentVC = NSViewController()
@@ -292,7 +332,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             nativeRoute = startRoute
             currentRoute = startRoute
             sidebar.syncSelection(to: startRoute)
-            showNativeSettings()
+            showNative(startRoute)
+        } else if startRoute == NavCatalog.ends.home {
+            // 终末地首页是原生页；H5 首页仍在下面加载（负责拉数据），原生页盖在上面
+            nativeRoute = startRoute
+            currentRoute = startRoute
+            sidebar.syncSelection(to: startRoute)
+            showAeHome()
         }
 
         scheduleNavigationProbeIfNeeded()
@@ -364,16 +410,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             currentRoute = route
             sidebar?.syncSelection(to: route)
             switchLayout(wide: false, animated: true)
-            showNativeSettings()
+            showNative(route)
             return
         }
 
         if nativeRoute != nil {
             nativeRoute = nil
-            hideNativeSettings()
+            hideNative()
             // 这里得手动灭掉「设置」的高亮：如果目标路由恰好和 H5 当前页相同，
             // reLaunch 不会产生 hashchange，也就没有 handleRouteChange 来对齐侧边栏。
             sidebar?.setSettingsActive(false)
+        }
+
+        // 终末地首页由原生页接管：WebView 照样导航到同一个 H5 路由垫在下面
+        // （首页负责拉数据写 ae_* 存储），原生页盖在上面显示。
+        if route == NavCatalog.ends.home {
+            shell?.navigate(to: route) { [weak self] ok in
+                guard !ok else { return }
+                Diag.log("nav fallback: full load \(route)")
+                self?.shell?.load(route: route)
+            }
+            nativeRoute = route
+            currentRoute = route
+            sidebar?.syncSelection(to: route)
+            showAeHome()
+            return
         }
 
         switchLayout(wide: isWideRoute(route), animated: true)
@@ -385,20 +446,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // MARK: - 原生设置页
+    // MARK: - 原生页（方舟设置 / 终末地首页 / 终末地设置）
 
-    private func showNativeSettings() {
-        settingsView?.isHidden = false
+    /// 显示某个原生路由对应的视图。`route` 是 `native/settings`、`native/ae-settings`
+    /// 或终末地首页的 H5 路由 `package_ArknightEnds/index/index`。
+    private func showNative(_ route: String) {
+        let showAeHomePage = route == NavCatalog.ends.home
+        let showAeSettings = route == NavCatalog.nativeAeSettings
+        let showArkSettings = route == NavCatalog.nativeSettings
+
+        aeHomeView?.isHidden = !showAeHomePage
+        aeSettingsView?.isHidden = !showAeSettings
+        settingsView?.isHidden = !showArkSettings
         shell?.webView.isHidden = true
-        settingsVC?.applyTheme(currentTheme)
-        settingsVC?.refresh()
-        Diag.log("native settings shown")
+
+        if showArkSettings {
+            settingsVC?.applyTheme(currentTheme)
+            settingsVC?.refresh()
+        } else if showAeSettings {
+            aeSettingsVC?.refresh()
+        } else if showAeHomePage {
+            aeHomeVC?.refresh()
+        }
+        Diag.log("native view shown: \(route)")
     }
 
-    private func hideNativeSettings() {
+    private func showAeHome() {
+        nativeRoute = NavCatalog.ends.home
+        showNative(NavCatalog.ends.home)
+    }
+
+    private func hideNative() {
+        aeHomeView?.isHidden = true
+        aeSettingsView?.isHidden = true
         settingsView?.isHidden = true
         shell?.webView.isHidden = false
-        Diag.log("native settings hidden")
+        Diag.log("native view hidden")
+    }
+
+    /// WebView 每次整页加载完（onLoad）后，给当前原生页补一次读存储。
+    private func refreshNative(_ route: String) {
+        if route == NavCatalog.nativeSettings {
+            settingsVC?.refresh()
+        } else if route == NavCatalog.nativeAeSettings {
+            aeSettingsVC?.refresh()
+        } else if route == NavCatalog.ends.home {
+            aeHomeVC?.refresh()
+        }
     }
 
     private func setTrayEnabled(_ enabled: Bool) {
@@ -430,9 +524,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // H5 里也有入口指向 Vue 设置页（列表页的「去设置」）。桌面端一律接管成
         // 原生设置页，否则用户会在同一个 App 里看到两套风格完全不同的设置界面。
-        if route == "packageA/Setting/Setting" {
-            Diag.log("route -> 拦截 Vue 设置页，改走原生")
-            navigate(to: NavCatalog.nativeSettings)
+        // 方舟与终末地各自有原生设置页，按路由前缀所属工具包分发。
+        if route.hasSuffix("Setting/Setting") {
+            let target = NavCatalog.toolkit(for: route).settings.route
+            Diag.log("route -> 拦截 Vue 设置页，改走原生 \(target)")
+            navigate(to: target)
             return
         }
 
@@ -449,6 +545,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         sidebar?.syncSelection(to: route)
         switchLayout(wide: isWideRoute(route), animated: true)
+        // H5 内部跳到终末地首页时，同样由原生页接管显示（WebView 留在下面拉数据）。
+        if route == NavCatalog.ends.home {
+            nativeRoute = route
+            showAeHome()
+        }
     }
 
     /// 宽屏页放宽卡片上限，工具页收紧。只改常量，不碰布局结构。
@@ -476,6 +577,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         card.layer?.borderColor = theme.border.cgColor
         sidebar?.applyTheme(theme)
         settingsVC?.applyTheme(theme)
+        aeHomeVC?.applyTheme(theme)
+        aeSettingsVC?.applyTheme(theme)
         shell?.webView.underPageBackgroundColor = theme.panel
         window?.backgroundColor = theme.canvas
     }
@@ -588,7 +691,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        navigate(to: NavCatalog.nativeSettings)
+        navigate(to: activeToolkit.settings.route)
     }
 
     @objc private func openLog() {
