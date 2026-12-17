@@ -348,7 +348,8 @@ jobs:
             --android.certfile "$KS" \
             --android.certpassword "$ANDROID_CERT_PASSWORD" \
             --android.storepassword "$ANDROID_KEYSTORE_PASSWORD" | tee /tmp/pack.log
-          URL=$(grep -oE 'https://service\.dcloud\.net\.cn/build/download/[A-Za-z0-9._-]+' /tmp/pack.log | tail -1 || true)
+          # 下载域名已从 service.dcloud.net.cn 变为 app.liuyingyong.cn 等，统一匹配 */build/download/<id>
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+/build/download/[A-Za-z0-9._-]+' /tmp/pack.log | tail -1 || true)
           if [ -z "$URL" ]; then
             echo "::error::未从打包日志解析到 APK 下载地址，请查看上面的 cli pack 输出"
             exit 1
