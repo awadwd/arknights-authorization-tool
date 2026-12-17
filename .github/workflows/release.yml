@@ -363,7 +363,10 @@ jobs:
             exit 1
           fi
           mkdir -p dist-android
-          curl -fL --retry 3 "$URL" -o "dist-android/Arknights-Authorization-Android-${VERSION}.apk"
+          # 云下载域对 HTTP/2 偶发 INTERNAL_ERROR，强制 HTTP/1.1 并带重试
+          curl --http1.1 -fL --retry 5 --retry-delay 3 --retry-all-errors \
+            "$URL" -o "dist-android/Arknights-Authorization-Android-${VERSION}.apk"
+          test -s "dist-android/Arknights-Authorization-Android-${VERSION}.apk"
           ls -lh dist-android
 
       - name: 上传产物
