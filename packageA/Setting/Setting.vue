@@ -43,7 +43,32 @@
 
 
 				<text class="section-title">数据源设置</text>
-				<text class="ds-order-tip" v-if="offlineSourceActive">当前使用本地/自定义数据，远程数据源已停用下载排序</text>
+
+				<view class="ds-card" :class="{ 'ds-card-on': autoSourcePick }">
+					<view class="ds-card-body">
+						<view class="ds-card-head">
+							<text class="ds-card-title">自动匹配最新源</text>
+							<text class="ds-chip" v-if="autoSourcePick">已开启</text>
+						</view>
+						<text class="ds-card-desc">并发探一遍所有源，哪个先有更新就用哪个下载；关闭后按下面的顺序逐个试</text>
+					</view>
+					<switch :checked="autoSourcePick" @change="onAutoSourcePickChange" color="#409EFF" />
+				</view>
+
+				<view class="ds-card ds-card-dev" :class="{ 'ds-card-on': devChannel }">
+					<view class="ds-card-body">
+						<view class="ds-card-head">
+							<text class="ds-card-title">开发版数据</text>
+							<text class="ds-chip ds-chip-dev">不稳定</text>
+						</view>
+						<text class="ds-card-desc">直接从 GitHub dev 分支取数据，改动随推随到，可能出错</text>
+					</view>
+					<switch :checked="devChannel" @change="onDevChannelChange" color="#409EFF" />
+				</view>
+
+				<text class="ds-info-tip" v-if="devChannel">开发版通道已开启，下载优先走 dev 分支</text>
+				<text class="ds-info-tip" v-if="autoSourcePick">自动匹配已开启，下载顺序由程序决定</text>
+				<text class="ds-warn-tip" v-if="offlineSourceActive">当前使用本地/自定义数据，远程数据源已停用下载排序</text>
 
 
 
@@ -85,7 +110,7 @@
 						'loading': option.value === 'github' && isDownloading
 					}"
 					>
-					<view class="drag-handle"
+					<view class="drag-handle" v-if="!autoSourcePick"
 						@touchstart.stop="onDataSourceDragStart($event, index)"
 						@touchmove.stop.prevent="onDataSourceDragMove($event)"
 						@touchend.stop="onDataSourceDragEnd"
@@ -879,6 +904,7 @@
 
 
 
+							color="#409EFF"
 							/>
 
 
@@ -999,6 +1025,7 @@
 
 
 
+							color="#409EFF"
 							/>
 
 
@@ -1103,6 +1130,7 @@
 
 
 
+							color="#409EFF"
 							/>
 
 
@@ -1415,30 +1443,14 @@
 
 
 
-				<!-- 首页功能展示样式 -->
-				<view class="setting-item">
+				<!-- 首页模块管理：公告 / 搜索栏 / 终末地 / Banner / 数据状态栏 的显示与排序，
+				     工具展示样式（宫格/列表/收纳）也收进去了 -->
+				<view class="setting-item setting-item-link" @click="goHomeModules">
 					<view class="setting-info">
-						<text class="setting-name">首页功能展示样式</text>
-						<text class="setting-desc">选择首页工具箱的呈现方式，三种模式随时可切换</text>
+						<text class="setting-name">首页模块管理</text>
+						<text class="setting-desc">调整首页各模块的显示与上下位置，近期消息样式与工具样式也在这里</text>
 					</view>
-				</view>
-				<view class="layout-picker">
-					<view
-						class="layout-option"
-						:class="{ active: homeLayout === opt.value }"
-						v-for="opt in homeLayoutOptions"
-						:key="opt.value"
-						@click="selectHomeLayout(opt.value)"
-					>
-						<view class="layout-preview" :class="'lp-' + opt.value">
-							<view class="lp-a"></view>
-							<view class="lp-b"></view>
-							<view class="lp-c"></view>
-							<view class="lp-d"></view>
-						</view>
-						<text class="layout-name">{{ opt.label }}</text>
-						<text class="layout-tip">{{ opt.tip }}</text>
-					</view>
+					<text class="setting-link-arrow">›</text>
 				</view>
 
 				<!-- 预测通行证功能 -->
@@ -1553,6 +1565,7 @@
 
 
 
+					color="#409EFF"
 					/>
 
 
@@ -1699,7 +1712,7 @@
 						:checked="updateNotifyEnabled"
 						@change="onUpdateNotifyChange"
 						class="setting-switch"
-						color="#409EFF"
+					color="#409EFF"
 					/>
 				</view>
 
@@ -1879,6 +1892,7 @@
 
 
 
+					color="#409EFF"
 					/>
 
 
@@ -2095,6 +2109,7 @@
 
 
 
+					color="#409EFF"
 					/>
 
 
@@ -3063,7 +3078,7 @@
 						:checked="notifyCfg.enabled"
 						@change="onNotifySwitch('enabled', $event)"
 						class="setting-switch"
-						color="#f6540e"
+					color="#409EFF"
 					/>
 				</view>
 
@@ -3076,7 +3091,7 @@
 						:checked="notifyCfg.appUpdate"
 						@change="onNotifySwitch('appUpdate', $event)"
 						class="setting-switch"
-						color="#f6540e"
+					color="#409EFF"
 					/>
 				</view>
 
@@ -3089,8 +3104,40 @@
 						:checked="notifyCfg.dataUpdate"
 						@change="onNotifySwitch('dataUpdate', $event)"
 						class="setting-switch"
-						color="#f6540e"
+					color="#409EFF"
 					/>
+				</view>
+
+				<!--
+					市价单独更新：版本号没变、只有 market_priceUpdatetime 变了。
+					前提是用户在看市价 —— 不看价的人不该为价格变动被打扰，所以跟着 showMarketPrice 走。
+				-->
+				<view class="setting-item" v-if="notifyCfg.enabled && showMarketPriceOn">
+					<view class="setting-info">
+						<text class="setting-name">市价更新提醒</text>
+						<text class="setting-desc">数据版本没变、只有市价变动时也提醒（应用前台时每 10 分钟探一次）</text>
+					</view>
+					<switch
+						:checked="notifyCfg.marketPrice"
+						@change="onNotifySwitch('marketPrice', $event)"
+						class="setting-switch"
+					color="#409EFF"
+					/>
+				</view>
+				<view class="notify-token-row" v-if="notifyCfg.enabled && showMarketPriceOn && notifyCfg.marketPrice">
+					<input
+						class="notify-token-input"
+						v-model="notifyCfg.marketPriceText"
+						placeholder="市价已更新 · {count} 个盒号有变动"
+						placeholder-class="notify-token-ph"
+						:adjust-position="true"
+						confirm-type="done"
+						@blur="saveMarketPriceText"
+						@confirm="saveMarketPriceText"
+					/>
+				</view>
+				<view class="notify-token-hint" v-if="notifyCfg.enabled && showMarketPriceOn && notifyCfg.marketPrice">
+					<text class="notify-token-hint-txt">占位符：{time} 时间 · {count} 变动盒号数 · {version} 数据版本；留空则用默认文案</text>
 				</view>
 
 				<view class="setting-item" v-if="notifyCfg.enabled && notifyCaps.system" @click="testNotify">
@@ -3773,6 +3820,7 @@
 
 
 
+						color="#409EFF"
 						/>
 
 
@@ -3965,6 +4013,7 @@
 
 
 
+						color="#409EFF"
 						/>
 
 
@@ -4150,7 +4199,9 @@
 
 	import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 	import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
+	import * as dataSources from "@/utils/dataSources.js";
 	import boxWidget from "@/utils/boxWidget.js";
 	import { haptic } from "@/utils/haptic.js";
 	import { copyText } from "@/utils/openLink.js";
@@ -4489,7 +4540,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-	const FIXED_SEARCH_URL = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/blobs/11e970795ce8a6e94ac5baa0d5d0458c4103c7e2/searchWord.json';
+	const FIXED_SEARCH_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json';
 
 
 
@@ -4513,7 +4564,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-	const FALLBACK_GUESS_URL = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/blobs/d9ade5c72ca1f9c45a8405cba0c4957fa9887291/guessNew_Box_Id.json';
+	const FALLBACK_GUESS_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/guessNew_Box_Id.json';
 
 
 
@@ -4563,14 +4614,8 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 				ioMode: 'export',
 				ioText: '',
 
-				// 参与「全部个性化设置」备份的本地存储键
-				prefBackupKeys: [
-					'themeMode', 'homeLayout', 'toolsConfig', 'showMarketPrice',
-					'enableEnglishSearch', 'enableJapaneseSearch', 'enableNicknameSearch', 'enableGuessData',
-					'avatarPrefSettings', 'autoUpdateSetting', 'updateNotifyEnabled',
-					'favoriteBoxIds', 'favoriteCharacterNames',
-					'dataSource', 'dataSourceOrder', 'dataSourceOrderFull', 'cardShareTopCollapsed'
-				],
+				// 参与「全部个性化设置」备份的本地存储键（与首页剪贴板识别共用一份）
+				prefBackupKeys: PREF_BACKUP_KEYS,
 
 			// 桌面小组件：本机启动器是否支持「一键添加到桌面」（Android 8.0+）
 			widgetPinSupported: true,
@@ -4786,7 +4831,9 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-				dataSource: 'knowCloud',
+				dataSource: 'cdn',
+				autoSourcePick: true,
+				devChannel: false,
 			dragIndex: -1,
 			dragStartIndex: -1,
 			dragCurrentIndex: -1,
@@ -4800,39 +4847,22 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-				dataSourceOptions: [
+				dataSourceOptions: dataSources.SOURCES.map(function (s) {
+					return { value: s.id, label: s.label, desc: s.desc, warning: s.warning };
+				}).concat([
 					{
-						value: 'knowCloud', 
-						label: '知晓云源', 
-						desc: '官方实时数据，支持全部功能',
-						warning: ''
-					},
-					{
-						value: 'domestic', 
-						label: '国内源', 
-						desc: 'GitCode镜像，支持全部功能',
-						warning: '试运行阶段，数据可能不稳定'
-					},
-					{ 
-						value: 'github', 
-						label: 'GitHub源', 
-						desc: '官方游戏数据，仅基础角色信息',
-						warning: '可能不支持分盒、市价、头像、热度标记等功能'
-					},
-				{ value: 'cdn', label: 'CDN源', desc: 'jsDelivr 等 CDN 加速下载', warning: '' },
-					{ 
-						value: 'local', 
-						label: '本地数据', 
+						value: 'local',
+						label: '本地数据',
 						desc: '使用已下载的本地数据，无需网络',
 						warning: '需先下载数据'
 					},
-					{ 
-						value: 'custom', 
-						label: '自定义数据', 
+					{
+						value: 'custom',
+						label: '自定义数据',
 						desc: '上传自定义JSON数据',
 						warning: '第三方数据可能存在不准确或失效风险，请谨慎使用；不清楚用途建议使用默认数据源'
-					},
-				],
+					}
+				]),
 
 
 
@@ -5290,7 +5320,8 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 				themeMode: 'simple',
-				notifyCfg: { enabled: true, appUpdate: true, dataUpdate: false, pushToken: '', mpSubscribed: false },
+				notifyCfg: { enabled: true, appUpdate: true, dataUpdate: false, pushToken: '', mpSubscribed: false, marketPrice: true, marketPriceText: '' },
+				showMarketPriceOn: false,
 				notifyCaps: { kind: 'unknown', system: false, pushplus: false, subscribe: false, needPermission: false },
 				notifyCapsDesc: '',
 				notifyTestDesc: '',
@@ -5748,6 +5779,11 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 			try {
 				const v = uni.getStorageSync('ak_music_bar_enabled');
 				this.musicBarOn = v === '1' || v === 1 || v === true || v === 'true';
+			} catch (e) {}
+			// 市价提醒只对开了「市价展示」的人显示，这里同步一下
+			try {
+				const mp = uni.getStorageSync('showMarketPrice');
+				this.showMarketPriceOn = mp === true || mp === 1 || mp === '1' || mp === 'true';
 			} catch (e) {}
 		},
 		onLoad(options) {
@@ -6925,11 +6961,59 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 		},
 		persistDataSourceOrder(order) {
 			try {
-				// 全量用户排序始终保留，便于切回远程源时恢复
-				uni.setStorageSync('dataSourceOrderFull', order);
-				const ds = uni.getStorageSync('dataSource');
-				uni.setStorageSync('dataSourceOrder', (ds === 'local' || ds === 'custom') ? [ds] : order);
+				// 统一交给 dataSources 存，免得两处各写一套 key 又对不上
+				const remoteOnly = (order || []).filter((v) => v !== 'local' && v !== 'custom');
+				dataSources.saveOrder(remoteOnly);
 			} catch (e) { this.logError(e); }
+		},
+		// 自动匹配开关：开了就不允许调顺序，避免「调了也不生效」的困惑
+		// 开发版数据：先把风险讲清楚，用户点「仍然开启」才真正生效
+		onDevChannelChange(e) {
+			const on = !!(e && e.detail && e.detail.value);
+			if (!on) {
+				this.devChannel = false;
+				dataSources.setDevChannel(false);
+				uni.showToast({ title: '已切回正式数据', icon: 'none' });
+				return;
+			}
+			// 先跟着开关走一下，取消时再退回去（直接不改值，switch 会停在旧状态）
+			this.devChannel = true;
+			uni.showModal({
+				title: '开启开发版数据？',
+				content: '开发版直接跟 GitHub 的 dev 分支：\n\n· 改动随推随到，不做版本冻结\n· 数据可能还没核对，存在错误\n· 随时可能改坏或暂时不可用\n\n只建议帮忙测试时开启，日常使用请保持关闭。',
+				confirmText: '仍然开启',
+				cancelText: '取消',
+				confirmColor: '#409EFF',
+				success: (r) => {
+					if (!r.confirm) {
+						this.devChannel = false;
+						dataSources.setDevChannel(false);
+						return;
+					}
+					dataSources.setDevChannel(true);
+					uni.showToast({ title: '已开启开发版通道', icon: 'none' });
+				},
+				fail: () => {
+					this.devChannel = false;
+					dataSources.setDevChannel(false);
+				}
+			});
+		},
+		onAutoSourcePickChange(e) {
+			const on = !!(e && e.detail && e.detail.value);
+			this.autoSourcePick = on;
+			dataSources.setAutoPick(on);
+			if (on) {
+				this.dataSourceOptions = dataSources.SOURCES.map(function (s) {
+					return { value: s.id, label: s.label, desc: s.desc, warning: s.warning };
+				}).concat(this.dataSourceOptions.filter(function (o) {
+					return o.value === 'local' || o.value === 'custom';
+				}));
+			}
+			uni.showToast({
+				title: on ? '已开启自动匹配' : '已关闭，可手动排序',
+				icon: 'none'
+			});
 		},
 		syncDataSourceOrderWithPolicy() {
 			try {
@@ -6940,6 +7024,10 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 		},
 
 		onDataSourceDragStart(e, index) {
+			if (this.autoSourcePick) {
+				uni.showToast({ title: '自动匹配已开启，关闭后才能调顺序', icon: 'none' });
+				return;
+			}
 			if (this.isOfflineSource()) {
 				uni.showToast({ title: '本地/自定义数据下远程源不参与下载排序', icon: 'none' });
 				return;
@@ -7033,6 +7121,12 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 		},
 		savePushToken() {
 			setNotifySettings({ pushToken: this.notifyCfg.pushToken });
+		},
+		saveMarketPriceText() {
+			const t = String(this.notifyCfg.marketPriceText || '').trim();
+			this.notifyCfg.marketPriceText = t;
+			// 存空串 = 交回默认文案（getNotifySettings 会兜底）
+			setNotifySettings({ marketPriceText: t });
 		},
 		openNotifyPermission() {
 			const ok = openSystemNotifySettings();
@@ -7575,6 +7669,12 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
+
+			// 首页模块管理：模块显示/排序 + 工具展示样式，统一放一个页面里实时预览
+			goHomeModules() {
+				haptic('light');
+				uni.navigateTo({ url: '/packageA/home-modules/home-modules' });
+			},
 
 			// 切换首页功能展示样式（写入 storage，首页 onShow 时同步）
 			selectHomeLayout(layout) {
@@ -10821,24 +10921,22 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-			// 恢复数据源排序（读取用户上次拖拽的顺序）
+			// 恢复数据源排序：顺序由 dataSources.getOrder() 统一给出
+			// （自动匹配开启时是内置顺序，关闭时是用户拖拽顺序）
 			try {
-				let savedOrder = uni.getStorageSync('dataSourceOrderFull');
-				if (!Array.isArray(savedOrder) || savedOrder.length === 0) savedOrder = uni.getStorageSync('dataSourceOrder');
-				if (Array.isArray(savedOrder) && savedOrder.length > 0) {
-					const defaultOptions = this.dataSourceOptions.slice();
-					const ordered = [];
-					for (const v of savedOrder) {
-						const opt = defaultOptions.find(function(o) { return o.value === v; });
-						if (opt) ordered.push(opt);
-					}
-					for (const opt of defaultOptions) {
-						if (!ordered.find(function(o) { return o.value === opt.value; })) {
-							ordered.push(opt);
-						}
-					}
-					this.dataSourceOptions = ordered;
+				const order = dataSources.getOrder();
+				const all = this.dataSourceOptions.slice();
+				const ordered = [];
+				for (const id of order) {
+					const opt = all.find(function (o) { return o.value === id; });
+					if (opt) ordered.push(opt);
 				}
+				for (const opt of all) {
+					if (opt.value === 'local' || opt.value === 'custom') {
+						if (!ordered.find(function (o) { return o.value === opt.value; })) ordered.push(opt);
+					}
+				}
+				this.dataSourceOptions = ordered;
 			} catch (e) {
 				this.logError(e);
 			}
@@ -10965,26 +11063,8 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 			getCurrentDataSourceName() {
-
-
-
-
-
-
-
-				let order = uni.getStorageSync('dataSourceOrder');
-				const values = (this.dataSourceOptions || []).map(function (o) { return o.value; });
-				if (!Array.isArray(order) || order.length === 0) order = values;
-				const first = (order.find(function (v) { return values.indexOf(v) >= 0; })) || values[0];
-				const opt = (this.dataSourceOptions || []).find(function (o) { return o.value === first; });
-				return opt ? opt.label : '未知';
-
-
-
-
-
-
-
+				const s0 = dataSources.getSource(dataSources.firstSourceId());
+				return s0 ? s0.label : '未知';
 			},
 
 
@@ -20479,13 +20559,8 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 			loadDataInfo() {
-
-
-
-
-
-
-
+				this.autoSourcePick = dataSources.isAutoPick();
+				this.devChannel = dataSources.isDevChannel();
 				try {
 
 
@@ -22123,6 +22198,43 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 				sources.push({ name: 'jsDelivr(CDN)', url: 'https://cdn.jsdelivr.net/gh/' + githubRepo + '@main/' + swFile });
 				sources.push({ name: 'GitHub Raw', url: 'https://raw.githubusercontent.com/' + githubRepo + '/main/' + swFile });
 				return sources;
+			},
+
+			// 搜索词归一化：下载回来的 JSON 形态不统一（纯字符串数组 / 对象数组，
+			// 字段名 en、englishname、japanesename 混着用），统一成 Search.vue 需要的结构。
+			// 原来 downloadSearchData 里直接调 this.processSearchWords(...)，但这个方法
+			// 从来没定义过 —— 点一次「更新搜索词」必抛 TypeError。we分析 JS分析里占 13.8%。
+			processSearchWords(list) {
+				if (!Array.isArray(list)) return [];
+				const out = [];
+				const seen = new Set();
+				for (const item of list) {
+					if (item === null || item === undefined) continue;
+					let name = '';
+					if (typeof item === 'string') {
+						name = item.trim();
+					} else if (typeof item === 'object') {
+						name = String(item.name || item.characterName || item.character || item.cn || '').trim();
+					}
+					if (!name || seen.has(name)) continue;
+					seen.add(name);
+
+					const row = { name: name };
+					if (typeof item === 'object') {
+						const en = item.englishname || item.englishName || item.en;
+						if (en) row.englishname = String(en).trim();
+						const jp = item.japanesename || item.japaneseName || item.jp;
+						if (jp) row.japanesename = String(jp).trim();
+						const words = item.searchword || item.searchwords || item.words || item.nicknames;
+						if (Array.isArray(words) && words.length) {
+							row.searchword = words.map((w) => String(w).trim()).filter(Boolean);
+						} else if (typeof words === 'string' && words.trim()) {
+							row.searchword = words.split(/[,，;；|]/).map((w) => w.trim()).filter(Boolean);
+						}
+					}
+					out.push(row);
+				}
+				return out;
 			},
 
 			async downloadSearchData() {
@@ -24941,230 +25053,49 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-			// 手动检查更新
-
-
-
-
-
-
-
-			manualCheckUpdate() {
-
-
-
-
-
-
-
-				if (this.dataSource === 'github' || this.dataSource === 'custom') {
-
-
-
-
-
-
-
-					uni.showToast({
-
-
-
-
-
-
-
-						title: '当前数据源不支持自动更新',
-
-
-
-
-
-
-
-						icon: 'none'
-
-
-
-
-
-
-
-					});
-
-
-
-
-
-
-
-					return;
-
-
-
-
-
-
-
-				}
-
-
-
-
-
-
-
-				
-
-
-
-
-
-
-
+			// 手动检查更新：直接探源（不依赖版本号，也不用回首页）
+			async manualCheckUpdate() {
 				if (this.isDownloading || this.isUploading) {
-
-
-
-
-
-
-
-					uni.showToast({
-
-
-
-
-
-
-
-						title: '正在处理中，请稍候',
-
-
-
-
-
-
-
-						icon: 'none'
-
-
-
-
-
-
-
-					});
-
-
-
-
-
-
-
+					uni.showToast({ title: '正在处理中，请稍候', icon: 'none' });
 					return;
-
-
-
-
-
-
-
 				}
-
-
-
-
-
-
-
-				
-
-
-
-
-
-
-
-				// 触发检查更新事件，由其他页面处理
-
-
-
-
-
-
-
+				const dsNow = this.dataSource;
+				if (dsNow === 'local' || dsNow === 'custom') {
+					uni.showToast({ title: '本地/自定义数据不参与在线检查', icon: 'none' });
+					return;
+				}
 				this.autoUpdateStatusMessage = '正在检查更新...';
-
-
-
-
-
-
-
-				
-
-
-
-
-
-
-
-				// 可以通过事件总线或全局状态触发其他页面的检查
-
-
-
-
-
-
-
-				// 这里我们简单更新状态
-
-
-
-
-
-
-
-				setTimeout(() => {
-
-
-
-
-
-
-
-					this.autoUpdateStatusMessage = '已触发检查更新，请查看应用启动时的提示';
-
-
-
-
-
-
-
-				}, 1000);
-
-
-
-
-
-
-
+				try {
+					const state = dataSources.readState();
+					const sources = dataSources.getOrder()
+						.map(function (id) { return dataSources.getSource(id); })
+						.filter(Boolean);
+					const rs = await dataSources.probeAll(sources.map(function (s) { return s.id; }), state, 3);
+					const hit = rs.filter(function (r) { return r.ok && (r.changed || !state.stamp); });
+					if (hit.length) {
+						const first = dataSources.getSource(hit[0].id);
+						this.autoUpdateStatusMessage = '发现新数据（' + (first ? first.label : hit[0].id) + '）';
+						uni.showModal({
+							title: '发现新数据',
+							content: '数据源已经有更新，是否回首页立即下载？',
+							confirmText: '去更新',
+							cancelText: '稍后',
+							success: (r) => {
+								if (!r.confirm) return;
+								uni.reLaunch({ url: '/pages/index/index' });
+							}
+						});
+					} else {
+						const blocked = rs.filter(function (r) { return r.reason === 'blocked'; });
+						this.autoUpdateStatusMessage = blocked.length ? '部分源被域名白名单拦截，其余源已是最新' : '已是最新数据';
+						uni.showToast({ title: this.autoUpdateStatusMessage, icon: 'none' });
+					}
+				} catch (e) {
+					this.logError(e);
+					this.autoUpdateStatusMessage = '检查更新失败';
+					uni.showToast({ title: '检查更新失败', icon: 'none' });
+				}
 			},
-
-
-
-
-
-
-
-			
-
-
-
-
-
-
-
 			// ===================== 其他页面调用的方法 =====================
 
 
@@ -26600,7 +26531,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-			    content: '本程序显示的市价信息来源于第三方平台（千岛APP），数据仅供参考。\n\n请注意：\n1. 本程序不保证数据价格的准确性和真实性\n2. 价格可能因市场波动而实时变化\n3. 请以实际交易价格为准\n4. 因依赖此信息造成的任何损失，本程序概不负责\n\n是否同意上述声明并开启市价展示？',
+			    content: '千岛市价将不定期更新、参考市价为固定市价，不会随行情变化而更新。\n\n市价功能均仅供参考，请自行仔细甄别。\n\n是否同意并开启市价展示？',
 
 
 
@@ -26768,7 +26699,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-			            content: '市价数据来源于千岛APP，仅供参考。实际价格请以交易时为准。',
+			            content: '千岛市价不定期更新，参考价固定不变；市价仅供参考，请自行甄别。',
 
 
 
@@ -27112,7 +27043,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-					this.dataSource = 'domestic';
+					this.dataSource = 'cdn';
 
 
 
@@ -27120,7 +27051,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 
 
-					uni.setStorageSync('dataSource', 'domestic');
+					uni.setStorageSync('dataSource', 'cdn');
 					this.syncDataSourceOrderWithPolicy();
 
 
@@ -27747,11 +27678,71 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 	
 
-	.ds-order-tip {
+	/* 数据源开关卡片：和下面的源列表用同一套圆角/描边语言 */
+	.ds-card {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin: 16rpx 30rpx 0;
+		padding: 20rpx 24rpx;
+		background-color: #fff;
+		border: 2rpx solid #f0f0f0;
+		border-radius: 16rpx;
+		transition: border-color 0.2s, background-color 0.2s;
+	}
+	.ds-card-on {
+		border-color: #bfdcff;
+		background-color: #f3f9ff;
+	}
+	/* 开发版开启时也沿用主题蓝，只有「不稳定」小标签保留警示色 */
+	.ds-card-dev.ds-card-on {
+		border-color: #bfdcff;
+		background-color: #f3f9ff;
+	}
+	.ds-card-body {
+		flex: 1;
+		padding-right: 18rpx;
+	}
+	.ds-card-head {
+		display: flex;
+		align-items: center;
+	}
+	.ds-card-title {
+		font-size: 28rpx;
+		color: #333;
+		font-weight: 500;
+	}
+	.ds-chip {
+		margin-left: 12rpx;
+		padding: 2rpx 12rpx;
+		font-size: 20rpx;
+		line-height: 1.7;
+		color: #409EFF;
+		background-color: #e8f4ff;
+		border-radius: 20rpx;
+	}
+	.ds-chip-dev {
+		color: #f6540e;
+		background-color: #fff0e8;
+	}
+	.ds-card-desc {
+		display: block;
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #999;
+		line-height: 1.45;
+	}
+	.ds-info-tip {
+		display: block;
+		font-size: 22rpx;
+		color: #8a94a6;
+		padding: 12rpx 30rpx 0;
+	}
+	.ds-warn-tip {
 		display: block;
 		font-size: 22rpx;
 		color: #E6A23C;
-		padding: 0 30rpx 16rpx;
+		padding: 12rpx 30rpx 0;
 	}
 
 	.data-source-warning {
@@ -28228,6 +28219,23 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 		border-bottom: none;
 
+	}
+
+	/* 可点击的跳转型设置项（首页模块管理） */
+	.setting-item-link {
+		border-radius: 16rpx;
+	}
+
+	.setting-item-link:active {
+		background-color: #f7f8fa;
+	}
+
+	.setting-link-arrow {
+		flex-shrink: 0;
+		margin-left: 16rpx;
+		font-size: 40rpx;
+		line-height: 1;
+		color: #c4c8d0;
 	}
 
 	

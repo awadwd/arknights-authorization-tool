@@ -3,7 +3,7 @@
 // 塞壬唱片（Monster Siren Records）纯音乐播放 —— 曲库 + 播放内核。
 // ---------------------------------------------------------------------------
 // 为什么分成"曲库"和"音源"两步：
-//   官方接口 /api/songs 只给曲目元信息（cid、标题、专辑），真实音频地址要再打一次
+//   自建接口 /api/songs 只给曲目元信息（cid、标题、专辑），真实音频地址要再打一次
 //   /api/song/<cid> 才拿得到，而且那个地址是带签名的、几分钟到几小时就失效（实测两次
 //   请求前缀都不同）。所以曲库可以打成静态 JSON 随包走（离线能看列表），音源必须
 //   播放前现取。
@@ -81,7 +81,7 @@ export function resolveSource(cid) {
 					urlCache.set(key, { url, ts: Date.now() });
 					resolve({ ok: true, url });
 				} else {
-					resolve({ ok: false, error: '官方接口没有返回音源（' + res.statusCode + '）' });
+					resolve({ ok: false, error: '自建接口没有返回音源（' + res.statusCode + '）' });
 				}
 			},
 			fail: (err) => {

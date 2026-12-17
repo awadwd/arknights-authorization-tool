@@ -184,8 +184,9 @@
     data() {
       return {
         themeMode: 'simple',
-        // 查询模式：yuanqi=普通（元器，快/精度低）；claw=Claw（ADP，准/较慢）
-        channel: 'yuanqi',
+        // 查询模式：普通模式（腾讯元器）已于 2026-12-13 停用，只保留 Claw。
+        // 元器侧智能体已下线，留着入口只会让用户点进去等一个必然失败的请求。
+        channel: CHANNEL_CLAW,
         inputText: '',
         isStreaming: false,
         sidebarOpen: false,
@@ -226,10 +227,14 @@
       },
       // 模式切换项的顺序与文案集中在这里，模板只做遍历
       channelTabs() {
-        return [CHANNEL_META[CHANNEL_YUANQI], CHANNEL_META[CHANNEL_CLAW]];
+        // 普通模式已停用，只留 Claw。仍返回数组是为了模板结构不用改；
+        // 将来元器恢复，把 YUANQI 这一项加回来即可。
+        return [CHANNEL_META[CHANNEL_CLAW]];
       },
       modeNotice() {
-        return channelMeta(this.channel).notice;
+        // 固定文案：普通模式停用后，不再按 channel 取 notice，
+        // 免得旧存档里的 yuanqi 让说明条显示成「普通模式」
+        return 'Claw 模式（当前唯一可用）：腾讯云 ADP 提供，盒号更准、支持多轮追问，首次响应约 10~30 秒。';
       },
       dataUpdateTip() {
         const base = '本服务由腾讯元器 / 腾讯云 ADP 提供';
@@ -303,16 +308,16 @@
         }
       },
 
-      // 加载上次选择的模式（默认普通模式）
+      // 加载上次选择的模式。普通模式已停用：
+      // 老用户 storage 里可能还存着 'yuanqi'，这里强制纠正并覆盖，
+      // 否则他们会一直看到一条永远失败的普通模式对话。
       loadChannel() {
         try {
-          const saved = uni.getStorageSync('prtsChannel');
-          if (saved === CHANNEL_CLAW || saved === CHANNEL_YUANQI) {
-            this.channel = saved;
-          }
+          uni.setStorageSync('prtsChannel', CHANNEL_CLAW);
         } catch (e) {
           this.logError(e);
         }
+        this.channel = CHANNEL_CLAW;
       },
 
       // 用户点选模式
@@ -321,7 +326,8 @@
       },
 
       applyChannel(c, silent) {
-        if (c !== CHANNEL_CLAW && c !== CHANNEL_YUANQI) return;
+        // 普通模式停用：任何入口传 yuanqi 都直接丢弃，不改 channel、不落 storage
+        if (c !== CHANNEL_CLAW) return;
         const changed = this.channel !== c;
         this.channel = c;
         try {
@@ -535,9 +541,9 @@
         });
       },
 
-      // 按用户当前选择的模式走对应链路
-      //   普通模式 = 腾讯元器（快、精度低、无多轮上下文）
-      //   Claw 模式 = 腾讯云 ADP（准、较慢、按会话保持上下文）
+      // 只走 Claw 链路。
+      //   普通模式（腾讯元器）已于 2026-12-13 停用，下面的 askYuanqi 分支
+      //   保留但不可达 —— 留作将来恢复的存档，不在界面暴露入口。
       async sendMessageToPRTS(message, session, onStage) {
         if (this.channel === CHANNEL_CLAW) {
           if (session && !session.clawConversationId) {

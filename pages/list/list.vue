@@ -116,15 +116,15 @@
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 市价信息来源于千岛APP，数据仅供参考，请以实际为准</text>
+		  <text class="hint-text">💡 千岛市价不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
 		</view>
 		
 		<!-- 盒号与干员列表 -->
-		<view class="boxes-list" v-if="currentPageData.length > 0">
+		<view class="boxes-list" :class="{ 'paging-lock': pageSwitchLock }" v-if="currentPageData.length > 0">
 			<view 
 				class="box-item box-card" 
-				v-for="(box, index) in currentPageData" 
-				:key="index"
+				v-for="box in currentPageData" 
+				:key="box.Box_id"
 			>
 				<!-- 卡片头部：盒号标题 -->
 				<view class="box-card-header">
@@ -146,6 +146,7 @@
 							:src="imgSrc(box.Box_ImageUrl)" 
 							mode="widthFix"
 							@load="onBoxImageLoad(box.Box_id, $event)"
+							@error="onBoxImageError(box.Box_ImageUrl)"
 						></image>
 						<view class="image-preview-hint">
 							<text class="preview-hint-text">🔍 点击查看大图</text>
@@ -190,7 +191,7 @@
 					<view 
 						class="character-item-compact" 
 						v-for="(character, charIndex) in getBoxCharacters(box)" 
-						:key="charIndex"
+						:key="box.Box_id + '-' + character.name"
 						@click="toggleFavoriteCharacterDirectly(character.name)"
 					>
 						<view class="character-avatar-wrap">
@@ -217,8 +218,12 @@
 						<view class="character-info-compact">
 							<text class="character-name-compact">{{ character.name }}</text>
 							<text v-if="character.nolyELITE1" class="elite-tag-compact">仅精一</text>
+							<view v-if="supportsPassportPreview(box.Box_type)" class="char-card-link" @click.stop="openPassportPreview(character.name, box.Box_id)">
+								<text class="char-card-link-t">通行证卡面 ›</text>
+							</view>
 						<!-- 市价信息（仅开启时显示，灰色紧凑） -->
 						<view class="character-market-price" v-if="showMarketPrice && character.market_price">
+						<image class="mp-src-logo" v-if="character.mpFrom === 'kiandao'" src="/static/qiandao-badge.png" mode="aspectFit"></image>
 							<text class="market-price-tag-c">精一:<text class="mp-value-c">{{ character.market_price.ELITE1 || 0 }}</text><text v-if="character.market_price.ELITE2 && !character.nolyELITE1"> | 精二:<text class="mp-value-c">{{ character.market_price.ELITE2 }}</text></text>
 							</text>
 						</view>
@@ -238,6 +243,7 @@
 			<text class="update-info" v-if="localUpdateTime">方舟通行证谷子查询工具</text>
 			<text class="update-info" v-if="cloudUpdateTime">本工具为玩家自制，与官方无关</text>
 			<text class="version-info" v-if="currentVersion">数据版本: {{ currentVersion }}</text>
+			<text class="update-info" v-if="showMarketPrice">千岛市价不定期更新 · 参考价固定 · 仅供参考</text>
 		</view>
 		
 		<!-- 盒内干员收藏模态框 -->
@@ -276,6 +282,7 @@
 									</view>
 									<!-- 模态框中的市场价显示 - 同样受showMarketPrice控制 -->
 									<view class="market-price-tags" v-if="showMarketPrice && character.market_price">
+						<image class="mp-src-logo" v-if="character.mpFrom === 'kiandao'" src="/static/qiandao-badge.png" mode="aspectFit"></image>
 										<text 
 											class="price-tag elite1-tag" 
 											v-if="character.market_price.ELITE1"
@@ -441,6 +448,8 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 import * as imageCache from "@/utils/imageCache.js";
 	import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import * as boxDataSync from "@/utils/boxDataSync.js";
+import { loadBoxes } from "@/utils/boxLoader.js";
+import { resolveMarketPrice } from "@/utils/marketPrice.js";
 	import avatarMixin from "@/utils/avatarMixin.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 	import { boxCtx, emptyFacets, FACET_GROUPS, optionsOf, optionLabel, matchCharFacets, hasFacets } from "@/utils/avatarPref.js";
@@ -474,6 +483,9 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				currentPage: 1,
 				pageSize: 5,
         jumpPageInput: '',
+				// 翻页短锁：快速连点「下一页」时只认第一下，
+				// 避免新页渲染 + 图片撑高期间手指落在卡片的收藏/大图区域（锁定期间列表 pointer-events:none）
+				pageSwitchLock: false,
 				dataStatusMessage: '',
 				cloudUpdateTime: '',
 				localUpdateTime: '',
@@ -691,6 +703,13 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					return url || "";
 				}
 			},
+			// 盒图挂了 → 记一笔。同一图床 10 分钟内累计 3 张就会整域冷却 10 分钟，
+			// 被限流（429）的图床不再一张张往火里添柴，也不会把卡片刷成一片红叉。
+			onBoxImageError(url) {
+				try {
+					imageCache.noteImageFailure(url);
+				} catch (e) {}
+			},
 			logError(e, ctx) {
 				try {
 					errorLog.logError(e, ctx);
@@ -737,6 +756,26 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			    	uni.navigateTo({
 			    		url: `/pages/box_feedback_new/box_feedback_new?boxId=${encodeURIComponent(boxId)}`
 			    	});
+			    },
+			    // 干员格子里点「通行证卡面」→ 跳 Next 版单张预览
+			    // 只带名字 + 盒号：预览不算抽卡次数，也不进抽卡流程
+			    openPassportPreview(name, boxId) {
+			    	const n = String(name || '').trim();
+			    	if (!n) return;
+			    	const q = ['preview=1', 'char=' + encodeURIComponent(n)];
+			    	if (boxId) q.push('box=' + encodeURIComponent(String(boxId)));
+			    	uni.navigateTo({
+			    		url: '/packageB/pages/gacha_next/gacha_next?' + q.join('&'),
+			    		fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
+			    	});
+			    },
+			    /* 哪些盒能出「通行证卡面」入口 —— 只有常规款 / 联动款。
+			       白名单凭证 / 特别通行认证是一人一卡，音律联觉是纯中文盒号 + 另一套票芯，
+			       都没有精一精二这套版式。类型字段缺失时按 getBoxTypeText() 的兜底当常规款。 */
+			    supportsPassportPreview(boxType) {
+			    	const t = String(boxType || '').trim().toLowerCase();
+			    	if (!t) return true;
+			    	return t === 'normal' || t === 'cooperation';
 			    },
 			    toggleToolbar() {
 			        this.toolbarCollapsed = !this.toolbarCollapsed;
@@ -824,7 +863,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 							'X-Hydrogen-Client-ID': KNOW_CLOUD_CONFIG.clientId,
 							'Content-Type': 'application/json'
 						},
-						timeout: 15000,
+						timeout: 8000,
 						...options // 保留其他选项
 					};
 					
@@ -888,7 +927,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				this.logError(error);
 				console.error('从知晓云获取URL失败:', error);
 				return {
-					url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json',
+					url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
 					version: 'v1.9.2.0',
 					cloudUpdateTime: ''
 				};
@@ -975,6 +1014,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			      let nolyELITE1 = false;
 			      let hotcharacter = false;
 			      let market_price = null;
+			      let mpFrom = '';
 			      let hasMarketPrice = false;
 			      
 			      if (typeof box[charKey] === 'string') {
@@ -989,7 +1029,9 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			        imageUrl = box[charKey].imageUrl || '';
 			        nolyELITE1 = box[charKey].nolyELITE1 === true;
 			        hotcharacter = box[charKey].hotcharacter === true;
-			        market_price = box[charKey].market_price || null;
+			        const _mp = resolveMarketPrice(box.Box_id, box[charKey]);
+						market_price = _mp ? _mp.price : null;
+						mpFrom = _mp ? _mp.from : '';
 			        // 检查是否有市价数据
 			        hasMarketPrice = market_price && 
 			          (market_price.ELITE1 || market_price.ELITE2);
@@ -1002,6 +1044,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			          nolyELITE1: nolyELITE1,
 			          hotcharacter: hotcharacter,
 			          market_price: market_price,
+		          mpFrom: mpFrom,
 			          hasMarketPrice: hasMarketPrice,
 			          _avatarCtx: boxCtx(box)
 			        });
@@ -1207,7 +1250,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					this.dataStatusMessage = '检查更新失败，使用备用URL';
 					
 					// 使用备用URL
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 					
 					// 如果没有版本信息，设置为未知
 					if (!this.currentVersion) {
@@ -1234,13 +1277,13 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					} catch (error) {
 						this.logError(error);
 						console.error('获取数据URL失败:', error);
-						this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+						this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 						this.latestVersion = this.latestVersion || '未知版本';
 					}
 				}
 				
 				if (!this.dataUrl) {
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 				}
 				
 				// 2. 构建多源列表（本地/自定义数据激活时返回空列表，禁止远程下载）
@@ -1265,22 +1308,23 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				}
 				this.dataStatusMessage = '正在下载干员数据...';
 				
-				// 3. 依次尝试各数据源
-				for (let i = 0; i < sourceList.length; i++) {
-					const source = sourceList[i];
-					console.log('[加载数据] 尝试源 ' + (i + 1) + '/' + sourceList.length + ': ' + source.name);
+				// 3. 统一走 boxLoader：本地原始缓存 → 自建接口 → 兜底源。
+				//    以前这里自己按 jsDelivr → raw 顺序串，而这两个域在微信里经常不在
+				//    request 合法域名里 —— 发不出去也算失败，每台新设备首启固定贡献 1~2 条。
+				//    We分析 2026-12-10 的失败明细：cdn.jsdelivr 38 次 + raw.githubusercontent 30 次。
+				if (sourceList.length) {
 					try {
-						const data = await this.tryDownloadFromSource(source.url);
-						if (data) {
-							await this.handleListDownloadSuccess(data, source.name);
+						const boxed = await loadBoxes();
+						if (boxed && Array.isArray(boxed.data) && boxed.data.length) {
+							await this.handleListDownloadSuccess(boxed.data, boxed.source);
 							return;
 						}
-					} catch (err) {
-						this.logError(err);
-						console.warn('[加载数据] 源 ' + source.name + ' 失败:', err.message || err);
+					} catch (boxErr) {
+						this.logError(boxErr);
+						console.warn('[加载数据] boxLoader 失败:', boxErr && boxErr.message);
 					}
 				}
-				
+
 				// 4. 所有源都失败
 				this.dataStatusMessage = '下载失败，所有数据源均不可用';
 			},
@@ -1308,14 +1352,14 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				if (primaryUrl.includes('gitcode.com')) {
 					sources.push({ name: 'GitCode', url: primaryUrl });
 				}
+				// 兜底只留两个源：原来这里塞了三条指向同一个 raw 域的重复链，
+				// 一次失败会把同一个域名刷三四遍，全部计入网络请求失败率。
 				sources.push({ name: 'jsDelivr(CDN)', url: 'https://cdn.jsdelivr.net/gh/' + githubRepo + '@main/' + boxFile });
 				sources.push({ name: 'GitHub Raw', url: 'https://raw.githubusercontent.com/' + githubRepo + '/main/' + boxFile });
-				sources.push({ name: 'GitCode(固定)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/blobs/305677c26b71ba53f916c48112b2b17afb23d32e/Box_Id.json' });
 				// #endif
 				
-				if (primaryUrl && !primaryUrl.includes('gitcode.com')) {
-					sources.push({ name: 'GitCode(备用)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json' });
-				}
+				// 不再追加「GitCode(备用)」：它其实就是上面那条 GitHub Raw 的同一个域，
+				// 重复一次只会多一次必然失败的重试。
 				
 
 				
@@ -1344,6 +1388,13 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					
 				}
 				
+				// 自建接口永远排第一：GitCode 是没同步的旧仓、jsDelivr 的 cdn 入口对 @main
+				// 有 12 小时缓存，先试它们会把旧的千岛价重新写回本地。放在这里 unshift，
+				// 是为了让它不被上面那段「按用户顺序重排」挪到后面。
+				if (sources.length) {
+					sources.unshift({ name: '自建接口', url: boxDataSync.SELF_HOSTED_BASE + '/api/box-data/records?all=1' });
+				}
+				
 				return sources;
 			},
 			
@@ -1353,7 +1404,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					uni.request({
 						url: url,
 						method: 'GET',
-						timeout: 15000,
+						timeout: 10000,
 						success: (res) => {
 							if (res.statusCode === 200) {
 								let data = res.data;
@@ -1362,6 +1413,11 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 										this.logError(e);
 										reject(new Error('JSON解析失败')); return; 
 									}
+								}
+								// 自建接口返回 { ok, version, records: {盒号: 记录} }，转成数组
+								if (data && !Array.isArray(data) && data.records && typeof data.records === 'object') {
+									const recs = data.records;
+									data = Object.keys(recs).map(function (k) { return recs[k]; });
 								}
 								if (Array.isArray(data)) { resolve(data); } else { reject(new Error('数据格式不正确')); }
 							} else if (res.statusCode === 429) {
@@ -1500,6 +1556,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 						let nolyELITE1 = false;
 						let hotcharacter = false;
 						let market_price = null;
+			      let mpFrom = '';
 						let hasMarketPrice = false;
 						
 						if (typeof box[charKey] === 'string') {
@@ -1514,7 +1571,9 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 							imageUrl = box[charKey].imageUrl || '';
 							nolyELITE1 = box[charKey].nolyELITE1 === true;
 							hotcharacter = box[charKey].hotcharacter === true;
-							market_price = box[charKey].market_price || null;
+							const _mp = resolveMarketPrice(box.Box_id, box[charKey]);
+						market_price = _mp ? _mp.price : null;
+						mpFrom = _mp ? _mp.from : '';
 							hasMarketPrice = !!(market_price && (market_price.ELITE1 || market_price.ELITE2));
 						}
 						
@@ -1526,6 +1585,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 								nolyELITE1: nolyELITE1,
 								hotcharacter: hotcharacter,
 								market_price: market_price,
+		          mpFrom: mpFrom,
 								hasMarketPrice: hasMarketPrice,
 								_avatarCtx: boxCtx(box)
 							});
@@ -1915,43 +1975,69 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				this.modalBoxCharacters = [];
 			},
 			
+			/* ---------- 翻页 ----------
+			   统一走 switchPage()：300ms 短锁 + 锁定期间列表不吃点击 + 回到顶部。
+			   起因（2026-12-14 反馈）：快速连点「下一页」会莫名弹出「收藏成功」或盒号大图。
+			   两层原因叠在一起：
+			   ① 列表 v-for 原本用 index 当 key，翻页后 key 完全重复，Vue 直接复用同一批节点，
+			      第二下点击命中的是刚被换成新页内容的那个节点 —— 收藏/大图就落在了新页的干员上；
+			   ② 每页只有 5 个盒卡片，两页高度差很大，图片是 widthFix（加载完才撑高），
+			      翻页瞬间页面高度剧变 + 滚动锚定会把手指底下的内容换掉。
+			   所以看起来是「我在点按钮，却在收藏别人」。 */
+			switchPage(n) {
+				if (this.pageSwitchLock) return;
+				const max = Math.max(1, this.totalPages || 1);
+				let target = parseInt(n, 10);
+				if (!target || target < 1) target = 1;
+				if (target > max) target = max;
+				if (target === this.currentPage) return;
+
+				this.pageSwitchLock = true;
+				this.currentPage = target;
+				// 兜底解锁：即使 nextTick 那步抛异常，列表也不会永久点不动
+				setTimeout(() => { this.pageSwitchLock = false; }, 300);
+				// 回到顶部，抹掉两页高度差带来的滚动锚定漂移
+				this.$nextTick(() => {
+					try {
+						uni.pageScrollTo({ scrollTop: 0, duration: 0, fail() {} });
+					} catch (e) {}
+				});
+			},
+
 			// 上一页
 			prevPage() {
-				if (this.currentPage > 1) {
-					this.currentPage--;
-				}
+				this.switchPage(this.currentPage - 1);
 			},
-			
+
 			// 下一页
 			nextPage() {
-				if (this.currentPage < this.totalPages) {
-					this.currentPage++;
-				}
+				this.switchPage(this.currentPage + 1);
 			},
-			
-			// 首页
-        handleJumpPage() {
-            const page = parseInt(this.jumpPageInput);
-            if (!page || page < 1) {
-                uni.showToast({ title: '请输入有效页码', icon: 'none' });
-                return;
-            }
-            const maxPage = this.totalPages;
-            if (page > maxPage) {
-                uni.showToast({ title: '超过最大页数(' + maxPage + ')', icon: 'none' });
-                return;
-            }
-            this.currentPage = page;
-            this.jumpPageInput = '';
-        },
 
-			goToFirstPage() {
-				this.currentPage = 1;
+			// 跳转到输入框里的页码
+			handleJumpPage() {
+				const page = parseInt(this.jumpPageInput);
+				if (!page || page < 1) {
+					uni.showToast({ title: '请输入有效页码', icon: 'none' });
+					return;
+				}
+				const maxPage = this.totalPages;
+				if (page > maxPage) {
+					uni.showToast({ title: '超过最大页数(' + maxPage + ')', icon: 'none' });
+					return;
+				}
+				this.switchPage(page);
+				this.jumpPageInput = '';
 			},
-			
+
+			// 首页
+			goToFirstPage() {
+				this.switchPage(1);
+			},
+
 			// 尾页
 			goToLastPage() {
-				this.currentPage = this.totalPages;
+				this.switchPage(this.totalPages);
 			},
 			
 			// ============= 新增：高级筛选相关方法 =============
@@ -2407,6 +2493,13 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 		margin-bottom: 30rpx;
 	}
 	
+	/* 翻页瞬间（300ms）列表整块不吃点击。
+	   新页的图片是 widthFix，加载完才撑高，这期间卡片位置还在动，
+	   手指若正好落在「看大图」或干员格上，就会莫名其妙收藏/弹大图。 */
+	.boxes-list.paging-lock {
+		pointer-events: none;
+	}
+	
 	.box-item {
 		border-bottom: 1rpx solid #f0f0f0;
 		padding: 30rpx;
@@ -2603,8 +2696,17 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 	.market-price-tags {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 8rpx;
+	}	
+	.mp-src-logo {
+		/* 正方形徽标（仿千岛 App 图标）；源图自带圆角，这里不要再裁一次 */
+		width: 32rpx;
+		height: 32rpx;
+		flex-shrink: 0;
+		margin-right: 6rpx;
 	}
+
 	
 	.price-tag {
 		font-size: 20rpx;
@@ -3345,7 +3447,8 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 }
 .character-market-price {
   margin-top: 4rpx;
-  display: block;
+  display: flex;
+  align-items: center;
 }
 
 .market-price-tag-c {
@@ -3795,5 +3898,19 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 		html.is-win-shell .theme-liquidDark .picker-text {
 			color: #9aa0a6;
 		}
+	}
+
+	/* 干员格子里「通行证卡面 ›」入口：只跳单张预览，不参与收藏点击 */
+	.char-card-link {
+		display: inline-flex;
+		margin-top: 4rpx;
+	}
+	.char-card-link-t {
+		font-size: 19rpx;
+		line-height: 1.5;
+		color: #4a7fae;
+		background: rgba(74, 127, 174, 0.10);
+		padding: 2rpx 8rpx;
+		border-radius: 4rpx;
 	}
 </style>

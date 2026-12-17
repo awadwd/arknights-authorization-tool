@@ -144,7 +144,15 @@
 		},
 		watch: {
 			text(newValue, oldValue) {
-				this.initSize();
+				// ⚠️ Vue 的 watch 默认在 DOM 更新之前触发（flush: pre），
+				//    若立刻量宽，量到的是「上一段文案」的宽度；
+				//    而滚动时长 = textWidth / speed 是按宽度算的 ——
+				//    长文案配短时长，表现就是「滚动速度偶现异常特别快」。
+				//    公告文案是接口异步返回的，所以这个竞态时有时无。
+				//    这里等到 DOM 更新完、再留一帧给排版后重新测量。
+				this.$nextTick(() => {
+					setTimeout(() => this.initSize(), 50);
+				});
 			}
 		},
 		computed: {
@@ -192,7 +200,7 @@
 							.select(`#${this.elId}`)
 							.boundingClientRect()
 							.exec(ret => {
-								this.textWidth = ret[0].width
+								if (ret && ret[0]) this.textWidth = ret[0].width
 								resolve()
 							})
 					})
@@ -204,14 +212,21 @@
 							.select(`#${this.elIdBox}`)
 							.boundingClientRect()
 							.exec(ret => {
-								this.boxWidth = ret[0].width
+								if (ret && ret[0]) this.boxWidth = ret[0].width
 								resolve()
 							})
 					})
 					query.push(textQuery)
 					query.push(boxQuery)
 					Promise.all(query).then(() => {
-						this.animationDuration = `${this.textWidth / this.speed}s`
+						// 兜底：元素还没排版出来（宽高为 0）时直接返回，
+						// 否则 animationDuration 会变成 0s，动画表现为「瞬间闪到底」。
+						if (!this.textWidth || !this.boxWidth) return
+						let duration = this.textWidth / this.speed
+						if (!isFinite(duration) || duration <= 0) return
+						// 下限 1s：即便量偏了也不至于快到看不清
+						if (duration < 1) duration = 1
+						this.animationDuration = `${duration}s`
 						this.animationDelay = `-${this.boxWidth / this.speed}s`
 						setTimeout(() => {
 							this.animationPlayState = 'running'

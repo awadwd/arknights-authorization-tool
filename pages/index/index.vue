@@ -1,12 +1,12 @@
 <template>
 	<view class="custom-nav-bar" :class="'theme-' + themeMode" :style="'padding-top: ' + statusBarHeight + 'px'">
 		<view class="nav-content">
-			<view class="nav-left">
+			<view class="nav-left" v-if="mShow('ends')">
 				<view class="nav-switch-btn" @click="goToArknightsEnds">
 					<text class="nav-switch-text">终末地</text>
 				</view>
 			</view>
-			<view class="nav-search-box" @click="goToFuncSearch">
+			<view class="nav-search-box" v-if="mShow('search')" @click="goToFuncSearch">
 				<image class="nav-search-icon" src="/static/search-icon.png" mode="aspectFit"></image>
 				<text class="nav-search-text">搜索功能...</text>
 			</view>
@@ -14,13 +14,29 @@
 		</view>
 	</view>
 	<view :class="['container', 'theme-' + themeMode]" :style="containerStyle">
+		<!-- 首页正文：靠 CSS order 支持模块移位，工具顺序不在其中 -->
+		<view class="home-flow">
+		<!-- 公告骨架：公告是异步拉回来的，以前没数据就整块不渲染，内容一到会把下面
+		     所有模块整体往下顶一次 —— 首屏那一下跳变很显眼。这里先用等高的灰条占位，
+		     数据回来原地替换，布局不动。 -->
+		<view
+			class="notice-section sk-notice"
+			v-if="mShow('notice') && showNotice && noticeLoading && !noticeContent"
+			:style="{ order: mOrder('notice') }"
+		>
+			<view class="sk-notice-head">
+				<view class="sk-block sk-sq"></view>
+				<view class="sk-block sk-title"></view>
+			</view>
+			<view class="sk-block sk-bar"></view>
+			<view class="sk-block sk-line" style="width: 96%"></view>
+			<view class="sk-block sk-line" style="width: 62%"></view>
+		</view>
+
 		<!-- 公告栏 -->
-		<view class="notice-section" v-if="noticeContent && showNotice">
+		<view class="notice-section" v-if="mShow('notice') && noticeContent && showNotice" :style="{ order: mOrder('notice') }">
 			<view class="notice-header">
-				<!-- 关闭按钮放在最前面 -->
-				<view class="notice-close" @click.stop="closeNotice">
-					<text class="close-btn">×</text>
-				</view>
+				<!-- 关闭按钮已去掉：要关公告去「设置 → 首页模块」关，避免误触后找不回来 -->
 				<image class="notice-icon" src="/static/notice-icon.png" mode="aspectFit"></image>
 				<text class="notice-title">公告</text>
 				<!-- 展开/收起按钮 -->
@@ -71,26 +87,120 @@
 			</view>
 		</view>
 
+		<!-- Banner 与近期消息：版式可在「设置 → 首页模块管理 → 近期消息样式」切换
+		     merged：主图在左，状态卡贴在 Banner 右侧（主图右侧本来就基本是空白）
+		     card  ：Banner 单独一行，近期消息单独一条横卡
+		     两者都隐藏时整行不渲染；只显示一个时它自己撑满。 -->
+		<view
+			class="media-row"
+			:class="recentStyle === 'card' ? 'is-stacked' : 'is-merged'"
+			v-if="(mShow('banner') && (carouselImages.length > 0 || bannerLoading)) || (mShow('recent') && homeNotices.length)"
+			:style="{ order: Math.min(mOrder('banner'), mOrder('recent')) }"
+		>
 		<!-- 轮播图 -->
-		<view class="carousel-section" v-if="carouselImages.length > 0">
-			<swiper class="carousel" indicator-dots="true" autoplay="true" interval="3000" duration="500" circular="true">
-				<swiper-item v-for="(image, index) in carouselImages" :key="index">
-					<image class="carousel-image" :src="image.localSrc || image.imageUrl" mode="aspectFill" @click="onCarouselItemClick(image)"></image>
+		<view
+			class="carousel-section media-main"
+			:style="{ order: mOrder('banner') }"
+			v-if="mShow('banner') && (carouselImages.length > 0 || bannerLoading)"
+		>
+			<!-- key 用图片地址而不是下标：轮播数据是异步回来再替换的，用下标当 key 会让
+			     swiper 复用旧节点、在 attached 阶段拿到已被回收的节点
+			     （we分析 里那批 WAWebview attachedCb「tagName of null」就是这么来的）。
+			     只有两张以上才开 circular，单图时循环没有意义，还会多挂一个克隆节点。 -->
+			<swiper v-if="carouselImages.length > 0" class="carousel" indicator-dots="true" autoplay="true" interval="3000" duration="500" :circular="carouselImages.length > 1">
+				<swiper-item v-for="(image, index) in carouselImages" :key="image.localSrc || image.imageUrl || index">
+					<!-- 套一层裁剪窗口：并排时图片要「左对齐 + 只裁右边」，
+					     aspectFill 是居中裁的，只能把图本身做宽、再用这层 overflow 切掉右缘 -->
+					<view class="carousel-crop">
+						<image class="carousel-image" :src="image.localSrc || image.imageUrl" mode="aspectFill" @load="onCarouselImageLoad(index)" @click="onCarouselItemClick(image)"></image>
+					</view>
 				</swiper-item>
 			</swiper>
+			<!-- 骨架：数据没回来时给一条和真图等高的灰块（原地替换，布局不塌）；
+			     数据回来了但首图还在下载时，改用绝对定位遮罩盖住 swiper，首图 load 后淡出。
+			     两条路都避免「先白一下，再把下面内容整体顶开」的割裂感。 -->
+			<view class="sk-media" v-if="bannerLoading && !carouselImages.length"></view>
+			<view class="sk-media is-mask" v-if="bannerLoading && carouselImages.length"></view>
+			<!-- 旗舰店入口不放在图上：主图右下角正好是角色立绘，盖什么都难看。
+			     入口挪到右侧状态卡底部（见 .rc-shop），保留「点主图也进店」的分流。 -->
 		</view>
 
-		<!-- 活动横幅（数据来自知晓云 tableID 224660；enable 为真才渲染，默认隐藏）-->
-		<view class="activity-banner" v-if="activityBanner" @click="onActivityBannerClick">
-			<view class="ab-flag">
-				<text class="ab-flag-text">活动</text>
+		<!-- 右侧窄卡还没数据时先占住这条宽度：否则主图会先撑满整行，
+		     数据一到又缩成 3/4，比「先空着」更跳 -->
+		<view
+			class="recent-card media-side sk-side"
+			v-if="bannerLoading && recentStyle === 'merged' && mShow('recent') && !homeNotices.length"
+		></view>
+
+		<!-- 近期消息 · 并排版：窄栏竖卡（标签 / 标题 / 日期 / 倒计时主体 / 看其他活动） -->
+		<view
+			class="recent-card media-side"
+			:class="{ 'is-solo': !(mShow('banner') && carouselImages.length > 0) }"
+			:style="{ order: mOrder('recent') }"
+			v-if="recentStyle === 'merged' && mShow('recent') && homeNotices.length"
+		>
+			<view
+				class="rn-row"
+				v-for="(n, i) in homeNotices"
+				:key="n.key"
+				:class="{ 'rn-row-sep': i > 0 }"
+				@click="onHomeNoticeClick(n)"
+			>
+				<view class="rc-badge" :class="n.badgeClass">
+					<text class="rc-badge-text">{{ n.badge }}</text>
+				</view>
+				<text class="rc-title">{{ n.title }}</text>
+				<text class="rc-date" v-if="n.date">{{ n.date }}</text>
+				<text class="rc-delta" v-if="n.delta" :class="{ 'is-hot': n.hot, 'is-past': n.past }">{{ n.delta }}</text>
+				<view class="rc-cta" v-if="n.cta">
+					<text class="rc-cta-text">{{ n.cta }}</text>
+					<view class="rc-chevron"></view>
+				</view>
 			</view>
-			<text class="ab-text">{{ activityBanner.text }}</text>
-			<view class="ab-chevron"></view>
+
+			<!-- 旗舰店入口挪进卡片：压在主图上会挡住人物立绘，放在这里既不遮画面，
+			     又用「←」明确告诉用户左边那张主图就是逛店入口 —— 点这行也直接进店。
+			     banner 被关掉时（is-solo）没有主图可指，箭头去掉，这行自己当入口。 -->
+			<view class="rc-shop" @click.stop="onRecentEventClick">
+				<text class="rc-shop-arrow" v-if="mShow('banner') && carouselImages.length > 0">←</text>
+				<text class="rc-shop-text">{{ (mShow('banner') && carouselImages.length > 0) ? '点主图逛旗舰店' : '逛旗舰店' }}</text>
+				<view class="rc-chevron" v-if="!(mShow('banner') && carouselImages.length > 0)"></view>
+			</view>
 		</view>
 
+		<!-- 近期消息 · 横条版：标签 | 标题+日期 | 倒计时+入口 -->
+		<view
+			class="recent-card recent-wide"
+			:style="{ order: mOrder('recent') }"
+			v-if="recentStyle === 'card' && mShow('recent') && homeNotices.length"
+		>
+			<view
+				class="rw-row"
+				v-for="(n, i) in homeNotices"
+				:key="n.key"
+				:class="{ 'rw-row-sep': i > 0 }"
+				@click="onHomeNoticeClick(n)"
+			>
+				<view class="rc-badge" :class="n.badgeClass">
+					<text class="rc-badge-text">{{ n.badge }}</text>
+				</view>
+				<view class="rw-mid">
+					<text class="rw-title">{{ n.title }}</text>
+					<text class="rw-date" v-if="n.date">{{ n.date }}</text>
+				</view>
+				<view class="rw-right">
+					<text class="rw-delta" v-if="n.delta" :class="{ 'is-hot': n.hot, 'is-past': n.past }">{{ n.delta }}</text>
+					<view class="rc-cta" v-if="n.cta">
+						<text class="rc-cta-text">{{ n.cta }}</text>
+						<view class="rc-chevron"></view>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		</view>
 		<!-- 工具箱功能区域 -->
-		<view :class="['tools-section', 'layout-' + homeLayout]">
+		<view :class="['tools-section', 'layout-' + homeLayout]" :style="{ order: fixedOrder('tools') }">
 			<view class="tools-header">
 				<text class="tools-title">{{ homeLayout === 'minimal' ? '核心功能' : '明日方舟通行证-工具箱' }}</text>
 				<view class="tools-manage-btn" @click="toggleToolManagement">
@@ -113,9 +223,9 @@
 				>
 					<view class="tool-icon-container">
 						<image class="tool-icon" :src="tool.icon"></image>
-						<!-- 显示New图标 -->
-						<image class="new-badge" v-if="tool.showNew" src="/static/new.png"></image>
 					</view>
+					<!-- NEW 角标：挂到卡片右上角（定位父级是 .tool-card），不再贴着图标乱飘 -->
+					<view class="new-badge" v-if="tool.showNew"><text class="new-badge-text">NEW</text></view>
 					<view class="tool-info">
 						<text class="tool-name">{{ tool.name }}</text>
 						<text class="tool-desc">{{ tool.desc }}</text>
@@ -142,8 +252,8 @@
 					>
 						<view class="tool-icon-container core">
 							<image class="tool-icon core" :src="tool.icon"></image>
-							<image class="new-badge core" v-if="tool.showNew" src="/static/new.png"></image>
 						</view>
+						<view class="new-badge core" v-if="tool.showNew"><text class="new-badge-text">NEW</text></view>
 						<view class="tool-info core">
 							<text class="tool-name core">{{ tool.name }}</text>
 							<text class="tool-desc core">{{ tool.desc }}</text>
@@ -194,9 +304,8 @@
 				>
 					<view class="tool-icon-container editing">
 						<image class="tool-icon" :src="tool.icon"></image>
-						<!-- 显示New图标 -->
-						<image class="new-badge" v-if="tool.showNew" src="/static/new.png"></image>
 					</view>
+					<view class="new-badge" v-if="tool.showNew"><text class="new-badge-text">NEW</text></view>
 					<view class="tool-info editing">
 						<text class="tool-name">{{ tool.name }}</text>
 						<text class="tool-desc">{{ tool.desc }}</text>
@@ -294,13 +403,13 @@
 		</view>
 
 		<!-- 更新数据按钮 -->
-		<view class="update-section" id="update-section">
+		<view class="update-section" id="update-section" :style="{ order: fixedOrder('update') }">
 
 		  <button :class="['update-btn', highlightBtn ? 'highlight-flash' : '']" @click="downloadData"><image src="../../static/download.753e06.png" class="update-btn-img"></image>更新干员数据</button>
 		</view>
 
 		<!-- 数据状态 - 整合所有信息 -->
-		<view class="data-status" v-if="dataStatusMessage || characterData.length > 0 || localUpdateTime || cloudUpdateTime || currentVersion">
+		<view class="data-status" v-if="mShow('status') && (dataStatusMessage || dataBoxCount > 0 || localUpdateTime || cloudUpdateTime || currentVersion)" :style="{ order: mOrder('status') }">
 			<view class="data-status-main" v-if="dataStatusMessage">
 				<view class="status-text" style="color: #333;">{{ dataStatusMessage }}</view>
 				<view class="data-status-actions">
@@ -309,14 +418,18 @@
 				</view>
 			</view>
 
-			<view class="data-details" v-if="localUpdateTime || cloudUpdateTime || currentVersion || characterData.length > 0">
+			<view class="data-details" v-if="localUpdateTime || cloudUpdateTime || currentVersion || dataBoxCount > 0">
 				<text class="data-detail-item" v-if="localUpdateTime">本地上次更新: {{ localUpdateTime }}</text>
 				<text class="data-detail-item" v-if="cloudUpdateTime">云端最新更新: {{ formatCloudTime(cloudUpdateTime) }}</text>
-				<text class="data-detail-item" v-if="characterData.length > 0">当前数据: {{ characterData.length }} 个盒号</text>
+				<text class="data-detail-item" v-if="dataBoxCount > 0">当前数据: {{ dataBoxCount }} 个盒号</text>
 				<text class="data-detail-item" v-if="currentVersion">数据版本: {{ currentVersion }}</text>
+				<text class="data-detail-item" v-if="marketPriceUpdateTime">市价核对: {{ marketPriceUpdateTime }}</text>
 				<text class="data-detail-item" v-if="latestVersion && latestVersion !== currentVersion">最新版本: {{ latestVersion }}</text>
 			</view>
 		</view>
+
+		</view>
+		<!-- /home-flow -->
 
 		<view class="about-link-section">
 			<!-- 底部版权 -->
@@ -351,6 +464,26 @@
 				<view class="ufm-btn-row">
 					<button class="ufm-btn ghost" @click="onUpdateModalLater">稍后再说</button>
 					<button class="ufm-btn mute" @click="onUpdateModalNever">不再提醒</button>
+				</view>
+			</view>
+		</view>
+
+		<!-- 服务端版本更新弹窗（有新版本才出现，强更时只有「立即更新」） -->
+		<view class="modal-mask update-modal-mask" v-if="showAppVerModal">
+			<view class="update-found-modal avm" @click.stop>
+				<view class="ufm-badge">v{{ appVer.latest }}</view>
+				<text class="ufm-title">发现新版本</text>
+				<text class="ufm-desc" v-if="appVer.local">你当前是 {{ appVer.local }}，更新后体验更完整</text>
+				<view class="avm-notes" v-if="appVer.notes && appVer.notes.length">
+					<view class="avm-note" v-for="(n, i) in appVer.notes" :key="i">
+						<text class="avm-dot">·</text>
+						<text class="avm-note-text">{{ n }}</text>
+					</view>
+				</view>
+				<text class="avm-force" v-if="appVer.force">本次为强制更新，需要更新后才能继续使用</text>
+				<button class="ufm-btn primary" @click="onAppVerConfirm">立即更新</button>
+				<view class="ufm-btn-row" v-if="!appVer.force">
+					<button class="ufm-btn ghost" @click="onAppVerLater">稍后再说</button>
 				</view>
 			</view>
 		</view>
@@ -407,10 +540,15 @@
 import errorLog from "@/utils/errorLog.js";
 import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import * as boxDataSync from "@/utils/boxDataSync.js";
+import * as dataSources from "@/utils/dataSources.js";
+import * as homeModules from "@/utils/homeModules.js";
+import { fireMarketPriceUpdate } from "@/utils/notify.js";
+import { parsePrefCode, applyPrefCode, codeHash } from "@/utils/prefBackup.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
-import { onUpdateReady, applyUpdate, consumePrompt } from "@/utils/mpUpdate.js";
+import { onUpdateReady, applyUpdate, consumePrompt, checkUpdate } from "@/utils/mpUpdate.js";
+import { checkAppVersion, alreadyPrompted, markPrompted } from "@/utils/appVersion.js";
 // #ifndef MP-WEIXIN
 // 音乐条只在 App / H5(PC 壳) 启用。小程序主包已经贴过体积上限，
 // 这里连组件带 catalog.json 一起挡在编译产物之外。
@@ -420,6 +558,9 @@ import AkMusicBar from "@/components/ak-music-bar/ak-music-bar.vue";
 // 音乐条开关的存储键，与 utils/music.js 的 K_BAR 保持一致。
 // 这里不 import music.js，是为了不在小程序包里带上 catalog.json。
 const MUSIC_BAR_KEY = "ak_music_bar_enabled";
+
+// 明日方舟官方旗舰店（首页「近期消息」点进去的目的地，小程序复制、App 直接开浏览器）
+const SHOP_URL = "https://arknights.tmall.com/";
 
 const getBaseUrl = () => {
   console.log( "当前是非 H5 环境，使用完整 URL");
@@ -466,6 +607,12 @@ export default {
       // 主题模式
       themeMode: "simple",
       // 默认简约风格，会在 onLoad 中被 loadThemeSetting 覆盖
+      // 近期消息：最近一次上新 / 复刻（由 refreshRecentEvent 算好，只存几十字节）
+      recentEvent: null,
+      // 首页模块管理：隐藏 / 移位（设置页里改，这里只管读）
+      homeModules: null,
+      // 近期消息版式：merged = 并到 Banner 右侧；card = 独立横条
+      recentStyle: "merged",
       noticeContent: "",
       // 公告内容
       noticeExpanded: false,
@@ -476,10 +623,17 @@ export default {
       // 是否显示公告栏
       noticeSectionExpanded: true,
       // 控制整个公告栏的展开/收起状态
-      characterData: [],
+      // 首页只显示「当前数据: N 个盒号」，不需要整份数据参与渲染。
+      // 完整数据放在实例属性 this.characterData（非响应式），避免启动时
+      // setData 一个 200KB+ 的深层数组——这是「渲染耗时」的大头。
+      dataBoxCount: 0,
       dataStatusMessage: "",
       cloudUpdateTime: "",
       localUpdateTime: "",
+      marketPriceUpdateTime: "",
+      // 「显示市价」开关：打开它就该自动盯着市价，不能等用户手动点更新
+      marketPriceOn: false,
+      // 市价最近一次单独刷新的时间（版本没变、只有价格变动时更新）
       currentVersion: "",
       dataUrl: "",
       latestVersion: "",
@@ -490,6 +644,10 @@ export default {
       // 公告ID，用于跳转详情
       carouselImages: [],
       // 轮播图图片列表
+      // 首屏骨架开关：公告正文 / 首张 banner 还没真正画出来之前先占位。
+      // 置位只在这里和 finishBannerLoading() 里发生，别在模板里算。
+      bannerLoading: true,
+      noticeLoading: true,
       noticeClosedUntilUpdate: false,
       // 是否在下次更新前保持关闭
       isRefreshing: false,
@@ -521,6 +679,9 @@ export default {
       updateNotifyEnabled: true,
       updateHintDismissed: false,
       showUpdateFoundModalFlag: false,
+      // 服务端下发的「客户端版本更新」（和上面的「干员数据更新」是两件事）
+      showAppVerModal: false,
+      appVer: { local: "", latest: "", notes: [], force: false, releasedAt: "" },
       // 新增：自动更新设置
       autoUpdateEnabled: false,
       // 新增：自动更新配置
@@ -566,7 +727,15 @@ export default {
   onShow() {
       // 从设置页返回时同步首页展示样式
       this.loadHomeLayout();
+      // 从「首页模块」设置回来后立即生效（隐藏 / 移位）
+      this.reloadHomeModules();
+      // 服务端有人工覆盖时才用它（默认关，失败静默）
+      this.loadHomeNoticeOverride();
       this.refreshMusicBar();
+      // 回到前台/从设置页回来：如果用户开着「显示市价」，立刻补一次市价探针
+      this.loadMarketPriceFlag();
+      this.startPriceTimer();
+      this.syncMarketPrice();
       // 因为 navigateBack 无法使用 emit, 改用 storage 标志位方案
       if (uni.getStorageSync('needHighlight')) {
         uni.removeStorageSync('needHighlight');
@@ -582,18 +751,24 @@ export default {
       }
     },
     onUnload() {
+      // 只在页面销毁时停表：跳到别的页面（onHide）时 timer 继续跑，
+      // 这样用户在列表页停留半小时也能拿到新价（下次进页面读 storage 就是新数据）。
+      this.stopPriceTimer();
+      if (this._bannerTimer) {
+        clearTimeout(this._bannerTimer);
+        this._bannerTimer = null;
+      }
       // 页面卸载时不再需要手动注销匿名函数(UniApp 会自动清理)
     },
     onLoad() {
     const systemInfo = uni.getSystemInfoSync();
     this.statusBarHeight = systemInfo.statusBarHeight || 0;
     console.log( "首页加载，开始初始化数据...");
+    if (!this.characterData) this.characterData = [];
     this.loadLocalData();
-    this.fetchNotice();
-    this.fetchMoreNotice();
-    this.fetchCarouselImages();
-    this.loadAutoUpdateSetting();
-    this.initMpUpdate();
+    // 首屏只做「必须马上看得见」的初始化（数据、主题、工具列表、布局），
+    // 轮播/公告/活动位/更新检查这些推后到 onReady 之后执行。
+    // 冷启动 1791ms 里有一截就是 onLoad 里这一串同步+发请求挤在首帧前。
     this.loadThemeSetting();
     uni.$on("themeChanged", (theme) => {
       this.themeMode = theme;
@@ -603,7 +778,6 @@ export default {
     this.loadPrtsToolsConfig();
     this.loadHomeLayout();
     this.refreshMusicBar();
-    this.fetchActivityBanner();
     const savedCount = uni.getStorageSync("copyrightClickCount");
     if (savedCount) {
       this.copyrightClickCount = savedCount;
@@ -641,6 +815,12 @@ export default {
         }, 3e3);
       }, 2e3);
     }
+    // 剪贴板里如果躺着本应用的配置码，问一句要不要导入；不是本应用的码不会弹
+    setTimeout(() => this.checkClipboardPrefCode(), 1200);
+    // 开了「显示市价」的人，进首页就该自己去探一次价，而不是等用户找到「更新数据」按钮
+    this.loadMarketPriceFlag();
+    // 走普通节流（5 分钟）即可：onShow 已经探过一次，这里再 force 就是重复发包
+    setTimeout(() => this.syncMarketPrice(), 3500);
   },
   // 分享给好友
   onShareAppMessage() {
@@ -658,6 +838,28 @@ export default {
     };
   },
   onReady() {
+    // 首帧已经出来了，这些「晚 100ms 也不影响第一眼」的活统一放到这里，
+    // 别和首屏渲染抢同一帧：轮播、公告、活动位、更新检查。
+    //
+    // 分批发：原来 7 个请求在同一个 tick 全出去，叠加 onLoad 里的增量探针，
+    // 瞬间就顶到小程序 wx.request 的并发上限（10），超出的会被排队 ——
+    // 排队时间也算在 we分析 的「请求处理耗时」里，指标就是这么被自己拖高的。
+    // 现在按「首屏可见 → 次要 → 检查类」三批错开，瞬时并发不超过 3。
+    setTimeout(() => {
+      this.fetchCarouselImages();
+      this.fetchNotice();
+
+      setTimeout(() => {
+        this.fetchMoreNotice();
+        this.fetchActivityBanner();
+      }, 350);
+
+      setTimeout(() => {
+        this.loadAutoUpdateSetting();
+        this.initMpUpdate();
+        this.checkAppVerUpdate();
+      }, 700);
+    }, 120);
     this.$nextTick(() => {
       setTimeout(() => {
         this.checkNoticeOverflow();
@@ -686,6 +888,45 @@ export default {
         return { bg: '#f1f1ef', color: '#3f4245', more: '#4aabea' };
       }
       return { bg: '#e8f4ff', color: '#409EFF', more: '#409EFF' };
+    },
+    // 近期消息卡的两种行：知晓云活动（原本独立的横幅） + 上新/复刻倒计时
+    homeNotices() {
+      const list = [];
+      const act = this.activityBanner;
+      if (act && act.text) {
+        list.push({
+          key: "act",
+          badge: "活动",
+          badgeClass: "rc-badge-act",
+          title: act.text,
+          sub: "",
+          cta: "去看看",
+          action: "activity"
+        });
+      }
+      const ev = this.recentEvent;
+      if (ev) {
+        list.push({
+          key: "evt",
+          badge: ev.badge || (ev.kind === "replicate" ? "复刻" : "上新"),
+          badgeClass: ev.kind === "replicate" ? "rc-badge-rep" : (ev.kind === "manual" ? "rc-badge-act" : "rc-badge-new"),
+          title: ev.title,
+          date: ev.dateText,
+          delta: ev.deltaText,
+          // 已经过去的事件用橙色标出来：原来和未来事件同一个颜色，
+          // 「已过去 9 天」在一堆卡片里根本看不出是过期消息
+          past: Number(ev.diff) < 0,
+          hot: Math.abs(Number(ev.diff) || 0) <= 3,
+          sub: ev.sub || "",
+          // 「去旗舰店」已挪到左侧 Banner 的胶囊上。这里改成「看其他活动」：
+          // 走日历把近期上新 / 复刻一次性排开，比把人丢去淘宝更有用。
+          // 后台人工消息若自带 url（home-notice 配置），仍然尊重它，标成「看详情」。
+          cta: ev.url && String(ev.url).indexOf("http") === 0 ? "看详情" : "看其他活动",
+          action: ev.url && String(ev.url).indexOf("http") === 0 ? "link" : "calendar",
+          url: ev.url || ""
+        });
+      }
+      return list;
     },
     // 极简模式一级菜单：被设为核心（钉住）的可见工具
     pinnedTools() {
@@ -730,6 +971,77 @@ export default {
           }
         });
       });
+    },
+
+    /**
+     * 服务端驱动的版本检查（小程序 / App 通用）。
+     * 与 initMpUpdate 分工：
+     *   initMpUpdate —— 微信自己发现新版本、下完之后问「要不要重启」；
+     *   这里        —— 服务端告诉我们「有新版本、更新了什么、是否强制」。
+     * 两条链路互不替代：微信没放量时，这里能提前告诉用户去重启/等审核。
+     */
+    async checkAppVerUpdate(force) {
+      try {
+        const r = await checkAppVersion({ force: !!force });
+        if (!r || !r.hasUpdate) return;
+        if (r.force) {
+          // 强制更新不受 24 小时节流限制：低版本用户每次进来都该被拦一次
+        } else if (alreadyPrompted(r.latest)) {
+          return;
+        }
+        this.appVer = {
+          local: r.local || "",
+          latest: r.latest,
+          notes: r.notes || [],
+          force: !!r.force,
+          releasedAt: r.releasedAt || ""
+        };
+        this.showAppVerModal = true;
+      } catch (e) {
+        this.logError(e);
+      }
+    },
+    async onAppVerConfirm() {
+      const v = (this.appVer && this.appVer.latest) || "";
+      try { markPrompted(v); } catch (e) {}
+      this.showAppVerModal = false;
+
+      // #ifdef MP-WEIXIN
+      // 小程序：能拿到 ready 就重启，拿不到说明微信还没下完 / 还没放量
+      try {
+        const ready = await checkUpdate(1500);
+        if (ready) {
+          applyUpdate();
+          return;
+        }
+      } catch (e) {
+        this.logError(e);
+      }
+      uni.showModal({
+        title: "新版本准备中",
+        content: "微信正在后台下载新版本，或新版本刚发布还没放量。可以先用着，之后重新打开小程序会自动生效。",
+        showCancel: false,
+        confirmText: "知道了"
+      });
+      // #endif
+
+      // #ifndef MP-WEIXIN
+      // App / H5：安装包得自己去「设置 → 版本更新」下
+      uni.showModal({
+        title: v ? "有新版本 v" + v : "有新版本",
+        content: "请到「设置 → 版本更新」下载并安装最新版本。",
+        confirmText: "去设置",
+        cancelText: "稍后",
+        success: (r) => {
+          if (r.confirm) uni.navigateTo({ url: "/packageA/Setting/Setting" });
+        }
+      });
+      // #endif
+    },
+    onAppVerLater() {
+      if (this.appVer && this.appVer.force) return;
+      try { markPrompted(this.appVer && this.appVer.latest); } catch (e) {}
+      this.showAppVerModal = false;
     },
 
     logError(e, ctx) {
@@ -799,7 +1111,7 @@ export default {
       } catch (e) {
         // 忽略，继续走知晓云
       }
-      if (retryCount > 3) {
+      if (retryCount > 1) {
         console.error( "知晓云请求重试次数过多");
         throw new Error("知晓云请求重试次数过多");
       }
@@ -838,7 +1150,9 @@ export default {
       } catch (error) {
       	this.logError(error);
         console.error( `知晓云请求失败 (${tableName}):`, error);
-        if (retryCount < 3) {
+        // 只重试 1 次：原来 3 次重试意味着一次失败要打 4 个包，
+        // 全部计入「网络请求异常率」，是这项指标恶化最直接的原因之一。
+        if (retryCount < 1) {
           console.log( `第${retryCount + 1}次重试...`);
           return await this.knowCloudRequest(tableName, options, retryCount + 1);
         }
@@ -1086,14 +1400,35 @@ export default {
           console.log( "轮播图数据:", images);
           this.carouselImages = [...images];
           this.localizeCarouselImages();
+          // 数据到了 ≠ 图出来了：骨架继续盖着，等首图 @load 再撤。
+          // 真机弱网下图片可能迟迟不来，3.5s 兜底强制撤，不能让用户一直看灰条。
+          this.armBannerFallback();
         } else {
           console.log( "未找到轮播图数据");
+          this.finishBannerLoading();
         }
       } catch (error) {
       	this.logError(error);
         console.error( "获取轮播图数据失败:", error);
         this.carouselImages = [];
+        this.finishBannerLoading();
       }
+    },
+    // 首图渲染出来 → 撤掉骨架（只认第一张：后面的图晚到不影响首屏）
+    onCarouselImageLoad(index) {
+      if (Number(index) === 0) this.finishBannerLoading();
+    },
+    // 兜底：图片加载事件可能永远不来（CDN 挂 / 被防盗链），3.5 秒后强制撤骨架
+    armBannerFallback() {
+      if (this._bannerTimer) clearTimeout(this._bannerTimer);
+      this._bannerTimer = setTimeout(() => { this.finishBannerLoading(); }, 3500);
+    },
+    finishBannerLoading() {
+      if (this._bannerTimer) {
+        clearTimeout(this._bannerTimer);
+        this._bannerTimer = null;
+      }
+      if (this.bannerLoading) this.bannerLoading = false;
     },
     // 轮播图本地化（App 端）
     // 背景：新浪图床（wx*.sinaimg.cn）按 Referer 防盗链 ——
@@ -1186,9 +1521,15 @@ export default {
         }
       });
     },
-    // 轮播图点击事件（App / H5 直接打开，小程序复制）
+    // 轮播图点击：配了 linkUrl 就走链接；没配的（官方主图）落到旗舰店，
+    // 因为状态卡上的「去旗舰店」已经撤了，主图是现在唯一的逛店入口。
     onCarouselItemClick(item) {
-      openLink(item && item.linkUrl);
+      const url = item && item.linkUrl;
+      if (!url) {
+        this.onRecentEventClick();
+        return;
+      }
+      openLink(url);
     },
     gotoWebPrtsTools() {
     },
@@ -1291,6 +1632,9 @@ export default {
       } catch (error) {
       	this.logError(error);
         console.error( "获取公告失败:", error);
+      } finally {
+        // 无论成功失败都要收骨架：失败了没有公告，留着灰条反而像卡住
+        this.noticeLoading = false;
       }
     },
     // 更新滚动公告栏内容
@@ -1335,6 +1679,7 @@ export default {
         const currentData = uni.getStorageSync("currentData");
         const localUpdateTime = uni.getStorageSync("localUpdateTime");
         const cloudUpdateTime = uni.getStorageSync("cloudUpdateTime");
+        const marketPriceUpdateTime = uni.getStorageSync("marketPriceUpdateTime");
         const version = uni.getStorageSync("dataVersion");
         const currentVersion = uni.getStorageSync("currentDataVersion");
         const url = uni.getStorageSync("dataUrl");
@@ -1356,10 +1701,13 @@ export default {
         }
         if (allData.length > 0) {
           this.characterData = allData;
+          this.refreshRecentEvent();
+          this.dataBoxCount = allData.length;
           this.localUpdateTime = localUpdateTime || "";
           this.cloudUpdateTime = cloudUpdateTime || "";
+          this.marketPriceUpdateTime = marketPriceUpdateTime || "";
           this.currentVersion = currentVersion || version || "";
-          this.dataUrl = url || "";
+          this.dataUrl = dataSources.normalizeUrl(url || "");
           if (!this.dataStatusMessage) {
             this.dataStatusMessage = "数据已加载";
           }
@@ -1490,9 +1838,12 @@ export default {
         if (!enabled) {
           return;
         }
-        const dataSource = uni.getStorageSync("dataSource") || "domestic";
-        if (dataSource !== "domestic" && dataSource !== "local") {
-          console.log( "当前数据源不支持自动更新");
+        // 只要不是本地/自定义数据，都允许自动更新。
+        // 旧代码写的是「只认 domestic」，可 storage 里多半存着 knowCloud，
+        // 结果自动更新永远不会执行 —— 这也是「数据更新了收不到」的原因之一。
+        const dsNow = uni.getStorageSync("dataSource");
+        if (dsNow === "local" || dsNow === "custom") {
+          console.log("当前使用本地/自定义数据，跳过自动更新");
           return;
         }
         const lastCheckTime = autoUpdateSetting.lastCheckTime;
@@ -1539,86 +1890,233 @@ export default {
         });
       });
     },
-    // 检查数据更新（修复版）
+    // 当前是否处在「本地 / 自定义数据」模式（远程源一律不联网）
+    isOfflineSource() {
+      try {
+        const ds = uni.getStorageSync("dataSource");
+        return ds === "local" || ds === "custom";
+      } catch (e) {
+        return false;
+      }
+    },
+    // 知晓云版本信息只用来展示版本号/公告，更新判定完全不依赖它。
+    // 以前这里是 await，一旦知晓云超时/401，整个检查函数直接进 catch，
+    // 后面的下载尝试全部跳过 —— 表现就是「怎么点都不更新」。
+    refreshVersionInfo() {
+      if (this._verInfoAt && Date.now() - this._verInfoAt < 10 * 60 * 1000) return;
+      this._verInfoAt = Date.now();
+      this.getDataUrlFromMinapp()
+        .then((v) => {
+          if (!v) return;
+          if (v.version) this.latestVersion = v.version;
+          if (v.cloudUpdateTime) this.cloudUpdateTime = this.formatCloudTime(v.cloudUpdateTime);
+          // 知晓云表里的 url 可能还指向已废弃的镜像仓，纠正后再存，
+          // 免得 box_info / card_share 这些页面读到死链。
+          const fixed = dataSources.normalizeUrl(v.url);
+          if (fixed) this.dataUrl = fixed;
+        })
+        .catch((e) => {
+          console.log("[版本信息] 知晓云不可用（不影响数据更新）:", e && e.message);
+        });
+    },
+    /**
+     * 多源指纹探测：不读版本号，直接问每个源「你的文件变了没」。
+     *   GitHub / jsDelivr / GitCode → HEAD 拿 ETag（几百字节）
+     *   自建接口 → manifest?light=1
+     * 自动匹配开启时并发探全部源，关闭时只探到第一个有更新的为止。
+     * @returns {Promise<{hasUpdate:boolean, picked:object|null, probeMap:object, state:object, sources:Array}>}
+     */
+    async probeDataSources(opts) {
+      opts = opts || {};
+      const alwaysProbeAll = dataSources.isAutoPick();
+      // 调用方刚刚走过增量通道（applyIncremental → manifest?light=1）且失败了，
+      // 这时再去探一次自建接口只会重复一次失败（还会计入请求错误率）。
+      // 所以把 api 从本轮探测里剔掉，只探文件源。
+      let sources = this.buildSourceList(this.getDataSourceOrder());
+      if (opts.skipApi) sources = sources.filter((s) => s.id !== "api");
+      // 非 dev 通道：判定只认自建接口。
+      // github / cdn 的 ETag 只描述「这个源自己的文件版本」，不是跨源可比的内容指纹；
+      // 下载走哪条通道就只有那条通道的记账会写（见 handleDownloadSuccess），
+      // 其余源的记账永远是空 —— 让它们参与判定就是「没新版本也弹、更新完还弹」。
+      // 顺带也省掉两个在国内常常根本连不通的 HEAD 请求。
+      else if (!dataSources.isDevChannel()) sources = sources.filter((s) => s.id === "api");
+      const state = dataSources.readState();
+      const probeMap = {};
+      const ordered = [];
+
+      // ── 自建接口短路 ────────────────────────────────────────────────────
+      // pages.dev 这个域在微信 request 合法域名里，且服务端做了边缘缓存，
+      // 一次 manifest?light=1 只要 200 字节、十几毫秒。它给出的版本号本身就是
+      // 整仓指纹，比再跑去 HEAD github/jsdelivr 更准。
+      // 老做法是三个源一起探：那两个域一旦没进白名单就直接 600002，
+      // 请求根本没发出去也算一次失败 —— we 分析里 3.88% 主要就是它俩。
+      // 所以：自建接口可用且版本没变 → 本轮就此结束，不再碰文件源。
+      if (!opts.skipApi && !dataSources.isDevChannel()) {
+        const apiSrc = sources.find((s) => s.id === "api");
+        if (apiSrc) {
+          const r = await dataSources.probeSource(apiSrc, state);
+          probeMap[apiSrc.id] = r;
+          // 本地还没同步过任何指纹（st.etags.api 为空）时 r.changed 必为 true，
+          // 不会误短路，会正常走下面的全量探测。
+          if (r.ok && !r.changed) {
+            return {
+              hasUpdate: false,
+              picked: null,
+              candidates: [],
+              probeMap: probeMap,
+              state: state,
+              sources: sources,
+              shortCircuit: true,
+              apiOk: true
+            };
+          }
+        }
+      }
+
+      if (alwaysProbeAll) {
+        const rs = await dataSources.probeAll(sources.map((s) => s.id), state, 3);
+        for (const r of rs) probeMap[r.id] = r;
+        for (const s of sources) ordered.push(s);
+      } else {
+        // 关掉自动匹配：严格按用户顺序，遇到第一个「有更新且可用」的就停
+        for (const s of sources) {
+          const r = await dataSources.probeSource(s, state);
+          probeMap[s.id] = r;
+          ordered.push(s);
+          if (r.ok && (r.changed || !state.stamp)) break;
+        }
+      }
+
+      // 候选：可用 + 与自己上次记录的指纹不同（本地还没同步过数据时全都算候选）
+      // 双保险：非 dev 通道下只有自建接口的 version 是跨源可比的整仓指纹，
+      // 文件源的 changed 一律不采信（它们的记账见上一段注释）。
+      const authoritative = !dataSources.isDevChannel();
+      const candidates = ordered.filter((s) => {
+        const p = probeMap[s.id];
+        if (!p || !p.ok) return false;
+        if (authoritative && s.id !== "api") return false;
+        if (!state.stamp) return true;
+        return p.changed;
+      });
+      const apiProbe = probeMap["api"];
+
+      return {
+        hasUpdate: candidates.length > 0,
+        picked: candidates[0] || null,
+        candidates: candidates,
+        probeMap: probeMap,
+        state: state,
+        sources: sources,
+        // 自建接口这一轮到底通没通：不通时「没有候选」是查不出来，不是真的最新
+        apiOk: apiProbe ? !!apiProbe.ok : false
+      };
+    },
+    // 检查数据更新
     async checkForDataUpdates(forceCheck = false, isAutoUpdate = false) {
-      console.log( "检查数据更新，强制检查:", forceCheck, "自动更新:", isAutoUpdate);
-      const order = this.getDataSourceOrder();
-      if (order[0] === 'local' || order[0] === 'custom') {
-        console.log( '首选数据源为本地/自定义，跳过版本检查更新');
+      console.log("检查数据更新，强制检查:", forceCheck, "自动更新:", isAutoUpdate);
+      if (this.isOfflineSource()) {
+        console.log("当前为本地/自定义数据，跳过版本检查更新");
         this.hasUpdate = false;
         if (isAutoUpdate) {
-          this.autoUpdateStatusMessage = '首选数据源为本地/自定义，已跳过检查更新';
-          this.autoUpdateStatusClass = 'status-info';
+          this.autoUpdateStatusMessage = "当前使用本地/自定义数据，已跳过检查更新";
+          this.autoUpdateStatusClass = "status-info";
         }
         return;
       }
+      // 静默检查（进首页 / 切回前台）节流 5 分钟：HEAD 虽小，但没必要来回打
+      if (!forceCheck && !isAutoUpdate && this._silentProbeAt && Date.now() - this._silentProbeAt < 5 * 60 * 1000) {
+        return;
+      }
+      this._silentProbeAt = Date.now();
+
       if (isAutoUpdate) {
         this.isCheckingUpdate = true;
         this.autoUpdateStatusMessage = "正在检查更新...";
         this.autoUpdateStatusClass = "status-loading";
       }
       try {
-        const versionInfo = await this.getDataUrlFromMinapp();
-        if (versionInfo) {
-          this.dataUrl = versionInfo.url;
-          this.latestVersion = versionInfo.version;
-          this.cloudUpdateTime = versionInfo.cloudUpdateTime || this.cloudUpdateTime;
-          const hasUpdate = await this.checkVersionUpdate(versionInfo.version);
-          this.hasUpdate = hasUpdate;
+        // 版本号/公告只是展示用，失败不影响下面任何一步
+        this.refreshVersionInfo();
+
+        // ① 自建接口的增量通道优先（有变化时只传差异记录，最省流量）
+        //    开发版通道开启时跳过：自建接口是 main 的镜像，比 dev 旧，
+        //    先走它会把「dev 才有的改动」判成「已经最新」。
+        const applied = dataSources.isDevChannel() ? false : await this.applyIncremental();
+        if (applied) {
+          this.hasUpdate = false;
           if (isAutoUpdate) {
-            const autoUpdateSetting = uni.getStorageSync("autoUpdateSetting");
-            autoUpdateSetting.lastCheckTime = (/* @__PURE__ */ new Date()).toISOString();
+            const autoUpdateSetting = uni.getStorageSync("autoUpdateSetting") || {};
+            autoUpdateSetting.lastCheckTime = new Date().toISOString();
             uni.setStorageSync("autoUpdateSetting", autoUpdateSetting);
-            this.lastAutoUpdateCheckTime = this.formatLocalTime(/* @__PURE__ */ new Date());
+            this.lastAutoUpdateCheckTime = this.formatLocalTime(new Date());
             this.calculateNextUpdateTime();
-            if (hasUpdate) {
-              const networkType = await this.getNetworkType();
-              const isWifi = networkType === "wifi";
-              if (autoUpdateSetting.autoDownload || isWifi) {
-                this.autoUpdateStatusMessage = "发现更新，正在自动下载...";
-                this.autoUpdateStatusClass = "status-loading";
-                await this.performAutoUpdate();
-              } else {
-                this.showAutoUpdatePrompt = true;
-                this.autoUpdatePromptMessage = "检测到新版本数据，当前为移动网络，是否立即下载更新？";
-                this.autoUpdateStatusMessage = "发现更新，等待用户确认";
-                this.autoUpdateStatusClass = "status-warning";
-              }
+            this.autoUpdateStatusMessage = "数据已更新";
+            this.autoUpdateStatusClass = "status-success";
+          }
+          return;
+        }
+
+        // ② 多源指纹探测。
+        //    非 dev 通道只探自建接口（它是唯一权威判据）；dev 通道跳过 api，
+        //    否则 api 这个 main 镜像会把「dev 才有的改动」判成「已经最新」。
+        const probe = await this.probeDataSources({ skipApi: dataSources.isDevChannel() });
+        this.lastProbe = probe;
+        this.hasUpdate = !!probe.hasUpdate;
+
+        if (isAutoUpdate) {
+          const autoUpdateSetting = uni.getStorageSync("autoUpdateSetting") || {};
+          autoUpdateSetting.lastCheckTime = new Date().toISOString();
+          uni.setStorageSync("autoUpdateSetting", autoUpdateSetting);
+          this.lastAutoUpdateCheckTime = this.formatLocalTime(new Date());
+          this.calculateNextUpdateTime();
+
+          if (probe.hasUpdate) {
+            const networkType = await this.getNetworkType();
+            const isWifi = networkType === "wifi";
+            if (autoUpdateSetting.autoDownload || isWifi) {
+              this.autoUpdateStatusMessage = "发现更新，正在自动下载...";
+              this.autoUpdateStatusClass = "status-loading";
+              await this.performAutoUpdate(probe);
             } else {
-              this.autoUpdateStatusMessage = "数据已是最新版本";
-              this.autoUpdateStatusClass = "status-success";
+              this.showAutoUpdatePrompt = true;
+              this.autoUpdatePromptMessage = "检测到新版本数据，当前为移动网络，是否立即下载更新？";
+              this.autoUpdateStatusMessage = "发现更新，等待用户确认";
+              this.autoUpdateStatusClass = "status-warning";
             }
           } else {
-            if (hasUpdate) {
-              this.updateHintDismissed = false;
-              this.dataStatusMessage = `发现新版本 ${versionInfo.version}，请点击"更新干员数据"按钮获取`;
-              // 居中弹窗提示（可在设置关闭，或弹窗内「不再提醒」永久关闭）
-              if (this.updateNotifyEnabled) {
-                this.showUpdateFoundModal(versionInfo.version, forceCheck);
-              }
-            } else {
-              this.dataStatusMessage = "当前已是最新版本";
-              if (forceCheck) {
-                uni.showToast({
-                  title: "当前已是最新版本",
-                  icon: "success",
-                  duration: 2e3
-                });
-              }
-            }
+            this.autoUpdateStatusMessage = "数据已是最新版本";
+            this.autoUpdateStatusClass = "status-success";
+          }
+          return;
+        }
+
+        if (probe.hasUpdate) {
+          this.updateHintDismissed = false;
+          const srcName = probe.picked ? probe.picked.name : "";
+          this.dataStatusMessage = `发现新数据${srcName ? "（" + srcName + "）" : ""}，请点击"更新干员数据"获取`;
+          if (this.updateNotifyEnabled) {
+            this.showUpdateFoundModal(this.latestVersion || "new", forceCheck);
+          }
+        } else if (probe.apiOk === false && !dataSources.isDevChannel()) {
+          // 自建接口这一轮没通：没有候选 ≠ 已经最新，别谎报
+          this.dataStatusMessage = "暂时无法检查更新";
+          if (forceCheck) {
+            uni.showToast({ title: "暂时无法检查更新，请稍后再试", icon: "none", duration: 2e3 });
+          }
+        } else {
+          this.dataStatusMessage = "当前已是最新版本";
+          if (forceCheck) {
+            uni.showToast({ title: "当前已是最新版本", icon: "success", duration: 2e3 });
           }
         }
       } catch (error) {
-      	this.logError(error);
-        console.error( "检查数据更新失败:", error);
+        this.logError(error);
+        console.error("检查数据更新失败:", error);
         if (isAutoUpdate) {
           this.autoUpdateStatusMessage = "检查更新失败";
           this.autoUpdateStatusClass = "status-error";
         } else if (forceCheck) {
-          uni.showToast({
-            title: "检查更新失败，请重试",
-            icon: "none"
-          });
+          uni.showToast({ title: "检查更新失败，请重试", icon: "none" });
         }
       } finally {
         if (isAutoUpdate) {
@@ -1695,9 +2193,9 @@ export default {
       }
     },
     // 执行自动更新
-    async performAutoUpdate() {
+    async performAutoUpdate(probe) {
       try {
-        await this.downloadData();
+        await this.downloadData({ prefer: probe && probe.picked });
         this.autoUpdateStatusMessage = "数据更新成功";
         this.autoUpdateStatusClass = "status-success";
         setTimeout(() => {
@@ -1734,7 +2232,7 @@ export default {
     // 确认自动更新
     confirmAutoUpdate() {
       this.showAutoUpdatePrompt = false;
-      this.performAutoUpdate();
+      this.performAutoUpdate(this.lastProbe);
     },
     // 格式化本地时间
     formatLocalTime(date) {
@@ -1760,103 +2258,99 @@ export default {
       }
     },
     // 下载数据 - 多源降级策略
-    async downloadData() {
-      const order = this.getDataSourceOrder();
-      const firstSource = order[0];
-      // 当前激活数据源为本地/自定义时，不允许任何远程源下载 box_id.json
-      let activeDs = '';
-      try { activeDs = uni.getStorageSync('dataSource'); } catch (e) {}
-      const offlineSource = (activeDs === 'local' || activeDs === 'custom')
-        ? activeDs
-        : ((firstSource === 'local' || firstSource === 'custom') ? firstSource : '');
-      if (offlineSource) {
-        console.log( '[下载数据] 当前数据源为本地/自定义，跳过联网下载');
-        this.dataStatusMessage = '当前使用' + (offlineSource === 'custom' ? '自定义' : '本地') + '数据，已跳过联网下载';
+    // 顺序：自建接口增量 → 上次探测选中的源 → 用户/内置顺序逐个降级
+    async downloadData(opts) {
+      if (this.isDownloading) return;
+      if (this.isOfflineSource()) {
+        console.log('[下载数据] 当前数据源为本地/自定义，跳过联网下载');
+        const ds = uni.getStorageSync('dataSource');
+        this.dataStatusMessage = '当前使用' + (ds === 'custom' ? '自定义' : '本地') + '数据，已跳过联网下载';
         this.loadLocalData();
         return;
       }
-      if (!this.latestVersion) {
-        try {
-          const versionInfo = await this.getDataUrlFromMinapp();
-          this.dataUrl = versionInfo.url;
-          this.latestVersion = versionInfo.version;
-          this.cloudUpdateTime = versionInfo.cloudUpdateTime || this.cloudUpdateTime;
-        } catch (error) {
-        	this.logError(error);
-          console.error( "获取数据URL失败:", error);
-          this.dataUrl = "https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json";
-          this.latestVersion = this.latestVersion || "未知版本";
-        }
-      }
-      // 增量更新快路径：先探服务端版本 —— 没变直接用本地缓存，变了只拉差异记录
-      // 任何一步不满足（无缓存 / 接口不可用 / 拉取失败）都会返回 null，自然落回下面的完整包下载
+      this.isDownloading = true;
+      this.dataStatusMessage = "正在下载干员数据...";
+      // 版本号只用于展示，不阻塞下载
+      this.refreshVersionInfo();
+
+      // ① 自建接口增量：拿得到就直接用，省掉整包
+      //    开发版通道开启时不走这一步，否则永远拿不到 dev 分支的新数据
+      const _skipInc = dataSources.isDevChannel();
       try {
-      	const _inc = await boxDataSync.ensure();
-      	if (_inc && _inc.data && _inc.data.length) {
-      		console.log('[增量更新] ' + _inc.source + '，' + _inc.data.length + ' 个盒号');
-      		this.dataStatusMessage = '数据已是最新';
-      		await this.handleDownloadSuccess(_inc.data, _inc.source);
-      		return;
-      	}
+        const _inc = _skipInc ? null : await boxDataSync.ensure({ force: true });
+        if (_inc && _inc.data && _inc.data.length && (_inc.changed || !this.characterData || !this.characterData.length)) {
+          console.log('[增量更新] ' + _inc.source + '，' + _inc.data.length + ' 个盒号');
+          await this.handleDownloadSuccess(_inc.data, _inc.source, {
+            priceOnly: !!_inc.priceOnly,
+            incremental: true,
+            version: this.latestVersion,
+            stamp: dataSources.stampOfBoxes(_inc.data),
+            sourceId: 'api',
+            etag: 'api:' + (_inc.version || '')
+          });
+          this.isDownloading = false;
+          return;
+        }
       } catch (_incErr) {
       	this.logError(_incErr);
       	console.warn('[增量更新] 降级为完整包下载:', _incErr);
       }
-      const primaryUrl = this.dataUrl || "https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json";
-      const sourceList = this.buildSourceList(order, primaryUrl);
-      this.dataStatusMessage = "正在下载干员数据...";
-      for (let i = 0; i < sourceList.length; i++) {
-        const source = sourceList[i];
-        console.log( `[下载数据] 尝试源 ${i + 1}/${sourceList.length}: ${source.name}`);
-        try {
-          const result = await this.tryDownloadFromSource(source.url);
-          if (result.success) {
-            await this.handleDownloadSuccess(result.data, source.name);
-            return;
-          }
-        } catch (err) {
-        	this.logError(err);
-          console.warn( `[下载数据] 源 ${source.name} 失败:`, err.message || err);
+
+      // ② 完整包：源顺序 + 上次探测结果优先
+      let sourceList = this.buildSourceList(this.getDataSourceOrder());
+      const prefer = (opts && opts.prefer) || (this.lastProbe && this.lastProbe.picked) || null;
+      if (prefer && prefer.id) {
+        const arr = sourceList.slice();
+        const idx = arr.findIndex(function (x) { return x.id === prefer.id; });
+        if (idx > 0) {
+          const one = arr.splice(idx, 1)[0];
+          arr.unshift(one);
+          sourceList = arr;
         }
       }
+
+      for (let i = 0; i < sourceList.length; i++) {
+        const source = sourceList[i];
+        console.log(`[下载数据] 尝试源 ${i + 1}/${sourceList.length}: ${source.name}`);
+        try {
+          const r = await dataSources.fetchBoxData(source);
+          const stamp = dataSources.stampOfBoxes(r.data);
+          await this.handleDownloadSuccess(r.data, source.name, {
+            version: this.latestVersion,
+            stamp: stamp,
+            sourceId: source.id,
+            etag: r.etag || "",
+            url: r.url || source.url
+          });
+          this.isDownloading = false;
+          return;
+        } catch (err) {
+        	this.logError(err);
+          console.warn(`[下载数据] 源 ${source.name} 失败:`, err.message || err);
+        }
+      }
+      this.isDownloading = false;
       this.handleDownloadFail();
     },
-    // 构建数据源列表：按用户调整的顺序（dataSourceOrder）依次尝试
-    // local / custom 不参与网络下载，自动跳过
+    // 构建数据源列表：顺序由 utils/dataSources.js 统一决定
+    //   自动匹配开启 → 内置优先顺序（GitHub 直连最优先）
+    //   自动匹配关闭 → 用户拖拽出来的顺序
     buildSourceList(order, primaryUrl) {
-      const sources = [];
-      const githubRepo = "awadwd/arknights-authorization-data";
-      const boxFile = "Box_Id.json";
-      const gitcodeUrl = "https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/" + boxFile;
-      const githubUrl = "https://raw.githubusercontent.com/" + githubRepo + "/main/" + boxFile;
-      const cdnUrl = "https://cdn.jsdelivr.net/gh/" + githubRepo + "@main/" + boxFile;
-      const map = {
-        knowCloud: primaryUrl,
-        domestic: gitcodeUrl,
-        github: githubUrl,
-        cdn: cdnUrl
-      };
-      const nameMap = {
-        knowCloud: "知晓云源",
-        domestic: "国内源(GitCode)",
-        github: "GitHub源",
-        cdn: "CDN源(jsDelivr)"
-      };
-      for (const key of order) {
-        const url = map[key];
-        if (!url) continue;
-        sources.push({ name: nameMap[key] || key, url: url });
+      const ids = (Array.isArray(order) && order.length) ? order : dataSources.getOrder();
+      const out = [];
+      const seen = {};
+      for (const id of ids) {
+        if (seen[id]) continue;
+        const s = dataSources.getSource(id);
+        if (!s) continue;
+        seen[id] = 1;
+        out.push({ id: s.id, name: s.label, url: s.url, kind: s.kind });
       }
-      return sources;
+      return out;
     },
-    // 读取用户调整的数据源顺序（自动合并新增源，如 cdn）
+    // 读取下载顺序。自动匹配开启时忽略用户排序（设置页也会禁用拖拽）
     getDataSourceOrder() {
-      const defaultOrder = ['knowCloud', 'domestic', 'cdn', 'github', 'local', 'custom'];
-      let saved = uni.getStorageSync('dataSourceOrder');
-      if (!Array.isArray(saved) || saved.length === 0) return defaultOrder;
-      const valid = saved.filter(function (v) { return defaultOrder.indexOf(v) >= 0; });
-      const added = defaultOrder.filter(function (v) { return saved.indexOf(v) < 0; });
-      return valid.concat(added);
+      return dataSources.getOrder();
     },
     // 尝试从单个源下载
     tryDownloadFromSource(url) {
@@ -1864,14 +2358,26 @@ export default {
         uni.request({
           url,
           method: "GET",
-          timeout: 15e3,
+          timeout: 10e3,
           success: (res) => {
             if (res.statusCode === 200) {
               if (typeof res.data === "object" && res.data.message && res.data.message.includes("429")) {
                 reject(new Error("429 Rate Limited"));
                 return;
               }
-              resolve({ success: true, data: res.data });
+              // 自建接口返回 { ok, version, records: {盒号: 记录} }，转成客户端用的数组
+              let payload = res.data;
+              let payloadVersion = "";
+              if (payload && !Array.isArray(payload) && payload.records && typeof payload.records === "object") {
+                const recs = payload.records;
+                payloadVersion = payload.version || "";
+                payload = Object.keys(recs).map(function (k) { return recs[k]; });
+              }
+              if (!Array.isArray(payload) || payload.length === 0) {
+                reject(new Error("数据格式不正确"));
+                return;
+              }
+              resolve({ success: true, data: payload, version: payloadVersion });
             } else if (res.statusCode === 429) {
               reject(new Error("429 Rate Limited"));
             } else {
@@ -1884,8 +2390,419 @@ export default {
         });
       });
     },
+    /**
+     * 校准各源的 ETag 记账。
+     * 下载/增量只写了「这次用的那个源」的 ETag，其余源的记账停在旧值，于是下次探测
+     * 永远判「变了」——更新完刷新或重启小程序又弹「发现数据更新」就是这么来的。
+     * 这里在后台补一次探测，把当前真实 ETag 记下来；失败无所谓，还有 15 分钟的新鲜期兜着。
+     */
+    calibrateSourceEtags(delay = 2500) {
+      setTimeout(async () => {
+        try {
+          const before = dataSources.readState();
+          // 只校准自建接口：它现在既是首选源、又是「有没有更新」的判据。
+          // 顺带把两个直连源一起探没有意义 —— 它们在小程序里常常根本不通，
+          // 每探一次就是一次 HEAD 失败，白白刷高网络请求失败率。
+          const ids = dataSources.isDevChannel() ? null : ["api"];
+          const probe = await dataSources.probeAll(ids, before, ids ? 1 : 3);
+          const etags = Object.assign({}, before.etags);
+          let n = 0;
+          (probe || []).forEach((r) => {
+            if (r && r.ok && r.etag) {
+              etags[r.id] = r.etag;
+              n++;
+            }
+          });
+          if (!n) return;
+          dataSources.writeState({ etags: etags });
+          console.log("[版本信息] 已校准 " + n + " 个源的 ETag");
+        } catch (e) {
+          // 校准失败不影响任何功能
+        }
+      }, delay);
+    },
+
+    /** 首页模块：是否显示 */
+    mShow(id) {
+      return homeModules.isShown(this.homeModules || {}, id);
+    },
+
+    /** 首页模块：排位（CSS order，越小越靠前） */
+    mOrder(id) {
+      return homeModules.orderOf(this.homeModules || {}, id);
+    },
+
+    /** 工具箱固定排位：工具顺序本身不可调，只能整体相对其他模块挪 */
+    fixedOrder(key) {
+      return homeModules.FIXED_ORDER[key] || 100;
+    },
+
+    reloadHomeModules() {
+      this.homeModules = homeModules.readConfig();
+      this.recentStyle = homeModules.readRecentStyle();
+    },
+
+    /** 解析数据里的日期（兼容 2024/04/28、2023/11/07、2026/12/4 三种写法） */
+    parseBoxDate(str) {
+      if (!str) return null;
+      const m = String(str).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+      if (!m) return null;
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return isNaN(d.getTime()) ? null : d;
+    },
+
+    /**
+     * 近期消息：从数据里挑「离今天最近」的上新 / 复刻。
+     * 规则：45 天内的未来事件优先（还有 X 天）；没有就看刚过去的（已过去 X 天）。
+     * 下个活动写进 Box_Id.json 后自动顶替，不需要改代码。
+     */
+    refreshRecentEvent() {
+      try {
+        const arr = Array.isArray(this.characterData) ? this.characterData : [];
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const evs = [];
+        const pushEv = (id, kind, raw) => {
+          const d = this.parseBoxDate(raw);
+          if (!d) return;
+          const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
+          evs.push({ id: String(id), kind, date: d, diff });
+        };
+        arr.forEach((b) => {
+          if (!b || !b.Box_id) return;
+          const rep = b.replicate === true || String(b.replicate) === "true";
+          if (rep) {
+            pushEv(b.Box_id, "replicate", b.replicate_date);
+            pushEv(b.Box_id, "replicate", b.replicate_date_01);
+          }
+          pushEv(b.Box_id, "release", b.release_date);
+        });
+        if (!evs.length) {
+          this.recentEvent = null;
+          return;
+        }
+        const upcoming = evs.filter((e) => e.diff >= 0 && e.diff <= 45).sort((a, b) => a.diff - b.diff);
+        const past = evs.filter((e) => e.diff < 0).sort((a, b) => b.diff - a.diff);
+        const pick = upcoming[0] || past[0];
+        if (!pick) {
+          this.recentEvent = null;
+          return;
+        }
+        let deltaText = "今天";
+        if (pick.diff > 0) deltaText = "还有 " + pick.diff + " 天";
+        else if (pick.diff < 0) deltaText = "已过去 " + Math.abs(pick.diff) + " 天";
+        this.recentEvent = {
+          kind: pick.kind,
+          title: pick.id + " " + (pick.kind === "replicate" ? "复刻" : "上新"),
+          dateText: pick.date.getMonth() + 1 + "月" + pick.date.getDate() + "日",
+          deltaText: deltaText,
+          diff: pick.diff,
+          // 自动推导出来的活动没有可跳的详情页：留空让状态卡走日历。
+          // （旗舰店入口已经从状态卡挪到左侧 Banner 的胶囊上。）
+          url: ""
+        };
+        this.applyManualNotice();
+      } catch (e) {
+        this.recentEvent = null;
+      }
+    },
+
+    /**
+     * 服务端「首页消息」人工兜底。
+     * 默认不生效（服务端 enabled=false）：自动推导优先；后台打开开关并填了内容才覆盖。
+     * 失败一律静默，不影响首页任何功能。
+     */
+    async loadHomeNoticeOverride() {
+      if (this._manualNoticeAt && Date.now() - this._manualNoticeAt < 10 * 60 * 1000) return;
+      this._manualNoticeAt = Date.now();
+      try {
+        const res = await new Promise((resolve, reject) => {
+          uni.request({
+            url: dataSources.apiBase() + "/api/app/home-notice",
+            method: "GET",
+            timeout: 6000,
+            success: resolve,
+            fail: reject
+          });
+        });
+        const d = res && res.data;
+        if (!d || !d.ok || !d.enabled || !d.title || !d.date) return;
+        this._manualNotice = {
+          title: String(d.title),
+          date: String(d.date),
+          sub: String(d.sub || ""),
+          url: String(d.url || "")
+        };
+        this.applyManualNotice();
+      } catch (e) {
+        // 接口没部署 / 断网：保持自动推导
+      }
+    },
+
+    applyManualNotice() {
+      const m = this._manualNotice;
+      if (!m) return;
+      const date = this.parseBoxDate(m.date);
+      if (!date) return;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const diff = Math.round((date.getTime() - today.getTime()) / 86400000);
+      let deltaText = "今天";
+      if (diff > 0) deltaText = "还有 " + diff + " 天";
+      else if (diff < 0) deltaText = "已过去 " + Math.abs(diff) + " 天";
+      this.recentEvent = {
+        kind: "manual",
+        badge: "消息",
+        title: m.title,
+        dateText: date.getMonth() + 1 + "月" + date.getDate() + "日",
+        deltaText: deltaText,
+        diff: diff,
+        sub: m.sub,
+        // 后台没配链接就留空：空 → 状态卡走日历（看其他活动），
+        // 不再默认指向旗舰店（旗舰店入口在左侧 Banner 上）。
+        url: m.url || ""
+      };
+    },
+
+    /** 近期消息卡：活动行走跨小程序跳转，倒计时行去日历看其他活动 */
+    onHomeNoticeClick(n) {
+      if (!n) return;
+      if (n.action === "activity") {
+        this.onActivityBannerClick();
+        return;
+      }
+      if (n.action === "link") {
+        // 后台人工消息显式配了 url 时才走外链
+        openLink(n.url);
+        return;
+      }
+      this.goCalendar();
+    },
+
+    /**
+     * 去日历页看近期其他活动。
+     * 日历在分包 packageA 里，跳之前不预加载：首页首屏的请求已经够多了，
+     * 真有人点再让分包按需下载。
+     */
+    goCalendar() {
+      uni.navigateTo({
+        url: "/packageA/calendar/calendar",
+        fail: () => uni.showToast({ title: "日历页打开失败，请稍后再试", icon: "none" })
+      });
+    },
+
+    /** 小程序复制旗舰店链接，App 直接调起系统浏览器 */
+    onRecentEventClick() {
+      const url = (this.recentEvent && this.recentEvent.url) || SHOP_URL;
+      // #ifdef APP-PLUS
+      try {
+        plus.runtime.openURL(url);
+        return;
+      } catch (e) {}
+      // #endif
+      uni.setClipboardData({
+        data: url,
+        success: () => {
+          uni.showToast({ title: "旗舰店链接已复制", icon: "none", duration: 2000 });
+        }
+      });
+    },
+
+    /**
+     * 增量同步：能拿到变化就应用，拿不到返回 false（调用方继续走整包下载）。
+     * 返回 true 表示本地数据已经是最新，不需要再拉 158KB 的整包。
+     */
+    async applyIncremental() {
+      try {
+        const inc = await boxDataSync.ensure();
+        if (!inc || !inc.data || !inc.data.length) return false;
+        if (!inc.changed) {
+          // 版本没变、价格也没变，但 Price_Meta.json 的「核对时间」可能更新了：
+          // 说明这一轮核对过（价格没动），只刷新显示的核对时间，不弹任何提醒。
+          if (inc.priceChecked) this.applyPriceMetaTime(inc.priceChecked, { silent: true });
+          return false;
+        }
+        console.log('[增量] ' + inc.source + (inc.priceOnly ? '（仅市价变动）' : '（含结构变更）'));
+        await this.handleDownloadSuccess(inc.data, inc.source, {
+          priceOnly: !!inc.priceOnly,
+          incremental: true,
+          version: inc.version || "",
+          sourceId: "api",
+          etag: "api:" + (inc.version || ""),
+          changedCount: inc.changed,
+          priceUpdatedAt: inc.priceUpdatedAt || ""
+        });
+        return true;
+      } catch (e) {
+        this.logError(e);
+        console.warn('[增量] 失败，回退整包下载:', e);
+        return false;
+      }
+    },
+
+    /** 把 ISO 时间转成本地「YYYY-MM-DD HH:mm」，转不动就原样返回 */
+    formatMetaTime(iso) {
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso || "");
+        const p = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+      } catch (e) {
+        return String(iso || "");
+      }
+    },
+
+    /** 记录并显示市价核对时间；silent 时不改状态文案（用于「核对过但没改价」） */
+    applyPriceMetaTime(iso, opts) {
+      if (!iso) return;
+      const t = this.formatMetaTime(iso);
+      if (!t) return;
+      this.marketPriceUpdateTime = t;
+      try { uni.setStorage({ key: "marketPriceUpdateTime", data: t }); } catch (e) {}
+      if (!(opts && opts.silent)) this.dataStatusMessage = `市价已核对 · ${t}`;
+    },
+
+    /* ---------- 市价自动同步 ---------- */
+    // 为什么需要这一段：市价可能在两次「版本更新」之间单独变，而自动更新默认是关的，
+    // 用户只打开了「显示市价」——他没有任何理由还要再去点一次「更新数据」。
+    // 所以只要开着显示市价，首页就自己盯着：进页面、切回前台、停留期间每 10 分钟各探一次。
+    // 开销很小：light 约 200 字节 + Price_Meta 约 200 字节，没变化时不拉 records。
+    loadMarketPriceFlag() {
+      try {
+        const v = uni.getStorageSync("showMarketPrice");
+        this.marketPriceOn = v === true || v === 1 || v === "1" || v === "true";
+      } catch (e) {
+        this.marketPriceOn = false;
+      }
+    },
+
+    startPriceTimer() {
+      if (this._priceTimer) return;
+      // 10 分钟一次正好等于增量引擎的会话短路窗口，不需要 force
+      this._priceTimer = setInterval(() => this.syncMarketPrice(), 10 * 60 * 1000);
+    },
+
+    stopPriceTimer() {
+      if (!this._priceTimer) return;
+      clearInterval(this._priceTimer);
+      this._priceTimer = null;
+    },
+
+    /**
+     * 静默拉一次市价。返回 true 表示本地数据被换掉了。
+     * @param {boolean} force 忽略 5 分钟节流（进页面/切回前台时用）
+     */
+    async syncMarketPrice(force) {
+      if (!this.marketPriceOn) return false;
+      if (!boxDataSync.isEnabled()) return false;      // 本地/自定义数据源，不联网
+      if (this._priceSyncing) return false;            // 上一次还没回来
+
+      // 增量引擎要有「上游原始记录」当基准。老版本升级上来的用户还没回填过，
+      // 这时候静默补一次整包下载把基准建起来（24 小时最多一次），之后就走增量了。
+      if (!boxDataSync.peek()) {
+        const bt = Number(uni.getStorageSync("priceFullSyncAt") || 0);
+        if (Date.now() - bt < 24 * 3600 * 1000) return false;
+        this._priceSyncing = true;
+        try {
+          uni.setStorage({ key: "priceFullSyncAt", data: Date.now() });
+          console.log("[市价自动同步] 无增量基准，先补一次整包下载");
+          await this.downloadData();
+        } catch (e) {
+          this.logError(e);
+        } finally {
+          this._priceSyncing = false;
+        }
+        return false;
+      }
+
+      const at = Number(uni.getStorageSync("marketPriceSyncAt") || 0);
+      if (!force && Date.now() - at < 5 * 60 * 1000) return false;
+
+      this._priceSyncing = true;
+      try {
+        uni.setStorage({ key: "marketPriceSyncAt", data: Date.now() });
+        this.latestVersion = this.latestVersion || this.currentVersion || "";
+        const inc = await boxDataSync.ensure({ force: true });
+        if (!inc || !inc.data || !inc.data.length) return false;
+        if (!inc.changed) {
+          // 版本没变：价格必然没变，只有可能刷新了「核对时间」
+          if (inc.priceChecked) this.applyPriceMetaTime(inc.priceChecked, { silent: true });
+          return false;
+        }
+        const priceOnly = !!inc.priceOnly;
+        console.log("[市价自动同步] " + inc.source + (priceOnly ? "（仅市价）" : "（含结构变更）"));
+        await this.handleDownloadSuccess(inc.data, inc.source, {
+          priceOnly: priceOnly,
+          incremental: true,
+          version: inc.version || "",
+          sourceId: "api",
+          etag: "api:" + (inc.version || ""),
+          changedCount: inc.changed,
+          priceUpdatedAt: inc.priceUpdatedAt || "",
+          // 后台顺手拿到的结构变更不要弹「更新成功」，只写状态文案，别打断用户
+          silent: !priceOnly
+        });
+        return true;
+      } catch (e) {
+        this.logError(e);
+        console.warn("[市价自动同步] 失败:", e);
+        return false;
+      } finally {
+        this._priceSyncing = false;
+      }
+    },
+
+    /* ---------- 剪贴板里的配置码 ---------- */
+    // 只认「本应用导出的个性化配置码」：必须是带 app=ak-passport + kind=preferences
+    // 双标记的 JSON。别的 App 分享码、普通文本、普通 JSON 全部静默忽略，不打扰。
+    checkClipboardPrefCode() {
+      if (this._prefCodeChecked) return;
+      this._prefCodeChecked = true;
+      try {
+        uni.getClipboardData({
+          success: (res) => {
+            const text = res && res.data ? String(res.data) : "";
+            if (!text || text.length < 16 || text.length > 40000) return;
+            const parsed = parsePrefCode(text);
+            if (!parsed.ok) return;   // 不是本应用的码：安静退出
+            const h = codeHash(text);
+            try {
+              // 同一条码问过一次就不再问（用户点了「不用」也不用反复骚扰）
+              if (uni.getStorageSync("prefCodeSeenHash") === h) return;
+            } catch (e) {}
+            uni.showModal({
+              title: "检测到配置码",
+              content: "剪贴板里有一份本应用的个性化配置（" + parsed.count + " 项）。导入会覆盖当前的个性化设置，确定导入吗？",
+              confirmText: "导入",
+              cancelText: "不用",
+              success: (r) => {
+                try { uni.setStorageSync("prefCodeSeenHash", h); } catch (e) {}
+                if (!r.confirm) return;
+                const ap = applyPrefCode(parsed);
+                if (!ap.ok) {
+                  uni.showToast({ title: "导入失败", icon: "none" });
+                  return;
+                }
+                uni.showToast({ title: "已导入 " + ap.n + " 项设置", icon: "success" });
+                this.afterPrefImport();
+              }
+            });
+          },
+          fail: () => {}
+        });
+      } catch (e) {
+        console.warn("[配置码] 读取剪贴板失败:", e && e.message);
+      }
+    },
+
+    // 导入后把首页能立刻感知的东西刷一遍（主题 / 首页布局 / 音乐条）
+    afterPrefImport() {
+      try { this.loadHomeLayout(); } catch (e) {}
+      try { this.loadThemeSetting(); } catch (e) {}
+      try { this.refreshMusicBar(); } catch (e) {}
+    },
     // 处理下载成功
-    async handleDownloadSuccess(rawData, sourceName) {
+    async handleDownloadSuccess(rawData, sourceName, opts) {
       let data = rawData;
       if (typeof data === "string") {
         try {
@@ -1901,8 +2818,20 @@ export default {
         this.dataStatusMessage = "数据格式不正确";
         return;
       }
+      // 回填「上游原始记录」给增量引擎当基准。必须只做一次：
+      // 之前这句写在下面的 map 回调里，等于每个盒号都把整包缓存重写一遍（95 次同步写）。
+      // 增量路径自己已经写好缓存了，不需要再回填。
+      // 版本优先用源返回的（自建接口会带 version），否则会把「未知版本/旧版本」写进缓存，
+      // 导致下一次增量同步又判定成有变化、白白重拉一遍。
+      const _v = (opts && opts.adoptVersion) || (opts && opts.version) || this.latestVersion;
+      if (!(opts && opts.incremental) && _v) {
+        try { boxDataSync.adopt(data, _v); } catch (e) {}
+      }
+      // 内容指纹：不管数据来自哪个源，同一份数据算出来一定相同。
+      // 下次「检查更新」用它判断到底有没有新东西，而不是靠 Version 表里那个
+      // 只有人工改才会变的版本号。
+      const _stamp = (opts && opts.stamp) || dataSources.stampOfBoxes(data);
       const cleanedData = data.map((box) => {
-      	boxDataSync.adopt(data, this.latestVersion);
         const cleanedBox = {};
         for (const key in box) {
           if (key === "Box_id") {
@@ -1920,29 +2849,85 @@ export default {
         return cleanedBox;
       });
       this.characterData = cleanedData;
-      this.currentVersion = this.latestVersion || this.currentVersion || "未知版本";
+      this.refreshRecentEvent();
+      this.dataBoxCount = cleanedData.length;
+      // 版本号优先用增量引擎给的那个（就是服务端指纹聚合的 version），
+      // 后台静默同步时 latestVersion 可能是空的，不能让它把版本写成 "未知版本"
+      this.currentVersion = (opts && opts.version) || this.latestVersion || this.currentVersion || (_stamp ? _stamp.slice(0, 8) : "未知版本");
+      if (!this.latestVersion && opts && opts.version) this.latestVersion = opts.version;
       console.log( `[下载数据] 成功从 ${sourceName} 获取数据`);
       uni.setStorage({
         key: "arknightsData",
         data: cleanedData,
         success: () => {
+          // 同步状态：内容指纹 + 每个源这次看到的 ETag。
+          // 只有真正落盘成功才写，避免「存盘失败却标记成已同步」。
+          try {
+            const cur = dataSources.readState();
+            const etags = Object.assign({}, cur.etags);
+            if (opts && opts.sourceId) {
+              const _et = (opts && opts.etag) || "";
+              // 空版本号不能记成 "api:" —— 探测端拿到的是 "api:<真版本>"，写进去就是个
+              // 永远对不上的值，下次下拉刷新又会判「有新数据」。宁可留旧值，让
+              // calibrateSourceEtags 用真实探测结果补上。
+              if (_et) etags[opts.sourceId] = _et;
+              else if (opts.sourceId !== "api") etags[opts.sourceId] = "body:" + _stamp;
+            }
+            dataSources.writeState({
+              stamp: _stamp,
+              count: cleanedData.length,
+              at: Date.now(),
+              source: (opts && opts.sourceId) || cur.source || "",
+              etags: etags
+            });
+            // 其他源的 ETag 记账还停在旧值，后台补一次，避免下次进去误判「有新数据」
+            this.calibrateSourceEtags();
+          } catch (e) {}
           const now = /* @__PURE__ */ new Date();
           this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, "0")}-${now.getDate().toString().padStart(2, "0")} ${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
           uni.setStorage({ key: "localUpdateTime", data: this.localUpdateTime });
           uni.setStorage({ key: "cloudUpdateTime", data: this.cloudUpdateTime });
           uni.setStorage({ key: "dataVersion", data: this.currentVersion });
-          uni.setStorage({ key: "dataUrl", data: this.dataUrl });
+          uni.setStorage({ key: "dataUrl", data: (opts && opts.url) || this.dataUrl });
           this.hasUpdate = false;
-          this.dataStatusMessage = `数据更新成功 ${this.currentVersion} (${cleanedData.length} 个盒号)`;
-          uni.showToast({
-            title: `更新成功 [${sourceName}]`,
-            icon: "success",
-            duration: 2e3
-          });
+          const priceOnly = !!(opts && opts.priceOnly);
+          if (priceOnly) {
+            // 版本变了但只有市价变：轻量提醒，不弹「更新成功」那种重提示。
+            // 时间优先用 Price_Meta.json 的核对时间（这才是「这轮价格是什么时候核的」），
+            // 拿不到才退回本地当前时间。
+            const metaIso = opts && opts.priceUpdatedAt ? opts.priceUpdatedAt : "";
+            const t = metaIso ? this.formatMetaTime(metaIso) : this.formatLocalTime(now);
+            this.marketPriceUpdateTime = t;
+            uni.setStorage({ key: "marketPriceUpdateTime", data: t });
+            this.dataStatusMessage = `市价已更新 · ${t}`;
+            if (this.updateNotifyEnabled !== false) {
+              uni.showToast({ title: "市价已更新", icon: "none", duration: 1800 });
+            }
+            // 系统通知 / PushPlus：只在用户开了市价展示且没关市价提醒时才发
+            try {
+              fireMarketPriceUpdate({
+                // 真正有价变动的盒号数（不是列表总数 95，那样文案永远是「95 个盒号有变动」）
+                count: (opts && opts.changedCount) || cleanedData.length,
+                time: t,
+                version: this.currentVersion || this.latestVersion || ""
+              });
+            } catch (e) {}
+            console.log("[市价热更新] 已刷新市价", t);
+          } else {
+            this.dataStatusMessage = `数据更新成功 ${this.currentVersion} (${cleanedData.length} 个盒号)`;
+            // 后台静默同步（用户没点任何按钮）时不弹 toast，光改状态文案就够
+            if (!(opts && opts.silent)) {
+              uni.showToast({
+                title: `更新成功 [${sourceName}]`,
+                icon: "success",
+                duration: 2e3
+              });
+            }
+          }
           const searchSettings = uni.getStorageSync("searchSettings") || {};
           const existingSearchWords = uni.getStorageSync("searchWords");
           const hasEnglishSearchData = Array.isArray(existingSearchWords) && existingSearchWords.some((w) => w && w.englishname);
-          if (!searchSettings.english && !hasEnglishSearchData && uni.getStorageSync('englishSearchHintDismissed') !== 'true') {
+          if (!priceOnly && !searchSettings.english && !hasEnglishSearchData && uni.getStorageSync('englishSearchHintDismissed') !== 'true') {
             setTimeout(() => {
               uni.showModal({
                 title: "建议开启英文名搜索",
@@ -1973,7 +2958,7 @@ export default {
     // 处理下载失败
     handleDownloadFail() {
       this.dataStatusMessage = "下载失败，所有数据源均不可用";
-      if (this.characterData.length === 0) {
+      if (this.dataBoxCount === 0) {
         setTimeout(() => {
           uni.showModal({
             title: "网络错误",
@@ -2091,7 +3076,7 @@ export default {
           name: "通行证展柜",
           desc: "对自己拥有的通行证进行炫耀/出物发布/换物分享",
           icon: "/static/share.png",
-          url: "/pages/card_share/card_share",
+          url: "/package_card/card_share/card_share",
           visible: true,
           order: 7,
           showNew: false
@@ -2464,6 +3449,13 @@ export default {
 		padding: 0 20rpx 30rpx;
 		background-color: #f5f5f5;
 		min-height: 100vh;
+}
+
+/* 首页正文流：模块靠 order 排序；工具与更新按钮是固定 order，不参与可调范围 */
+.home-flow {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
 }/* ========== 界园风格（粉绿渐变风格） ========== */
 .container.theme-jieyuan {
 		background: linear-gradient(180deg, #fdf6f0 0%, #f5ede8 100%);
@@ -2671,6 +3663,7 @@ export default {
 
 	/* 简约风格 */
 .carousel-section {
+		position: relative;
 		background-color: #fff;
 		border-radius: 16rpx;
 		padding: 20rpx;
@@ -2682,11 +3675,18 @@ export default {
 		border-radius: 12rpx;
 		overflow: hidden;
 }
+.carousel-crop {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+}
 .carousel-image {
 		width: 100%;
 		height: 100%;
 		border-radius: 12rpx;
-}/* ========== 工具箱区域样式 ========== */
+}
+/* ========== 工具箱区域样式 ========== */
 
 	/* 简约风格 */
 .tools-section {
@@ -2771,14 +3771,26 @@ export default {
 .tool-icon {
 		width: 50rpx;
 		height: 50rpx;
-}/* New图标样式 */
+}
+/* NEW 角标：卡片右上角的小胶囊。
+   以前用的是 200x200 的 new.png，按 52rpx 拉伸后是一块红方块、NEW 字小到看不清，
+   而且父级是图标容器，位置随图标尺寸漂移 —— 现在纯 CSS 画，挂在卡片右上角。 */
 .new-badge {
 		position: absolute;
-		top: -40rpx;
-		right: 120rpx;
-		width: 70rpx;
-		height: 70rpx;
+		top: 8rpx;
+		right: 8rpx;
+		padding: 2rpx 10rpx;
+		border-radius: 8rpx;
+		background-color: #F5453A;
+		box-shadow: 0 2rpx 6rpx rgba(245, 69, 58, 0.35);
 		z-index: 10;
+}
+.new-badge-text {
+		font-size: 17rpx;
+		line-height: 1.35;
+		font-weight: 700;
+		letter-spacing: 0.5rpx;
+		color: #fff;
 }
 .tool-info {
 		display: flex;
@@ -2842,7 +3854,44 @@ export default {
 		flex-direction: column;
 		align-items: center;
 }
-.ufm-badge {
+.avm {
+		padding-top: 46rpx;
+	}
+	.avm-notes {
+		width: 100%;
+		margin: 18rpx 0 6rpx;
+		padding: 18rpx 22rpx;
+		background: #f7f8fb;
+		border-radius: 16rpx;
+		box-sizing: border-box;
+	}
+	.avm-note {
+		display: flex;
+		align-items: flex-start;
+	}
+	.avm-note + .avm-note {
+		margin-top: 10rpx;
+	}
+	.avm-dot {
+		color: #f6540e;
+		font-size: 26rpx;
+		line-height: 1.5;
+		margin-right: 10rpx;
+	}
+	.avm-note-text {
+		flex: 1;
+		font-size: 25rpx;
+		line-height: 1.5;
+		color: #3d4c63;
+		word-break: break-all;
+	}
+	.avm-force {
+		font-size: 23rpx;
+		color: #ea580c;
+		margin-top: 14rpx;
+		text-align: center;
+	}
+	.ufm-badge {
 		position: absolute;
 		top: -18rpx;
 		left: 50%;
@@ -3722,52 +4771,362 @@ to {
 }
 
 /* ========== 活动横幅（数据源：知晓云 tableID 224660）========== */
-.activity-banner {
+/* Banner 与近期消息：同一个 flex 容器，两种版式只差容器方向
+     is-merged  → 左右并排，主图占大头，状态卡贴右侧空白
+     is-stacked → 上下堆叠，Banner 一整行，状态卡是一条横卡 */
+.media-row {
+	display: flex;
+	margin-bottom: 24rpx;
+}
+.media-row.is-merged {
+	flex-direction: row;
+	align-items: stretch;
+}
+.media-row.is-stacked {
+	flex-direction: column;
+}
+.media-main {
+	flex: 1 1 0;
+	min-width: 0;
+	margin-bottom: 0;
+}
+/* 并排时主图去掉白卡内边距，让图片直接铺到圆角边（更干净，也少一圈边框） */
+.media-row.is-merged .media-main {
+	display: flex;
+	position: relative;
+	min-height: 300rpx;
+	padding: 0;
+	overflow: hidden;
+	border-radius: 20rpx;
+	box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.06);
+}
+/* 绝对定位铺满外层：高度跟着左侧卡片走，不依赖百分比高度
+   （flex 子项只写了 min-height 时，子元素 height:100% 会算成 0，图片就白了） */
+.media-row.is-merged .carousel {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	border-radius: 20rpx;
+}
+/* 并排时「只裁右边」的正确做法：
+   官方 banner 是 560x260（比例 2.15），容器约 476x300（比例 1.59）。
+   aspectFill 是居中裁的，左右各切 13%，左侧标题必然缺字 —— 平移再多只会切得更狠。
+   解法是把图盒做宽到容器的 136%（≈300rpx 高 × 2.15 / 476rpx 宽）：
+   此时图几乎 1:1 铺满这个宽盒（不再左右裁），再由外层 .carousel-crop 切掉右缘，
+   等于「左边一点不动，右侧 26% 连同『更多资讯 / 官方店铺 / 点击前往』整块消失」。
+   换更宽的图（如 1000x430）时左侧可能被切 3~4%，仍可接受；不要再用 transform 平移。 */
+.media-row.is-merged .carousel-image {
+	width: 136%;
+	height: 100%;
+	border-radius: 0;
+}
+.media-row.is-stacked .media-main {
+	margin-bottom: 16rpx;
+}
+
+/* ---- 并排版：右侧窄卡 ---- */
+/* 注意：小程序端写 `flex: 0 0 196rpx` 会被卡片文字撑开（min-width 默认 auto），
+   结果和 Banner 挤成 1:1、图被 aspectFill 裁成方的。这里展开写 + 强制封顶。 */
+.recent-card.media-side {
+	flex-grow: 0;
+	flex-shrink: 0;
+	flex-basis: 196rpx;
+	width: 196rpx;
+	max-width: 196rpx;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow: hidden;
+	min-height: 300rpx;
+	margin: 0 0 0 14rpx;
+	padding: 18rpx 12rpx;
+	justify-content: center;
+	border-radius: 20rpx;
+	box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.05);
+}
+/* Banner 被关掉时状态卡自己占满整行（权重必须压过上面这条） */
+.recent-card.media-side.is-solo {
+	flex: 1;
+	width: auto;
+	margin-left: 0;
+}
+/* 窄栏字号整体降一档：196rpx 宽，再大就要换行了 */
+.media-side .rc-badge {
+	padding: 2rpx 12rpx;
+	margin-bottom: 10rpx;
+	border-radius: 999rpx;
+}
+.media-side .rc-badge-text {
+	font-size: 18rpx;
+	letter-spacing: 0;
+}
+/* 窄卡里的文字一律不许把卡片撑宽（小程序端 min-content 会把 196rpx 顶到 290+） */
+.recent-card.media-side .rn-row,
+.recent-card.media-side .rc-title,
+.recent-card.media-side .rc-date,
+.recent-card.media-side .rc-delta,
+.recent-card.media-side .rc-cta,
+.recent-card.media-side .rc-badge {
+	max-width: 100%;
+}
+.media-side .rc-title {
+	font-size: 26rpx;
+	line-height: 1.3;
+}
+.media-side .rc-date {
+	margin-top: 8rpx;
+	font-size: 20rpx;
+}
+.media-side .rc-delta {
+	margin-top: 6rpx;
+	/* 36rpx 时「已过去 3 天」在 172rpx 内宽里必然折两行，卡片比 banner 高出近 40rpx；
+	   30rpx 刚好压成一行，加上底部的逛店提示也仍然等高于主图。 */
+	font-size: 30rpx;
+	letter-spacing: 0;
+}
+.media-side .rc-cta {
+	margin-top: 14rpx;
+	padding: 6rpx 14rpx;
+	border-radius: 999rpx;
+	background-color: rgba(246, 84, 14, 0.08);
+}
+.media-side .rc-cta-text {
+	font-size: 19rpx;
+}
+/* 卡片底部的逛店提示：灰字 + 左箭头，视觉权重低于上面的「看其他活动」，
+   但整行都能点，点它就等于点左边那张主图。 */
+.rc-shop {
+	margin-top: 10rpx;
 	display: flex;
 	align-items: center;
-	margin: 0 0 24rpx 0;
-	padding: 20rpx 24rpx;
-	background-color: var(--ak-surface-panel, #fff);
-	border: 1rpx solid var(--ak-hairline, transparent);
-	border-left: 6rpx solid var(--ak-signal-accent, #f6540e);
-	border-radius: var(--ak-radius, 16rpx);
-	box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
+	justify-content: center;
+	max-width: 100%;
 }
-.activity-banner:active {
-	background-color: var(--ak-surface-press, #f2f2f0);
-}
-.ab-flag {
-	flex-shrink: 0;
-	padding: 4rpx 12rpx;
-	margin-right: 16rpx;
-	background-color: var(--ak-signal-accent, #f6540e);
-	border-radius: 4rpx;
-}
-.ab-flag-text {
+.rc-shop-arrow {
+	margin-right: 6rpx;
 	font-size: 20rpx;
-	font-weight: 700;
-	letter-spacing: 2rpx;
-	color: #fff;
-	line-height: 1.4;
+	line-height: 1;
+	color: #b6bac1;
 }
-.ab-text {
+.media-side .rc-shop-text {
+	font-size: 19rpx;
+	line-height: 1;
+	/* 比副标题再深一档：19rpx 配 #8b9098 在纯白上偏虚，读着费劲 */
+	color: #767c88;
+}
+.rc-shop .rc-chevron {
+	border-top-color: #b6bac1;
+	border-right-color: #b6bac1;
+}
+.rc-shop:active {
+	opacity: 0.6;
+}
+.media-side .rc-chevron {
+	width: 10rpx;
+	height: 10rpx;
+	margin-left: 6rpx;
+	border-width: 2rpx;
+}
+.media-side .rn-row-sep {
+	margin-top: 14rpx;
+	padding-top: 14rpx;
+}
+
+/* ---- 横条版：整行一条卡片，左标签 / 中标题 / 右倒计时 ---- */
+.recent-card.recent-wide {
+	margin: 0 0 24rpx 0;
+	padding: 22rpx 24rpx;
+}
+.rw-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	width: 100%;
+}
+.rw-row-sep {
+	margin-top: 18rpx;
+	padding-top: 18rpx;
+	border-top: 1rpx solid var(--ak-hairline, rgba(0, 0, 0, 0.06));
+}
+.rw-row .rc-badge {
+	flex: 0 0 auto;
+	margin: 0 16rpx 0 0;
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+}
+.rw-row .rc-badge-text {
+	font-size: 19rpx;
+}
+.rw-mid {
+	display: flex;
+	flex-direction: column;
 	flex: 1;
 	min-width: 0;
-	font-size: 26rpx;
-	line-height: 1.5;
+}
+.rw-title {
+	font-size: 29rpx;
+	font-weight: 600;
+	line-height: 1.35;
 	color: var(--ak-text-primary, #333);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-/* 右侧箭头用 CSS 绘制：三角/折线类字符在 iOS 会被渲染成 emoji */
-.ab-chevron {
-	flex-shrink: 0;
-	width: 14rpx;
-	height: 14rpx;
-	margin-left: 14rpx;
-	border-top: 3rpx solid var(--ak-text-muted, #bbb);
-	border-right: 3rpx solid var(--ak-text-muted, #bbb);
+.rw-date {
+	margin-top: 6rpx;
+	font-size: 22rpx;
+	line-height: 1.3;
+	color: var(--ak-text-muted, #999);
+}
+.rw-right {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	flex: 0 0 auto;
+	margin-left: 16rpx;
+}
+.rw-delta {
+	font-size: 34rpx;
+	font-weight: 700;
+	line-height: 1.15;
+	color: var(--ak-text-primary, #333);
+}
+.rw-delta.is-hot {
+	color: var(--ak-signal-accent, #f6540e);
+}
+.rw-delta.is-past {
+	color: #ff7a00;
+}
+.rw-right .rc-cta {
+	margin-top: 6rpx;
+	padding: 0;
+	background-color: transparent;
+}
+.rw-right .rc-cta-text {
+	font-size: 21rpx;
+}
+.rw-right .rc-chevron {
+	width: 10rpx;
+	height: 10rpx;
+	margin-left: 6rpx;
+	border-width: 2rpx;
+}
+/* 近期消息：竖向居中的卡片（不是横向链接条）——标签在上，标题居中，
+   日期一行，距离时间作为主体放大，底部一个小小的「去旗舰店」 */
+.recent-card {
+	display: flex;
+	flex-direction: column;
+	margin: 0 0 24rpx 0;
+	padding: 28rpx 24rpx 24rpx;
+	background-color: var(--ak-surface-panel, #fff);
+	border: 1rpx solid var(--ak-hairline, transparent);
+	border-radius: var(--ak-radius, 16rpx);
+	box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
+}
+.recent-card:active {
+	background-color: var(--ak-surface-press, #f2f2f0);
+}
+.rn-row {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 100%;
+}
+.rn-row-sep {
+	margin-top: 22rpx;
+	padding-top: 22rpx;
+	border-top: 1rpx solid var(--ak-hairline, rgba(0, 0, 0, 0.06));
+}
+.rc-badge {
+	padding: 4rpx 16rpx;
+	margin-bottom: 12rpx;
+	border-radius: 6rpx;
+}
+.rc-badge-rep {
+	background-color: rgba(245, 166, 35, 0.16);
+}
+.rc-badge-new {
+	background-color: rgba(64, 158, 255, 0.16);
+}
+.rc-badge-act {
+	background-color: rgba(246, 84, 14, 0.14);
+}
+.rc-badge-text {
+	font-size: 20rpx;
+	font-weight: 700;
+	letter-spacing: 1rpx;
+}
+.rc-badge-rep .rc-badge-text {
+	color: #b87400;
+}
+.rc-badge-new .rc-badge-text {
+	color: #2b7bd6;
+}
+.rc-badge-act .rc-badge-text {
+	color: #d14808;
+}
+.rc-title {
+	display: block;
+	font-size: 32rpx;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--ak-text-primary, #333);
+	text-align: center;
+}
+.rc-date {
+	display: block;
+	margin-top: 8rpx;
+	font-size: 24rpx;
+	line-height: 1.4;
+	color: var(--ak-text-muted, #999);
+	text-align: center;
+}
+/* 距离时间才是这条消息的主体 */
+.rc-delta {
+	display: block;
+	margin-top: 6rpx;
+	font-size: 42rpx;
+	font-weight: 700;
+	line-height: 1.25;
+	letter-spacing: 1rpx;
+	color: var(--ak-text-primary, #333);
+	text-align: center;
+}
+.rc-delta.is-hot {
+	color: var(--ak-signal-accent, #f6540e);
+}
+/* 已经过去的活动：橙色比正文更跳，一眼能看出这条是过期消息 */
+.rc-delta.is-past {
+	color: #ff7a00;
+}
+.rc-sub {
+	display: block;
+	margin-top: 8rpx;
+	font-size: 23rpx;
+	line-height: 1.45;
+	color: var(--ak-text-muted, #999);
+	text-align: center;
+}
+.rc-cta {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin-top: 18rpx;
+}
+.rc-cta-text {
+	font-size: 24rpx;
+	color: var(--ak-signal-accent, #f6540e);
+}
+.rc-chevron {
+	width: 12rpx;
+	height: 12rpx;
+	margin-left: 8rpx;
+	border-top: 3rpx solid var(--ak-signal-accent, #f6540e);
+	border-right: 3rpx solid var(--ak-signal-accent, #f6540e);
 	transform: rotate(45deg);
 }
 
@@ -3820,13 +5179,6 @@ to {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.tools-list .new-badge {
-	top: -14rpx;
-	right: -14rpx;
-	width: 52rpx;
-	height: 52rpx;
-}
-
 /* 列表 / 极简用的右侧箭头（宫格模式隐藏）*/
 .tool-chevron {
 	flex-shrink: 0;
@@ -4041,24 +5393,15 @@ to {
 	justify-content: center;
 }
 
-/* 3. NEW 角标贴到「宫格卡片」的右上角
-      角标是 .tool-icon-container 的子元素，而该容器自带 position:relative，
-      绝对定位只能相对它计算 —— 宫格模式下看上去就是钉在了「工具图标」的右上角，
-      而不是「格子」的右上角。
-      这里把宫格里的图标容器改成 static，让角标回落到卡片
-      （.tool-card 自带 position:relative）的右上角；
-      列表模式不动：那边角标贴着图标反而更合适。
-      .tools-grid 同时匹配浏览态与编辑态（编辑态是 class="tools-grid editing"）。 */
-.tools-grid .tool-icon-container,
-.tools-core-grid .tool-icon-container {
-	position: static;
+/* 3. NEW 角标已经直接挂在 .tool-card 上（模板层改的），这里只把极简模式
+      的角标缩小一点：core-card 更窄，52rpx 的胶囊会压到标题。 */
+.tools-minimal .new-badge {
+	top: 6rpx;
+	right: 6rpx;
+	padding: 1rpx 8rpx;
 }
-.tools-grid .new-badge,
-.tools-core-grid .new-badge {
-	top: 0;
-	right: 0;
-	width: 52rpx;
-	height: 52rpx;
+.tools-minimal .new-badge-text {
+	font-size: 15rpx;
 }
 
 /* 4. 修复极简模式核心网格横向溢出
@@ -4072,4 +5415,72 @@ to {
 	min-width: 0;
 }
 
+/* ========== 首屏骨架（公告 / Banner） ==========
+   目的只有一个：内容到达前先把位置占住，避免「白一下 → 下面整体被顶开」的跳变。
+   骨架尺寸必须等于最终尺寸，否则占位本身又制造一次位移。
+   扫光用 background-position 平移，比 transform 更稳（小程序端 transform 动画
+   在部分机型的原生层上会丢帧）。 */
+.sk-block,
+.sk-media,
+.sk-side {
+	--sk-base: #e8eaee;
+	--sk-hi: #f3f4f7;
+	background: linear-gradient(90deg, var(--sk-base) 25%, var(--sk-hi) 37%, var(--sk-base) 63%);
+	background-size: 400% 100%;
+	animation: sk-shimmer 1.4s ease-in-out infinite;
+	border-radius: 8rpx;
+}
+.container.theme-ark .sk-block,
+.container.theme-ark .sk-media,
+.container.theme-ark .sk-side { --sk-base: #262a2e; --sk-hi: #31363b; }
+.container.theme-ak .sk-block,
+.container.theme-ak .sk-media,
+.container.theme-ak .sk-side { --sk-base: #eceae7; --sk-hi: #e0ded9; }
+.container.theme-jieyuan .sk-block,
+.container.theme-jieyuan .sk-media,
+.container.theme-jieyuan .sk-side { --sk-base: #f7eef3; --sk-hi: #efe3ea; }
+
+/* 侧栏占位块：沿用窄卡的真实尺寸（196rpx × ≥300rpx），只把白卡外观换成扫光 */
+.media-row.is-merged .recent-card.sk-side {
+	border: none;
+	box-shadow: none;
+	border-radius: 20rpx;
+}
+@keyframes sk-shimmer {
+	0% { background-position: 100% 50%; }
+	100% { background-position: 0 50%; }
+}
+
+/* 公告骨架：结构照抄真公告卡 —— 图标 + 标题 + 滚动条 + 两行正文 */
+.sk-notice-head { display: flex; align-items: center; }
+.sk-sq { width: 32rpx; height: 32rpx; border-radius: 8rpx; }
+.sk-title { width: 96rpx; height: 26rpx; margin-left: 12rpx; border-radius: 6rpx; }
+.sk-bar { width: 100%; height: 56rpx; margin-top: 20rpx; border-radius: 10rpx; }
+.sk-line { height: 26rpx; margin-top: 16rpx; border-radius: 6rpx; }
+
+/* Banner 骨架：静态版与真图同高 300rpx；遮罩版绝对定位盖住 swiper */
+.sk-media {
+	width: 100%;
+	height: 300rpx;
+	border-radius: 12rpx;
+}
+.sk-media.is-mask {
+	position: absolute;
+	left: 20rpx;
+	right: 20rpx;
+	top: 20rpx;
+	bottom: 20rpx;
+	width: auto;
+	height: auto;
+	z-index: 3;
+	pointer-events: none;
+}
+/* 并排版主图没有内边距、且被绝对定位铺满，遮罩得贴边 */
+.media-row.is-merged .sk-media.is-mask {
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	border-radius: 20rpx;
+}
 </style>

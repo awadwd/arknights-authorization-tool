@@ -147,7 +147,7 @@ export default {
 				{ name: '干员查询', desc: '按干员找盒号与盒内信息', url: '/pages/Search/Search' },
 				{ name: '盒号列表', desc: '浏览全部通行证与干员', url: '/pages/list/list' },
 				{ name: '模拟抽卡', desc: '试试手气，记录盈亏', url: '/packageB/pages/gacha_simulated/gacha_simulated' },
-				{ name: '通行证展柜', desc: '按盒号整理你的收藏', url: '/pages/card_share/card_share' },
+				{ name: '通行证展柜', desc: '按盒号整理你的收藏', url: '/package_card/card_share/card_share' },
 				{ name: '今日宜挂', desc: '看看今天适合挂什么', url: '/pages/daily_recommend/daily_recommend' },
 				// 桌面端原先漏了这两个入口：PRTS 帮查做了 PC 适配但没有门，游戏入口只在手机首页有
 				{ name: '通行证游乐场', desc: '竞猜 / 速配 / 接龙，每天几局', url: '/packageB/pages/passport_game/passport_game' },

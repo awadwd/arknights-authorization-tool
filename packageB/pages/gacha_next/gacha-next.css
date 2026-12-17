@@ -16,8 +16,8 @@
   --mono: "SF Mono", "Menlo", "Consolas", monospace;
   --ease: cubic-bezier(.22, .85, .24, 1);
 
-  --cw: min(64vw, 284px);          /* 卡片宽 */
-  --ch: calc(var(--cw) * 1.59);    /* 卡片高 */
+  --cw: min(56vw, 250px);          /* 卡片宽 */
+  --ch: calc(var(--cw) * 1.927);   /* 卡片高：官方 1275x2457（54x104mm）*/
   --pw: calc(var(--cw) * 1.22);    /* 镭射袋宽 */
   --ph: calc(var(--pw) * 1.82);    /* 镭射袋高 */
   --boxw: min(88vw, 392px);        /* 礼盒宽 */
@@ -242,7 +242,17 @@
 .draw-links { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .link-btn { font: 600 11px/1 var(--font); color: var(--ink-2); }
 .dot { color: var(--ink-3); font-size: 10px; }
-.home-foot { margin-top: auto; padding-top: 8px; text-align: center; font: 500 9px/1.4 var(--font); color: #454d59; }
+.home-foot { margin-top: auto; padding-top: 8px; text-align: center; }
+.hf-line { display: block; font: 500 9px/1.4 var(--font); color: #454d59; }
+.hf-link { margin-top: 8px; display: inline-flex; }
+.hf-link-t {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font: 600 10px/1 var(--font);
+  color: var(--ink-3);
+  background: rgba(255, 255, 255, .05);
+  border: .5px solid rgba(255, 255, 255, .1);
+}
 
 /* ================= 舞台 ================= */
 .gn-stage {
@@ -279,6 +289,19 @@
 }
 .hud-mid { flex: 1; text-align: center; font: 600 11px/1 var(--mono); letter-spacing: .1em; color: var(--ink-2); }
 .hud-count { font: 700 12px/1 var(--mono); color: #cfd05a; }
+
+/* 拆盒音效开关：关掉时划一道斜杠 */
+.hud-sfx { position: relative; font-size: 15px; }
+.hud-sfx.off { opacity: .45; }
+.hud-sfx.off::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
 
 .deck { position: absolute; left: 0; right: 0; top: 0; bottom: 0; perspective: 1600px; perspective-origin: 50% 46%; }
 
@@ -846,7 +869,7 @@
   position: absolute;
   left: 50%;
   /* 下移 .27 卡宽：卡顶正好落在撕口下沿，抽出时从袋口露出 */
-  top: calc(50% + var(--cw) * .27);
+  top: calc(50% + var(--cw) * .12);
   width: var(--cw);
   height: var(--ch);
   margin: calc(var(--ch) * -.5) 0 0 calc(var(--cw) * -.5);
@@ -858,8 +881,8 @@
 }
 .card-wrap.in { opacity: 1; }
 /* 抽出完成：卡从袋口滑到屏幕正中（抵消 top 的下移量） */
-.card-wrap.front { z-index: 7; transform: translate3d(0, calc(var(--cw) * -.27), 0) scale(1.02); }
-.card-wrap.reveal { transform: translate3d(0, calc(var(--cw) * -.27), 0) scale(1.06); }
+.card-wrap.front { z-index: 7; transform: translate3d(0, calc(var(--cw) * -.12), 0) scale(1.02); }
+.card-wrap.reveal { transform: translate3d(0, calc(var(--cw) * -.12), 0) scale(1.06); }
 .cw-card {
   position: absolute;
   left: 0;
@@ -911,56 +934,45 @@
   height: 32%;
   background: linear-gradient(180deg, rgba(8, 10, 7, 0) 0%, rgba(8, 10, 7, .42) 28%, rgba(6, 8, 5, .82) 100%);
 }
-/* 左侧竖脊 */
+/* 左侧竖脊：官方卡面左缘是竖排的 RHODES ISLAND 大字（akmt 模板也这么排） */
 .f-spine {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
-  width: 11%;
-  background: linear-gradient(90deg, rgba(5, 7, 4, .96) 0 52%, rgba(5, 7, 4, .72) 78%, rgba(5, 7, 4, 0) 100%);
+  width: 12%;
+  background: linear-gradient(90deg, rgba(5, 7, 4, .95) 0 56%, rgba(5, 7, 4, .70) 82%, rgba(5, 7, 4, 0) 100%);
 }
 .f-spine-t {
   position: absolute;
-  left: 15%;
-  top: 3.2%;
+  left: 25%;
+  top: 9%;
   writing-mode: vertical-rl;
-  transform: rotate(180deg);
   white-space: nowrap;
-  font: 900 calc(var(--cw) * .042)/1 var(--font);
-  letter-spacing: .05em;
+  font: 900 calc(var(--cw) * .088)/1 var(--font);
+  letter-spacing: .02em;
   color: #fbfbf6;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .7);
 }
-/* 竖放 code39（条码沿左边缘，条为空/黑横向） */
-.f-barcode {
+/* 色块左下三段版权小字：横排堆叠，很小的字（不是阵营名） */
+.f-credit {
   position: absolute;
-  left: 13%;
-  bottom: 2.4%;
-  width: 74%;
-  height: 42%;
-  opacity: 1;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-}
-/* 顶部黑细带 */
-.f-top {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2.4%;
+  left: 15%;
+  bottom: 3.4%;
+  z-index: 3;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 3.5% 0 11.5%;
-  background: rgba(8, 10, 6, .86);
+  flex-direction: column;
 }
-.f-top text {
-  font: 600 calc(var(--cw) * .021)/1 var(--mono);
-  letter-spacing: .16em;
-  color: rgba(255, 255, 255, .74);
+.f-credit-l {
+  display: block;
+  font: 600 calc(var(--cw) * .0185)/1.5 var(--mono);
+  letter-spacing: .05em;
+  color: rgba(255, 255, 255, .68);
+  white-space: nowrap;
 }
+/* 原来的顶部黑带（ARKNIGHTS / PASSPORT）按反馈去掉：官方卡面顶部是整张立绘，
+   没有这条印刷带。类名留着给老缓存兜底，样式置空。 */
+.f-top { display: none; }
 .f-rule {
   position: absolute;
   left: 13%;
@@ -971,24 +983,13 @@
 }
 .f-name {
   position: absolute;
-  left: 13%;
+  left: 15%;
   right: 5%;
   bottom: 20.5%;
   font: 900 calc(var(--cw) * .116)/.94 var(--font);
   letter-spacing: .005em;
   color: #f7f7f0;
   text-shadow: 0 1px 5px rgba(0, 0, 0, .55);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.f-meta {
-  position: absolute;
-  left: 13%;
-  right: 5%;
-  bottom: 16.4%;
-  font: 600 calc(var(--cw) * .027)/1 var(--mono);
-  letter-spacing: .12em;
-  color: rgba(255, 255, 255, .68);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -1012,21 +1013,37 @@
   border-right: calc(var(--cw) * .026) solid transparent;
   border-bottom: calc(var(--cw) * .046) solid #12160f;
 }
-.f-foot {
+/* 右下角厂标：明日方舟 logo + 一个很小的白块，块里 arknights 是镂空（透明）字。
+   镂空靠 mix-blend-mode: destination-out —— 字形像素把白块擦成透明，
+   露出下面的色块；浏览器不支持这个混合模式时退回 #000 实心字，也就是白底黑字。 */
+.f-brand {
   position: absolute;
-  left: 30%;
-  bottom: 7.4%;
-  font: 600 calc(var(--cw) * .020)/1 var(--mono);
-  letter-spacing: .04em;
-  color: rgba(255, 255, 255, .5);
+  right: 4.6%;
+  bottom: 3.0%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
-.f-copy {
-  position: absolute;
-  right: 5%;
-  bottom: 3.4%;
-  font: 600 calc(var(--cw) * .019)/1 var(--mono);
-  letter-spacing: .06em;
-  color: rgba(255, 255, 255, .38);
+.f-brand-cn {
+  font: 900 calc(var(--cw) * .040)/1 var(--font);
+  letter-spacing: .12em;
+  color: #fbfbf5;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .55);
+}
+.f-brand-box {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(var(--cw) * .008);
+  padding: calc(var(--cw) * .004) calc(var(--cw) * .011);
+  background: #f2f2ec;
+}
+.f-brand-en {
+  font: 700 calc(var(--cw) * .019)/1 Georgia, "Times New Roman", serif;
+  letter-spacing: .01em;
+  color: #000;
+  mix-blend-mode: destination-out;
+  -webkit-mix-blend-mode: destination-out;
 }
 .f-edge {
   position: absolute;
@@ -1209,7 +1226,11 @@
   white-space: nowrap;
 }
 
-/* ===== 抽卡记录：回看抽出过的卡面 ===== */
+/* ===== 抽卡记录：回看抽出过的卡面 =====
+   2026-12-14：这一层原来用 flex 居中（mask 是 row + stage 是 column），
+   真机上会退化 —— 卡面贴在左边、信息被排到卡的右侧、右边整个被裁掉，
+   「去抽一发」按钮还溢出屏幕。改成「块级流 + auto 外边距 + 顶部起排 + 可滚动」，
+   不再依赖任何 flex 方向；内容再高也只是滚动，不会横向跑出去。 */
 .cv-mask {
   position: absolute;
   left: 0;
@@ -1217,17 +1238,857 @@
   top: 0;
   bottom: 0;
   z-index: 60;
+  display: block;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(env(safe-area-inset-top) + 4vh) 14px calc(env(safe-area-inset-bottom) + 3vh);
+  box-sizing: border-box;
+  background: rgba(4, 6, 3, .9);
+}
+/* 关闭手势的唯一落点：铺满整层的透明背景。内容层不在它的冒泡路径上，
+   所以点卡片、点「精一/精二」、点「去抽一发」都不会误触发关闭。 */
+.cv-backdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+}
+.cv-stage { position: relative; z-index: 1; display: block; width: 100%; }
+/* 右上角明确的关闭按钮：不依赖「点空白」，小屏/卡片贴边时也有退路 */
+.cv-close {
+  position: absolute;
+  right: 12px;
+  top: calc(env(safe-area-inset-top) + 10px);
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  text-align: center;
+  font: 400 14px/32px var(--font);
+  color: rgba(255, 255, 255, .9);
+  background: rgba(255, 255, 255, .16);
+  border: .5px solid rgba(255, 255, 255, .22);
+}
+.cv-card { position: relative; width: var(--cw); height: var(--ch); margin: 0 auto; }
+.cv-info {
+  margin: 14px auto 0;
+  width: 100%;
+  max-width: calc(var(--cw) + 26px);
+  box-sizing: border-box;
+  display: block;
+  text-align: center;
+}
+.cv-name { display: block; font: 800 16px/1.15 var(--font); color: #f4f5ee; letter-spacing: .02em; word-break: break-all; }
+.cv-meta { display: block; margin-top: 6px; font: 500 10px/1.3 var(--mono); color: rgba(244, 245, 238, .55); }
+.cv-price { display: block; margin-top: 6px; font: 700 12px/1 var(--mono); color: #cfd05a; }
+.cv-tip { display: block; margin-top: 16px; text-align: center; font: 500 9px/1 var(--mono); color: rgba(244, 245, 238, .32); }
+
+.empty { padding: 30px 0; text-align: center; font: 500 12px/1.6 var(--font); color: var(--ink-3); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2026-12-13 卡面重做
+   --------------------------------------------------------------------------
+   1) 正面按官方通行证版式重排：英文名大字、精一阵营纯色块、精二渐变彩窗、
+      阵营徽记压在色块里；
+   2) 加卡背 —— 抽出时先看到的是卡背，翻面才见干员。原来的实现只有正面，
+      卡从袋口露出的那一帧就把干员漏出来了（用户报的「提前漏一帧」）。
+   3) 所有规则追加在文件末尾，用同选择器覆盖旧值，不动原有结构。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ---------- 3D 翻面：正面默认朝内 ---------- */
+.cw-card {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform .68s cubic-bezier(.22, .86, .24, 1);
+}
+.face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.face.front { transform: rotateY(180deg); }
+.face.back { transform: rotateY(0deg); }
+.card-wrap.reveal .cw-card { transform: rotateY(180deg); }
+/* 回看 / 观赏弹层里的卡没有 .card-wrap，直接让它正面朝外。
+   漏了这条的话弹层里只能看到卡背（2026-12-13 复核时发现）。 */
+.cv-card .cw-card { transform: rotateY(180deg); }
+
+/* ---------- 卡背 ---------- */
+.face.back {
+  background: #0b0d10;
+  box-shadow: 0 18px 30px -18px rgba(0, 0, 0, .9), inset 0 0 0 .5px rgba(255, 255, 255, .13);
+  overflow: hidden;
+}
+.fb-grid {
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 15px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 15px);
+}
+.fb-mark {
+  position: absolute;
+  left: 9%; top: 15%;
+  writing-mode: vertical-rl;
+  font: 900 calc(var(--cw) * .15)/1 var(--font);
+  letter-spacing: .02em;
+  color: rgba(255, 255, 255, .085);
+  white-space: nowrap;
+}
+.fb-mark2 {
+  position: absolute;
+  left: 9%; bottom: 13%;
+  font: 700 calc(var(--cw) * .030)/1 var(--mono);
+  letter-spacing: .40em;
+  color: rgba(255, 255, 255, .20);
+}
+.fb-code {
+  position: absolute;
+  left: 26%; right: 8%; top: 43%;
+  height: 11%;
+  opacity: .55;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.fb-foot {
+  position: absolute;
+  right: 9%; bottom: 9%;
+  font: 600 calc(var(--cw) * .017)/1 var(--mono);
+  letter-spacing: .22em;
+  color: rgba(255, 255, 255, .26);
+}
+
+/* ---------- 正面：底部信息区 ---------- */
+/* 精一 33% 纯色块，精二 47% 彩窗（色值由内联 style 给） */
+.f-slug {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 33%;
+  z-index: 1;
+}
+.face.front.e2 .f-slug { height: 47%; }
+/* 色块上沿一条细白线，和官方印刷一致 */
+.f-slug::before {
+  content: "";
+  position: absolute;
+  left: 13%; right: 5%; top: 0;
+  height: .8px;
+  background: rgba(255, 255, 255, .42);
+}
+/* 精二彩窗：现在只有右下三角的彩透渐变（windowFade 内联），
+   整块矩形的白线与玻璃棱线会露在透明区里，精二全部隐藏。 */
+.face.front.e2 .f-slug::before { display: none; }
+.face.front.e2 .f-slug::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, .26) 0 10%, rgba(255, 255, 255, 0) 30%),
+    repeating-linear-gradient(158deg, rgba(255, 255, 255, .06) 0 1px, rgba(255, 255, 255, 0) 1px 34px);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+/* ---------- 阵营徽记（纯 CSS 几何，八种形状） ---------- */
+.f-sigil {
+  position: absolute;
+  right: 4%;
+  bottom: 27%;
+  width: calc(var(--cw) * .29);
+  height: calc(var(--cw) * .29);
+  z-index: 2;
+  opacity: .20;
+  pointer-events: none;
+}
+.face.front.e2 .f-sigil {
+  bottom: 32%;
+  width: calc(var(--cw) * .33);
+  height: calc(var(--cw) * .33);
+  opacity: .26;
+}
+.f-sigil i, .f-sigil b {
+  position: absolute;
+  display: block;
+}
+.sg-ring i { left: 0; right: 0; top: 0; bottom: 0; border: calc(var(--cw) * .015) solid #fff; border-radius: 50%; }
+.sg-ring b { left: 18%; right: 18%; top: 18%; bottom: 18%; border: calc(var(--cw) * .008) solid #fff; border-radius: 50%; }
+.sg-hex i { left: 12%; right: 12%; top: 12%; bottom: 12%; border: calc(var(--cw) * .014) solid #fff; transform: rotate(45deg); }
+.sg-hex b { left: 38%; right: 38%; top: 38%; bottom: 38%; background: #fff; transform: rotate(45deg); }
+.sg-diamond i { left: 8%; right: 8%; top: 8%; bottom: 8%; border: calc(var(--cw) * .014) solid #fff; transform: rotate(45deg) scale(.74); }
+.sg-diamond b { left: 42%; right: 42%; top: 42%; bottom: 42%; background: #fff; border-radius: 50%; }
+.sg-tri i { left: 6%; right: 6%; bottom: 12%; height: 56%; background: #fff; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.sg-tri b { left: 40%; right: 40%; bottom: 22%; height: 13%; background: rgba(0, 0, 0, .55); }
+.sg-cross i { left: 43%; right: 43%; top: 6%; bottom: 6%; background: #fff; }
+.sg-cross b { top: 43%; bottom: 43%; left: 6%; right: 6%; background: #fff; }
+.sg-bar i { left: 6%; right: 6%; top: 27%; height: 9%; background: #fff; box-shadow: 0 calc(var(--cw) * .058) 0 #fff, 0 calc(var(--cw) * .116) 0 #fff; }
+.sg-bar b { left: 6%; right: 36%; top: 68%; height: 9%; background: #fff; }
+.sg-star i { left: 4%; right: 4%; top: 4%; bottom: 4%; background: #fff; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+.sg-arc i { left: 0; right: 0; top: 0; bottom: 0; border: calc(var(--cw) * .017) solid #fff; border-radius: 50%; border-right-color: transparent; transform: rotate(-28deg); }
+.sg-arc b { left: 22%; right: 22%; top: 22%; bottom: 22%; border: calc(var(--cw) * .010) solid #fff; border-radius: 50%; border-left-color: transparent; }
+
+/* ---------- 文字排布 ---------- */
+/* 色块是 z-index:1、徽记是 2，文字必须压在它们上面。
+   这一行不能省：2026-12-13 首版漏了，结果整张卡只剩色块和徽记，名字全被色块盖住。 */
+.f-rule, .f-name, .f-cn, .f-credit, .f-brand,
+.f-spine, .f-top, .f-edge { z-index: 3; }
+/* 色块上沿线：跟着 slug 高度走 */
+.f-rule {
+  left: 15%; right: 5%;
+  bottom: 33%;
+  height: .8px;
+  background: rgba(255, 255, 255, .42);
+}
+.face.front.e2 .f-rule { bottom: 47%; }
+
+.f-name {
+  left: 15%; right: 6%;
+  bottom: 22%;
+  font-family: var(--font);
+  font-weight: 900;
+  line-height: .96;
+  letter-spacing: .004em;
+  color: #fbfbf5;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 英文名长短差很大：W / Kal'tsit / Angelina the Mellow Wish */
+.f-name.l1 { font-size: calc(var(--cw) * .118); }
+.f-name.l2 { font-size: calc(var(--cw) * .090); }
+.f-name.l3 { font-size: calc(var(--cw) * .068); letter-spacing: -.01em; }
+
+/* 中文名不再印在卡面上（官方通行证只用英文名），类名留着但不占位 */
+.f-cn { display: none; }
+
+.face.front.e2 .f-name { bottom: 36%; }
+
+/* 精二彩窗是亮色，白字压不住时靠更强的阴影 */
+.face.front.e2 .f-name { text-shadow: 0 2px 10px rgba(0, 0, 0, .62), 0 0 2px rgba(0, 0, 0, .5); }
+.face.front.e2 .f-cn { text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
+
+/* ---------- 反馈入口 ---------- */
+.rs-report {
+  width: 100%;
+  text-align: right;
+}
+.rs-report-t {
+  font: 500 10px/1.4 var(--font);
+  color: rgba(255, 255, 255, .40);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cv-report {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .10);
+}
+.cv-report-t {
+  font: 500 11px/1 var(--font);
+  color: rgba(255, 255, 255, .74);
+}
+
+/* ---------- 单张卡面预览（盒详情 → 看卡面） ----------
+   同 cv 层一样不用 flex：竖排靠 block + margin，横排的两个按钮靠 inline-block。 */
+.pv-bar {
+  margin: 10px auto 0;
+  width: 100%;
+  max-width: calc(var(--cw) + 26px);
+  box-sizing: border-box;
+  display: block;
+  text-align: center;
+}
+.pv-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .10);
+}
+.pv-seg-i {
+  display: inline-block;
+  min-width: 56px;
+  padding: 6px 12px;
+  text-align: center;
+  border-radius: 999px;
+  font: 600 11px/1 var(--font);
+  color: rgba(255, 255, 255, .6);
+}
+.pv-seg-i.on { background: rgba(255, 255, 255, .88); color: #14170f; }
+.pv-note {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 6px;
+  text-align: center;
+  font: 500 10px/1.45 var(--font);
+  color: rgba(255, 255, 255, .42);
+}
+.pv-go {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  padding: 11px 0 10px;
+  border-radius: 12px;
+  text-align: center;
+  background: linear-gradient(180deg, #d8e05e, #b6c02f);
+  box-shadow: 0 8px 18px -10px rgba(200, 214, 70, .9);
+}
+.pv-go-t {
+  display: block;
+  font: 800 14px/1 var(--font);
+  color: #171a0d;
+  letter-spacing: .06em;
+}
+.pv-go-s {
+  display: block;
+  margin-top: 4px;
+  font: 500 9px/1 var(--font);
+  color: rgba(23, 26, 13, .62);
+}
+
+/* ==================== 资源预载 ==================== */
+.pre {
+  margin-top: 12px;
+  padding: 11px 12px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .045);
+  border: .5px solid rgba(255, 255, 255, .09);
+}
+.pre-head { display: flex; align-items: center; justify-content: space-between; }
+.pre-title { display: flex; align-items: center; gap: 7px; }
+.pre-title-t { font: 700 12px/1 var(--font); color: var(--ink); letter-spacing: .04em; }
+.pre-badge {
+  padding: 3px 6px;
+  border-radius: 5px;
+  font: 600 9px/1 var(--font);
+  color: #cfd05a;
+  background: rgba(207, 208, 90, .14);
+  border: .5px solid rgba(207, 208, 90, .3);
+}
+.pre-act {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font: 700 11px/1 var(--font);
+  color: #11140d;
+  background: #cfd05a;
+}
+.pre-act.busy {
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, .08);
+  border: .5px solid rgba(255, 255, 255, .12);
+}
+.pre-tgs { margin-top: 10px; display: flex; gap: 6px; }
+.pre-tg {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .04);
+  border: .5px solid rgba(255, 255, 255, .08);
+}
+.pre-tg.on { background: rgba(207, 208, 90, .12); border-color: rgba(207, 208, 90, .34); }
+.pre-tg-n { font: 600 10px/1 var(--font); color: var(--ink-2); }
+.pre-tg.on .pre-tg-n { color: #dfe08c; }
+.pre-tg-s { font: 700 9px/1 var(--mono); color: var(--ink-3); }
+.pre-tg.on .pre-tg-s { color: #cfd05a; }
+.pre-bar {
+  margin-top: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .1);
+  overflow: hidden;
+}
+.pre-bar-fill { height: 100%; background: #cfd05a; transition: width .2s linear; }
+.pre-note { display: block; margin-top: 8px; font: 500 10px/1.55 var(--font); color: var(--ink-3); }
+.pre-note.ok { color: #8fbf6a; }
+
+/* ==================== 单领 / 赠品：直接观赏 ==================== */
+.gn-gift {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gf-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+.gf-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 14px 28px;
+}
+.gf-tip {
+  display: block;
+  margin: 8px 0 12px;
+  font: 500 11px/1.6 var(--font);
+  color: var(--ink-3);
+}
+.gf-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.gf-cell {
+  position: relative;
+  /* 两列：留 2px 余量，写满 50% 时亚像素取整会把第二张挤到下一行 */
+  width: calc((100% - 12px) / 2);
+  /* 高度用 padding 撑（相对父宽算）：两列时约 1.1 倍卡宽，接近通行证竖版比例 */
+  height: 0;
+  padding-bottom: 54%;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #171a14;
+  border: .5px solid rgba(255, 255, 255, .1);
+}
+.gf-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.gf-slug { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; }
+.gf-slug.l2c { background-image: linear-gradient(158deg, rgba(255, 255, 255, .28) 0, rgba(255, 255, 255, 0) 40%); }
+/* 英文名在上（大字）、中文名在下（小字），和卡面本身的层次一致 */
+.gf-name {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 27px;
+  z-index: 3;
+  font: 900 15px/1 var(--font);
+  color: #fbfbf5;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gf-cn {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 11px;
+  z-index: 3;
+  font: 600 10px/1 var(--font);
+  color: rgba(255, 255, 255, .78);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.gf-tag {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 3;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font: 700 9px/1 var(--mono);
+  color: #11140d;
+  background: rgba(251, 251, 245, .88);
+}
+.gf-e2 .gf-tag { background: #cfd05a; }
+
+/* 观赏弹层：整张卡 + 翻页 */
+.gv-nav {
+  position: absolute;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 6, 3, .9);
+  font: 400 18px/1 var(--font);
+  color: var(--ink);
+  background: rgba(255, 255, 255, .1);
+  border: .5px solid rgba(255, 255, 255, .16);
 }
-.cv-stage { display: flex; flex-direction: column; align-items: center; }
-.cv-card { position: relative; width: var(--cw); height: var(--ch); }
-.cv-info { margin-top: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.cv-name { font: 800 16px/1 var(--font); color: #f4f5ee; letter-spacing: .02em; }
-.cv-meta { font: 500 10px/1 var(--mono); color: rgba(244, 245, 238, .55); }
-.cv-price { font: 700 12px/1 var(--mono); color: #cfd05a; }
-.cv-tip { margin-top: 16px; font: 500 9px/1 var(--mono); color: rgba(244, 245, 238, .32); }
+.gv-nav.prev { left: 10px; }
+.gv-nav.next { right: 10px; }
+.gv-nav.off { opacity: .25; }
 
-.empty { padding: 30px 0; text-align: center; font: 500 12px/1.6 var(--font); color: var(--ink-3); }
+/* ══════════════════════════════════════════════════════════════════════════
+   2026-12-13 卡面按官方实物重排（通行认证 17.0）
+   --------------------------------------------------------------------------
+   几何全部取自开源项目 akmt-vector-studio / arknights-merch-generator 的
+   renderPass1PrintLayers()，坐标基于 1275 × 2457（54 × 104mm @600DPI）：
+
+     色块      y 1417 → 2457           57.67% → 100%
+     白脊      x 0 → 225                0 → 17.65%（装饰层自带的白块）
+     杂色条    x 225 → 251（带内噪点）
+     竖排条码  x 0 → 165，Code39，从 y=2386 往上排
+     竖排编号  x 195，rotate 90° 从下往上读
+     英文名    x 274，基线 y 1552，171px ultra-condensed
+     编号      x 274，基线 y 1599
+     STAFF     x 274，基线 y 1650
+     职业图标  白色方块 21.48% → 34.44%（符号是挖空的，透出底色）
+     阵营水印  中心 (715, 1945)，高 880px，24% 不透明度
+     职业/阵营 x 274，基线 y 2338
+
+   装饰层 static/gacha/deco_e1.png 自带白脊、竖排 RHODES ISLAND、分隔线、
+   三段版权字、「明日方舟」logo 与那个很小的白块 —— 这些继续免画。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.face.front {
+  background: #0e100b;
+}
+
+/* 立绘整卡到底：精二整块透明，能看见全身；精一下半身被纯色块盖住 */
+.f-art { left: 0; right: 0; top: 0; height: 100%; }
+.f-art-img { object-position: 50% 4%; }
+
+/* 色块：57.67% 往下到底、整幅宽；左段由装饰层的白脊盖住 */
+.f-slug {
+  left: 0; right: 0; top: 57.67%; bottom: 0;
+  height: auto;
+  z-index: 1;
+}
+.face.front.e2 .f-slug { top: 57.67%; height: auto; }
+
+/* 精二「彩透」：只有右下三角带色（windowFade 给 130deg 线性渐变），
+   斜线左上整半完全透明，立绘全身直接透出。 */
+.f-wash {
+  position: absolute;
+  left: 0; right: 0; top: 57.67%; bottom: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 精二不印阵营徽记，也不叠玻璃层：那一整块是透明的，只留白方块职业图标 */
+.face.front.e2 .f-crest,
+.face.front.e2 .f-wash,
+.face.front.e2 .f-sleeve { display: none !important; }
+
+/* 色块左缘的杂色条（官方那条绿→黄的通栏） */
+.f-strip {
+  position: absolute;
+  left: 17.65%; width: 2.04%; top: 57.67%; bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .18);
+}
+
+/* 白脊上的竖排 Code39 条码（深色油墨，横条自上而下堆） */
+.f-barcode {
+  position: absolute;
+  left: 0; width: 12.94%;
+  top: 57.9%; bottom: 2.9%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* 条码右边的竖排编号，从下往上读 */
+.f-pin {
+  position: absolute;
+  left: 15.4%;
+  bottom: 2.9%;
+  z-index: 5;
+  transform-origin: left bottom;
+  transform: rotate(-90deg);
+  white-space: nowrap;
+  font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-size: calc(var(--cw) * .0215);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .03em;
+  color: #3b4038;
+}
+
+/* 阵营徽记水印：压在色块里，官方就是淡到几乎看不见 */
+.f-crest {
+  position: absolute;
+  left: 33%; width: 46%;
+  top: 61.8%; height: 35.8%;
+  z-index: 2;
+  opacity: .13;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.f-crest-img { width: 100%; height: 100%; object-fit: contain; }
+
+/* 装饰层压在最上面（白字 / logo / 白脊 / 版权字都在图里） */
+.f-deco {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%; height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* 职业图标：白色方块，职业符号是挖空的 → 透出底下的色块 */
+.f-class {
+  position: absolute;
+  left: 21.48%; top: 81.6%;
+  width: 12.96%;
+  height: calc(var(--cw) * .1296);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* 英文名：贴在色块顶端，官方是极窄的压缩体 */
+.f-name {
+  left: 21.5%; right: 3%;
+  top: 57.6%; bottom: auto;
+  z-index: 5;
+  color: #fff;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.022em;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .3);
+}
+.face.front.e2 .f-name { top: 57.6%; bottom: auto; }
+.face.front.e2 .f-name {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 14px rgba(0, 0, 0, .55);
+}
+/* 字号由 faceOf 的 fitNameSize() 内联算（按名字实际宽度反解，不是按字符数分级），
+   这三档只作兜底；top 统一贴色块顶端，长名不再往下掉。 */
+.f-name.l1, .f-name.l2, .f-name.l3 { top: 57.6%; }
+.f-name.l1 { font-size: calc(var(--cw) * .134); }
+.f-name.l2 { font-size: calc(var(--cw) * .100); }
+.f-name.l3 { font-size: calc(var(--cw) * .072); }
+
+/* 色块里那三行小字：编号 / STAFF / 职业·阵营 */
+.f-code, .f-tag, .f-role {
+  position: absolute;
+  left: 21.5%;
+  z-index: 5;
+  color: #fff;
+  line-height: 1;
+  white-space: nowrap;
+  font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 6px rgba(0, 0, 0, .6);
+}
+.f-code {
+  top: 64.2%;
+  font-size: calc(var(--cw) * .0227);
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.f-tag {
+  top: 66.3%;
+  font-size: calc(var(--cw) * .0235);
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.f-role {
+  top: 88.55%;
+  font-size: calc(var(--cw) * .0242);
+  font-weight: 400;
+  letter-spacing: .03em;
+}
+
+/* 立绘底压暗：精二底部是透明的，不能再糊一层暗的 */
+.f-shade { display: none; }
+
+/* 旧版自己画的东西全部退场：装饰层里都有了，或者新版式用不到 */
+.f-spine, .f-credit, .f-brand, .f-rule, .f-top, .f-cn, .f-meta, .f-foot,
+.f-copy, .f-edge, .f-sigil, .f-brand-box, .f-brand-en, .f-faction-box, .fs-mark {
+  display: none !important;
+}
+/* 老的高光层全部退场：精二只剩 windowFade 的右下三角斜切渐变，
+   矩形范围内的白线/棱线都不要再叠 */
+.face.front.e2 .f-slug::after { display: none !important; }
+
+/* 防盗印微水印：只有 1.8% 白（纯色块上约 +5 色阶），肉眼在缩略图里完全看不出，
+   放大或拉曲线才显形。三角形平铺，倾斜压满整张卡。 */
+.f-wm {
+  position: absolute;
+  left: -22%; top: -12%;
+  width: 144%; height: 124%;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  transform: rotate(-22deg);
+  opacity: .02;
+  color: #fff;
+  font-size: calc(var(--cw) * .016);
+  font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  line-height: 1;
+  letter-spacing: .05em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* 抽卡舞台 / 回看 / 观赏三处卡面共用，尺寸跟着 --cw 走 */
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2026-12-15 兼容修复
+   --------------------------------------------------------------------------
+   1) --cw / --boxw 用了 min()：老 WebView（Chromium<79 / 旧 iOS）里自定义属性
+      的 min() 在声明处不报错，var() 代入时才变成非法值 → 卡片宽高一起失效、
+      整张卡缩成 0，看起来就是「页面完全空白」。先给死值兜底，@supports 命中再升级。
+   2) 翻面靠「容器 rotateY(180°) × 正面 rotateY(180°)」叠成 360°，部分 iOS
+      WKWebView 在这种 3D 上下文里不绘制 <image>：色块、英文名、装饰层都在，
+      唯独立绘区一片空白（预载成功也一样）。翻面动画播完就把容器/正面拍平回
+      2D（朝向不变），静态弹层（卡面预览 / 回看 / 观赏）直接用 2D 正面，不建 3D 上下文。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.gn { --cw: 250px; --boxw: 320px; }
+@media (max-width: 420px) {
+  .gn { --cw: 56vw; --boxw: 86vw; }
+}
+@supports (width: min(1px, 2px)) {
+  .gn { --cw: min(56vw, 250px); --boxw: min(88vw, 392px); }
+}
+
+@keyframes gnFlip {
+  0% {
+    transform: rotateY(0deg);
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+  }
+  100% {
+    transform: rotateY(180deg);
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+  }
+}
+@keyframes gnFlipFront {
+  0%, 100% { transform: rotateY(180deg); }
+}
+
+/* 静态弹层（预览 / 回看 / 单领观赏）：平铺正面，不建 3D 上下文 */
+.cv-card .cw-card {
+  transform: none;
+  transform-style: flat;
+  -webkit-transform-style: flat;
+  transition: none;
+  animation: none;
+}
+.cv-card .face.front { transform: none; -webkit-transform: none; }
+.cv-card .face.back { display: none !important; }
+
+/* 舞台上的卡：未翻开时平铺显示卡背（正面不显示） */
+.card-wrap .cw-card {
+  transform: none;
+  transform-style: flat;
+  -webkit-transform-style: flat;
+  transition: none;
+}
+.card-wrap .face.back { transform: none; -webkit-transform: none; }
+.card-wrap .face.front { display: none; }
+
+/* 已翻开：只播一次 0.68s 的 3D 翻面动画（不保持终态），播完自动回落到平铺正面 */
+.card-wrap.reveal .cw-card {
+  transform: none;
+  transform-style: flat;
+  -webkit-transform-style: flat;
+  transition: none;
+  animation: gnFlip .68s cubic-bezier(.22, .86, .24, 1);
+}
+.card-wrap.reveal .face.front {
+  display: block;
+  transform: none;
+  -webkit-transform: none;
+  animation: gnFlipFront .68s cubic-bezier(.22, .86, .24, 1);
+}
+
+
+/* 外盒 / 袋体 / 条带配色（boxThemeStyle 内联到 .hero 与 .gn-stage）
+   配色语言对齐 ctxz/txz 参考：外盒、袋端、镭射袋都用盒号主色 box；
+   条带色 band 只做 accent（袋面横条、锯齿印线、盒盖压条），不整片铺 band 色。
+   没收录的盒号走这里的默认值：白礼盒 + 原版绿镭射袋 + 原版亮黄横条 */
+.gn {
+  --boxc: #f3f4ef;
+  --boxc-hi: #ffffff;
+  --boxc-lo: #dedfd9;
+  --boxc-pale: #f8f9f5;
+  --boxc-pale-lo: #eef0ea;
+  --bagc: #b9c94c;
+  --bagc-hi: #e0d76b;
+  --bagc-lo: #8ca83b;
+  --bandc: #efe000;
+  --bandc-hi: #fbf31c;
+  --bandc-lo: #e6d800;
+}
+
+/* ---- 首页小礼盒：盒盖/盒身 = box 色，内托盘 = 浅纸面，每格小袋 = 袋体色，盒盖压条 = band accent ---- */
+.hero-glow { background: radial-gradient(closest-side, var(--boxc), rgba(255, 255, 255, 0) 74%); opacity: .26; }
+.hb-lid { background: linear-gradient(178deg, var(--boxc-hi), var(--boxc) 58%, var(--boxc-lo)); }
+.hb-lid::after {
+  content: "";
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  bottom: 6px;
+  height: 5px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--bandc-lo), var(--bandc) 32%, var(--bandc-hi) 64%, var(--bandc));
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .25);
+}
+.hb-face { background: linear-gradient(180deg, var(--boxc), var(--boxc-pale-lo) 72%, var(--boxc-pale-lo)); }
+.hcol { background: linear-gradient(180deg, var(--boxc-pale-lo), var(--boxc-pale)); }
+.hcol i { background: linear-gradient(96deg, var(--bagc-lo) 0%, var(--bagc-hi) 26%, var(--bagc) 52%, var(--bagc-hi) 74%, var(--bagc-lo) 100%); }
+
+/* ---- 抽卡舞台：盒体 = box 色，内衬 = 浅纸面，袋端/镭射袋 = 袋体色，横条/锯齿 = band accent ---- */
+.case-lid { background: linear-gradient(176deg, var(--boxc-hi) 0%, var(--boxc) 44%, var(--boxc-lo) 100%); }
+.cl-face {
+  background:
+    radial-gradient(78% 56% at 22% 6%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(176deg, rgba(255, 255, 255, 0), rgba(0, 0, 0, .10));
+}
+.ct-rip { background: linear-gradient(180deg, var(--boxc-pale), var(--boxc-pale-lo) 52%, var(--boxc-pale-lo)); }
+.ct-grip { background: linear-gradient(180deg, var(--boxc-pale), var(--boxc-pale-lo)); }
+.ct-mark { color: rgba(0, 0, 0, .34); }
+.case-body { background: linear-gradient(180deg, var(--boxc-hi) 0%, var(--boxc) 34%, var(--boxc-lo) 100%); }
+.case-inner {
+  background: linear-gradient(180deg, var(--boxc-pale-lo), var(--boxc-pale) 16%, var(--boxc-pale-lo));
+  box-shadow: inset 0 10px 18px -9px rgba(0, 0, 0, .30), inset 0 0 0 .5px rgba(255, 255, 255, .5);
+}
+.pk {
+  background:
+    radial-gradient(60% 120% at 16% 0%, rgba(255, 255, 255, .46), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(96deg, var(--bagc-lo) 0%, var(--bagc) 16%, var(--bagc-hi) 34%, var(--bagc) 52%, var(--bagc-hi) 70%, var(--bagc-lo) 86%, var(--bagc) 100%);
+}
+.pk::after {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .42) 0 1px, var(--bandc) 1px 3px);
+  opacity: .5;
+}
+.pk.picked {
+  box-shadow:
+    0 10px 18px -8px rgba(0, 0, 0, .95),
+    0 0 0 1px rgba(255, 255, 255, .55),
+    0 0 18px 2px rgba(255, 255, 255, .45);
+}
+.p-foil {
+  background:
+    radial-gradient(56% 38% at 24% 74%, rgba(255, 255, 255, .30), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(50% 32% at 84% 76%, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 76%),
+    radial-gradient(44% 28% at 66% 10%, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 74%),
+    linear-gradient(103deg, rgba(255, 255, 255, .34) 0 3%, rgba(255, 255, 255, 0) 10% 62%, rgba(0, 0, 0, .05) 86%, rgba(255, 255, 255, .18) 100%),
+    linear-gradient(172deg, var(--bagc-lo) 0%, var(--bagc) 10%, var(--bagc-hi) 20%, var(--bagc) 30%, var(--bagc-lo) 40%, var(--bagc-hi) 50%, var(--bagc) 60%, var(--bagc-hi) 70%, var(--bagc) 80%, var(--bagc-lo) 90%, var(--bagc) 100%);
+  box-shadow:
+    0 22px 38px -22px rgba(0, 0, 0, .95),
+    inset 0 0 0 .5px rgba(255, 255, 255, .45),
+    inset 16px 0 24px -14px rgba(0, 0, 0, .28),
+    inset -16px 0 24px -14px rgba(0, 0, 0, .24),
+    inset 0 -20px 26px -18px rgba(0, 0, 0, .28);
+}
+.p-band { background: linear-gradient(90deg, var(--bandc-lo) 0%, var(--bandc-hi) 38%, var(--bandc) 74%, var(--bandc-lo) 100%); }
+.p-shine {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 1.4%, rgba(0, 0, 0, .035) 1.4% 2.8%),
+    linear-gradient(78deg, rgba(255, 255, 255, .3) 0 8%, rgba(255, 255, 255, 0) 17% 44%, rgba(255, 255, 255, .16) 52%, rgba(0, 0, 0, .04) 60% 66%, rgba(255, 255, 255, 0) 74% 100%);
+}
+.p-seam-r {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .18) 0 1px, rgba(0, 0, 0, .12) 1px 3px),
+    linear-gradient(90deg, rgba(255, 255, 255, .2), rgba(0, 0, 0, .14));
+}
+.p-seam-l { background: linear-gradient(90deg, rgba(0, 0, 0, .22), rgba(255, 255, 255, .34)); }
+.p-tear::before, .p-tear::after { filter: drop-shadow(0 .8px 0 rgba(0, 0, 0, .45)); }

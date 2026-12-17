@@ -324,7 +324,7 @@
 			loadDataFromNetwork() {
 				return new Promise((resolve, reject) => {
 					// 获取数据URL
-					const dataUrl = uni.getStorageSync('ae_dataUrl') || 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/blobs/3af48773f6c47271355834ab68b09092af2fec21/Box_Id.json';
+					const dataUrl = uni.getStorageSync('ae_dataUrl') || 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 					
 					console.log('从网络加载数据，URL:', dataUrl);
 					

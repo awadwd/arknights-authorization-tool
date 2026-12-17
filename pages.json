@@ -87,8 +87,25 @@
 	],
 	"subPackages": [
 		{
+			"root": "package_card",
+			"pages": [
+				{
+					"path": "card_share/card_share",
+					"style": {
+						"navigationBarTitleText": "通行证展柜"
+					}
+				}
+			]
+		},
+		{
 			"root": "packageA",
 			"pages": [
+				{
+					"path": "licenses/licenses",
+					"style": {
+						"navigationBarTitleText": "开源协议说明"
+					}
+				},
 				{
 					"path": "calendar/calendar",
 					"style": {
@@ -100,6 +117,14 @@
 					"style" :
 					{
 						"navigationBarTitleText" : "设置"
+					}
+				},
+				{
+					"path": "home-modules/home-modules",
+					"style": {
+						"navigationBarTitleText": "首页模块",
+						"navigationBarBackgroundColor": "#F7F7F9",
+						"navigationBarTextStyle": "black"
 					}
 				},
 {
@@ -123,6 +148,13 @@
 					"style" :
 					{
 						"navigationBarTitleText" : "关于我们"
+					}
+				},
+				{
+					"path" : "feedback/feedback",
+					"style" :
+					{
+						"navigationBarTitleText" : "问题反馈"
 					}
 				},
 				{
@@ -261,6 +293,24 @@
 			]
 		}
 	],
+	"preloadRule": {
+		"pages/index/index": {
+			"network": "all",
+			"packages": ["packageB"]
+		},
+		"pages/list/list": {
+			"network": "wifi",
+			"packages": ["packageB"]
+		},
+		"pages/Search/Search": {
+			"network": "wifi",
+			"packages": ["packageB"]
+		},
+		"pages/scan_barcode/scan_barcode": {
+			"network": "wifi",
+			"packages": ["package_card"]
+		}
+	},
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "",

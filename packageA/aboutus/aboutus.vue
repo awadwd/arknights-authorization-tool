@@ -13,6 +13,7 @@
 			<text class="app-version-link" @click="gotoNotice('697a057b1f9139d2e7b9b6a7')">免责声明</text>
 			<text class="app-version-link" @click="gotoNotice('697a059bf07d9206ee9a9550')">长期公告</text>
 			<text class="app-version-link" @click="gotoNotice('697a04d052987431f1b5d5a7')">隐私政策</text>
+			<text class="app-version-link" @click="gotoLicenses()">开源协议说明</text>
 			
 		</view>
 
@@ -100,9 +101,9 @@
 						<text class="contributor-role">加入玩家贡献</text>
 					</view>
 				</view>
-				<view class="expand-section" v-if="contributors.length > 4">
+				<view class="expand-section" v-if="allContributors.length > 4">
 					<text class="expand-text" @click="toggleExpand('contributors')">
-						{{ expandedSections.contributors ? '收起' : `展开全部 ${contributors.length} 位贡献者` }}
+						{{ expandedSections.contributors ? '收起' : `展开全部 ${allContributors.length} 位贡献者` }}
 					</text>
 					<text class="expand-icon">{{ expandedSections.contributors ? '−' : '+' }}</text>
 				</view>
@@ -219,6 +220,7 @@
 	import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
+import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 	export default {
 		data() {
 			return {
@@ -234,10 +236,12 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 					{ avatar: 'https://cdn-img.gitcode.com/ce/dc/3c5021e04dcecfe62128e57eed8c46953ee2ec07db99d6f18d3836bebd602703.png?time=1762782076962', name: '黄金洲', role: '项目开发' },
 					{ avatar: 'https://cdn-img.gitcode.com/ea/fd/e88a2fd71f3d8ae99826067868c104188f434e56ec299a166f09214b04a72c7e.png?time=1762782475487', name: '小丛子', role: '多语言功能开发' },
 				],
-				// 玩家贡献者数据
+				// 玩家贡献者数据（静态兜底名单；有效反馈 >= 3 次的用户由服务端自动补进来）
 				contributors: [
 					{ avatar: '/static/default-avatar.png', name: '虚位以待', contribution: '虚位以待' },
 				],
+				// 服务端 /api/contributors 返回的自动上榜名单：[{name, count, lastAt}]
+				feedbackContributors: [],
 				// 特别鸣谢数据
 				thanks: [
 					{ avatar: '/static/default-avatar.png', name: 'PRTS Wiki', role: '提供部分干员头像/英文名' },
@@ -248,10 +252,10 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				// GitHub 开源贡献数据
 				githubRepos: [
 					{
-						full: 'awadwd/arknights-authorization-tool',
-						name: 'arknights-authorization-tool',
+						full: 'awadwd/Arknights-Authorization-Tool',
+						name: 'Arknights-Authorization-Tool',
 						desc: '谷子查询工具主程序仓库',
-						url: 'https://github.com/awadwd/arknights-authorization-tool',
+						url: 'https://github.com/awadwd/Arknights-Authorization-Tool',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					},
 					{
@@ -272,9 +276,21 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 			visibleDevelopers() {
 				return this.expandedSections.developers ? this.developers : this.developers.slice(0, 4);
 			},
+			// 自动上榜（有效反馈 >= 3 次）优先，后面接静态名单；没有自动名单时保留「虚位以待」
+			allContributors() {
+				const dyn = this.feedbackContributors.map((c) => ({
+					avatar: '/static/default-avatar.png',
+					name: c.name,
+					contribution: '有效贡献 ' + c.count + ' 次'
+				}));
+				if (!dyn.length) return this.contributors;
+				const seen = new Set(dyn.map((d) => d.name));
+				return dyn.concat(this.contributors.filter((c) => c.name !== '虚位以待' && !seen.has(c.name)));
+			},
 			// 可见的贡献者（根据展开状态）
 			visibleContributors() {
-				return this.expandedSections.contributors ? this.contributors : this.contributors.slice(0, 4);
+				const all = this.allContributors;
+				return this.expandedSections.contributors ? all : all.slice(0, 4);
 			},
 			// 可见的鸣谢（根据展开状态）
 			visibleThanks() {
@@ -312,6 +328,7 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 			this.loadThemeSetting();
 			this.getAppVersion();
 			this.loadGithubStats();
+			this.loadFeedbackContributors();
 			// 设置分享配置
 			    wx.showShareMenu({
 			      withShareTicket: true,
@@ -341,6 +358,46 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				} catch (logErr) {
 					console.error('[logError] storage failed:', logErr);
 				}
+			},
+
+			// ===== 玩家贡献：有效反馈 >= 3 次自动上榜 =====
+			// 统计在服务端做（客户端拿不到 feedback.json 全量，也不该拿）：
+			//   /api/contributors → { ok, min, list: [{ name, count, lastAt }] }
+			// 这里只负责取、缓存 10 分钟、失败静默。
+			loadFeedbackContributors() {
+				const CACHE_KEY = 'feedback_contributors_cache_v1';
+				const TTL = 10 * 60 * 1000;
+				let cached = null;
+				try {
+					const raw = uni.getStorageSync(CACHE_KEY);
+					if (raw && raw.at && Array.isArray(raw.list)) cached = raw;
+				} catch (e) {}
+				if (cached) {
+					this.feedbackContributors = cached.list;
+					if (Date.now() - cached.at < TTL) return;
+				}
+				uni.request({
+					url: SELF_HOSTED_BASE + '/api/contributors',
+					method: 'GET',
+					timeout: 6000,
+					success: (res) => {
+						let d = res && res.data;
+						if (typeof d === 'string') {
+							try { d = JSON.parse(d); } catch (e) { d = null; }
+						}
+						if (!d || !d.ok || !Array.isArray(d.list)) return;
+						// 再做一层防守：服务端字段异常时不要把空名字渲染上去
+						this.feedbackContributors = d.list
+							.filter((c) => c && String(c.name || '').trim() && Number(c.count) >= 3)
+							.map((c) => ({ name: String(c.name).trim(), count: Number(c.count), lastAt: c.lastAt || '' }));
+						try {
+							uni.setStorageSync(CACHE_KEY, { at: Date.now(), list: this.feedbackContributors });
+						} catch (e) {}
+					},
+					fail: () => {
+						// 接口未部署 / 断网：保留缓存或静态名单，不给用户弹任何错误
+					}
+				});
 			},
 
 			// ===== GitHub 开源贡献 =====
@@ -469,27 +526,21 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 			gotoGithubRepo(repo) {
 				openLink(repo && repo.url);
 			},
+			// 意见反馈：走站内表单，直接进服务端审核队列（不再跳腾讯问卷）
 			gotofeedback() {
-				// #ifdef MP-WEIXIN	
-				wx.openEmbeddedMiniProgram({
-				appId: 'wxebadf544ddae62cb',
-				path: 'pages/webview/index?sid=24775309&hash=7022&navigateBackMiniProgram=true',});
-				// #endif
-				
-				 // #ifdef H5  
-				window.open('https://wj.qq.com/s2/24775309/7022/')
-				// #endif
-				
-				// #ifdef APP-PLUS
-				plus.runtime.openURL('https://wj.qq.com/s2/24775309/7022/')
-				// #endif
+				uni.navigateTo({
+					url: '/packageA/feedback/feedback',
+					fail: () => {
+						uni.showToast({ title: '打开失败，请稍后重试', icon: 'none' });
+					}
+				});
 			},
 			
 			gotofeedbackQQgroup() {
 				 // #ifdef MP-WEIXIN
 				    uni.previewImage({
-				        urls: ['https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png'], // 直接使用静态图片
-				        current: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png', // 当前预览的图片，与urls中一致
+				        urls: ['https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png'], // 直接使用静态图片
+				        current: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png', // 当前预览的图片，与urls中一致
 				        success: () => {
 				            console.log('图片预览成功');
 				        },
@@ -514,7 +565,7 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 			},
 			
 			gotogithubmainrepo() {
-				openLink("https://github.com/awadwd/arknights-authorization-tool");
+				openLink("https://github.com/awadwd/Arknights-Authorization-Tool");
 			},
 			
 			gotogithubdatabaserepo() {
@@ -534,6 +585,14 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				}
 			},
 			
+			// 开源协议与素材来源（卡面版式、立绘、游戏素材的授权范围都写在那一页）
+			gotoLicenses() {
+				uni.navigateTo({
+					url: '/packageA/licenses/licenses',
+					fail() { uni.showToast({ title: '打不开协议页', icon: 'none' }); }
+				});
+			},
+
 			// 获取应用版本
 			getAppVersion() {
 				this.appVersion = '1.4.5.3';

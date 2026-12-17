@@ -106,7 +106,13 @@
           <view class="box-controls-header">
             <view class="box-info">
               <text class="box-type">{{ getBoxTypeText(selectedBox.Box_type) }}</text>
-              <text class="character-count">剩余 {{ remainingCount }}/{{ totalCount }}</text>
+              <view class="character-count">
+                <text class="cc-label">剩余</text>
+                <text class="cc-num">{{ remainingCount }}</text>
+                <text class="cc-slash">/</text>
+                <text class="cc-num">{{ totalCount }}</text>
+                <text class="cc-unit">抽</text>
+              </view>
             </view>
             <button class="reset-btn" @click="resetCurrentBox">开新盒</button>
           </view>
@@ -114,7 +120,12 @@
           <view class="box-card-panel" v-if="boxCardList.length">
             <view class="box-card-panel-head">
               <text class="box-card-panel-title">本盒卡面</text>
-              <text class="box-card-panel-meta">{{ drawnCount }}/{{ totalCount }} 已抽</text>
+              <view class="box-card-panel-meta cc-line">
+                <text class="cc-label">已抽</text>
+                <text class="cc-num small">{{ drawnCount }}</text>
+                <text class="cc-slash">/</text>
+                <text class="cc-num small">{{ totalCount }}</text>
+              </view>
             </view>
             <view class="box-card-list">
               <view
@@ -155,7 +166,7 @@
               <text class="pnl-value">{{ pnlDrawCount }}</text>
             </view>
           </view>
-          <text class="pnl-note">每抽￥25 · 日重置￥1000 · 无市价免费 · 市价来自第三方仅供参考</text>
+          <text class="pnl-note">每抽￥25 · 日重置￥1000 · 无市价免费 · 收益按参考价计算，缺参考价按千岛价，仅供参考</text>
         </view>
 
         <!-- 抽卡按钮区域 -->
@@ -637,7 +648,11 @@ import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import boxWidget from "@/utils/boxWidget.js";
 import { avatarOf } from "@/utils/eliteAvatar.js";
+import { referencePrice } from "@/utils/marketPrice.js";
+import { SELF_HOSTED_BASE, peek as peekBoxSync, isEnabled as isBoxSyncEnabled } from "@/utils/boxDataSync.js";
+import { intPrice, priceRow, readPriceTable, refreshPriceTable } from "@/utils/priceTable.js";
 import wideLayout, { isShell } from "@/utils/wideLayout.js";
+
 export default {
   mixins: [wideLayout],
   data() {
@@ -901,6 +916,7 @@ export default {
 
     uni.setNavigationBarTitle({ title: '通行证模拟抽卡工具' });
     this.loadLocalData();
+    this.syncPriceOnEnter();
     this.loadGachaHistory();
     this.loadPnl();
     this.loadPnlTotal();
@@ -1068,8 +1084,11 @@ export default {
     // 下载干员数据（首次打开或本地缺失时使用）
     async downloadCharacterData() {
       uni.showLoading({ title: '正在下载干员数据...' });
-      // 多源降级：知晓云URL → GitCode Raw → jsDelivr → GitHub Raw
+      // 多源降级：自建接口 → 知晓云URL → GitCode Raw → jsDelivr → GitHub Raw
+      // 自建接口必须排第一：GitCode 是没同步的旧仓、jsDelivr 的 cdn 入口对 @main 有 12h 缓存，
+      // 走它们拿回来的 market_price 还是被千岛价覆盖过的旧值。
       const sourceUrls = [
+        () => SELF_HOSTED_BASE + '/api/box-data/records?all=1',
         () => {
           let url = uni.getStorageSync('dataUrl');
           if (!url) return null;
@@ -1078,15 +1097,8 @@ export default {
           // #endif
           return url;
         },
-        () => {
-          // #ifdef H5
-          return '/gitcode/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
-          // #else
-          return 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
-          // #endif
-        },
+        // 兜底只留一个 CDN：原来还重复了三条同域 raw 链，失败时会把同一个域刷几遍
         () => 'https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data@main/Box_Id.json',
-        () => 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
       ];
       let success = false;
       for (const getUrl of sourceUrls) {
@@ -1106,6 +1118,11 @@ export default {
               	this.logError(e);
               	continue; 
               }
+            }
+            // 自建接口返回 { ok, version, records: {盒号: 记录} }，转成数组
+            if (data && !Array.isArray(data) && data.records && typeof data.records === 'object') {
+              const recs = data.records;
+              data = Object.keys(recs).map(function (k) { return recs[k]; });
             }
             if (Array.isArray(data) && data.length > 0) {
               const cleanedData = data.map(box => {
@@ -1190,14 +1207,16 @@ export default {
     // 辅助函数：根据角色、精英等级生成卡片对象，并设置价格与对应头像
     // 精一 → 精一头像，精二 → 精二头像（没有精二的干员自动退回精一）
     createCard(character, eliteLevel, sourceBox, boxType) {
+      // 取价：价格表（参考价优先、缺参考价退千岛价）→ 本地参考价兜底，一律取整
+      const name = character && character.name ? String(character.name).trim() : '';
+      let bid = (sourceBox === undefined || sourceBox === null) ? '' : String(sourceBox).trim();
+      if (!bid && this.selectedBox) bid = String(this.selectedBox.Box_id).trim();
       let price = 0;
-      if (character.market_price) {
-        if (eliteLevel === 1 && character.market_price.ELITE1 !== undefined) {
-          price = character.market_price.ELITE1;
-        } else if (eliteLevel === 2 && character.market_price.ELITE2 !== undefined) {
-          price = character.market_price.ELITE2;
-        }
+      if (bid && name) {
+        const row = priceRow(bid, name);
+        if (row) price = this.priceOf(row, eliteLevel);
       }
+      if (!price) price = this.priceOf(referencePrice(character), eliteLevel);
       const avatarElite1 = character.avatar || '';
       return {
         ...character,
@@ -1208,6 +1227,98 @@ export default {
         avatar: avatarOf(character, eliteLevel, boxType) || avatarElite1,
         avatarElite1
       };
+    },
+
+    // 单价取值：兼容 {ELITE1,ELITE2}（接口原字段）与 {E1,E2}（抽卡价格表），
+    // 一律取整数；没有价返回 0（抽卡按免费处理）
+    priceOf(mp, eliteLevel) {
+      if (!mp) return 0;
+      const raw = eliteLevel === 2
+        ? (mp.ELITE2 !== undefined ? mp.ELITE2 : mp.E2)
+        : (mp.ELITE1 !== undefined ? mp.ELITE1 : mp.E1);
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return Math.round(n);
+    },
+
+    // 金额一律取整数：抽卡只玩整数，不做小数（432.5 → 433，脏值一并修掉）
+    money(n) {
+      const v = Number(n);
+      if (!Number.isFinite(v)) return 0;
+      return Math.round(v);
+    },
+
+    /**
+     * 价格索引："盒号|干员名" -> {E1, E2}
+     * 优先用抽卡价格表（参考价优先、缺价退千岛价）；没表时退回增量缓存、再退回本地数据。
+     */
+    freshPriceIndex() {
+      const t = readPriceTable();
+      if (t) return t.map;
+      let boxes = null;
+      try {
+        // peek() 直接返回原始盒号数组
+        const cache = peekBoxSync ? peekBoxSync() : null;
+        if (Array.isArray(cache) && cache.length) boxes = cache;
+      } catch (e) { this.logError(e); }
+      if (!boxes) boxes = this.characterData;
+      const index = {};
+      (boxes || []).forEach(box => {
+        if (!box || box.Box_id === undefined || box.Box_id === null) return;
+        const id = String(box.Box_id);
+        for (let i = 1; i <= 10; i++) {
+          const c = box['character' + i];
+          if (!c || typeof c !== 'object' || !c.name) continue;
+          const mp = referencePrice(c);
+          if (!mp) continue;
+          const e1 = intPrice(mp.ELITE1);
+          const e2 = intPrice(mp.ELITE2);
+          if (e1 === undefined && e2 === undefined) continue;
+          index[id + '|' + String(c.name)] = { E1: e1, E2: e2 };
+        }
+      });
+      return index;
+    },
+
+    /**
+     * 用最新参考价重算所有已生成的卡池。
+     * 卡池和抽卡进度是写进本地的（gacha_progress_*），价格会被一起冻住，
+     * 市价更新后不重算，界面就一直显示旧价 —— 这是「开了市价还是老价」的根因之一。
+     */
+    applyFreshPrices() {
+      let index = null;
+      try { index = this.freshPriceIndex(); } catch (e) { this.logError(e); return; }
+      if (!index || !Object.keys(index).length) return;
+      const reprice = (card, boxId) => {
+        if (!card || !card.name) return card;
+        const nm = String(card.name).trim();
+        const id = String(boxId === undefined || boxId === null ? '' : boxId);
+        const cur = this.selectedBox ? String(this.selectedBox.Box_id) : '';
+        const mp = index[id + '|' + nm] || index[cur + '|' + nm];
+        // 表里没有这条（老数据 / 特殊款）：不换价，但把历史小数抹平
+        const p = mp ? this.priceOf(mp, card.eliteLevel) : (intPrice(card.price) || 0);
+        if (Number(card.price) === p) return card;
+        return Object.assign({}, card, { price: p });
+      };
+      const curBoxId = this.selectedBox ? this.selectedBox.Box_id : '';
+      if (Array.isArray(this.currentBoxPool) && this.currentBoxPool.length) {
+        this.currentBoxPool = this.currentBoxPool.map(c => reprice(c, curBoxId));
+      }
+      if (Array.isArray(this.superMixAllCards) && this.superMixAllCards.length) {
+        this.superMixAllCards = this.superMixAllCards.map(c => reprice(c, c.sourceBox));
+      }
+      if (Array.isArray(this.battleSuperMixAllCards) && this.battleSuperMixAllCards.length) {
+        this.battleSuperMixAllCards = this.battleSuperMixAllCards.map(c => reprice(c, c.sourceBox));
+      }
+      this.saveBoxProgress();
+    },
+
+    // 进抽卡页时后台校一次价格表（参考价优先、缺价退千岛价），回来后重算卡池
+    async syncPriceOnEnter() {
+      try {
+        if (isBoxSyncEnabled() || !readPriceTable()) await refreshPriceTable(false);
+      } catch (e) { this.logError(e); }
+      this.applyFreshPrices();
     },
 
     // 超级大混池选择变化
@@ -1355,6 +1466,8 @@ export default {
         this.initializeBox();
         this.markBoxStart();
       }
+      // 进度里存的是生成那一刻的价格，市价/千岛价都可能已经变过 —— 读一次进度就重算一次
+      this.applyFreshPrices();
     },
 
     saveBoxProgress() {
@@ -1379,7 +1492,7 @@ export default {
         const hasPrice = !!(result && result.price > 0);
         const pnlCost = hasPrice ? 25 : 0;
         if (hasPrice) {
-          this.pnlBalance -= 25;
+          this.pnlBalance = this.money(this.pnlBalance - 25);
           this.savePnl();
         }
         this.startGachaAnimation();
@@ -1392,9 +1505,9 @@ export default {
         if (isLastInBox) this.markBoxEnd();
         this.endGachaAnimation();
         // 动画展示完毕后结算回款
-        const pnlGain = hasPrice ? result.price : 0;
-        this.pnlBalance += pnlGain;
-        this.pnlToday += pnlGain - pnlCost;
+        const pnlGain = hasPrice ? this.money(result.price) : 0;
+        this.pnlBalance = this.money(this.pnlBalance + pnlGain);
+        this.pnlToday = this.money(this.pnlToday + pnlGain - pnlCost);
         this.pnlDrawCount++;
         this.pnlLastChange = { cost: pnlCost, gain: pnlGain };
         this.addPnlTotal(pnlCost, pnlGain, hasPrice ? 1 : 0);
@@ -1429,7 +1542,7 @@ export default {
       const hasPrice = !!(result && result.price > 0);
       const pnlCost = hasPrice ? 25 : 0;
       if (hasPrice) {
-        this.pnlBalance -= 25;
+        this.pnlBalance = this.money(this.pnlBalance - 25);
         this.savePnl();
       }
       this.startGachaAnimation();
@@ -1438,9 +1551,9 @@ export default {
       this.addToHistory(result, false, false, true);
       this.endGachaAnimation();
       // 动画展示完毕后结算回款
-      const pnlGain = hasPrice ? result.price : 0;
-      this.pnlBalance += pnlGain;
-      this.pnlToday += pnlGain - pnlCost;
+      const pnlGain = hasPrice ? this.money(result.price) : 0;
+      this.pnlBalance = this.money(this.pnlBalance + pnlGain);
+      this.pnlToday = this.money(this.pnlToday + pnlGain - pnlCost);
       this.pnlDrawCount++;
       this.pnlLastChange = { cost: pnlCost, gain: pnlGain };
       this.addPnlTotal(pnlCost, pnlGain, hasPrice ? 1 : 0);
@@ -1593,7 +1706,8 @@ export default {
             imageUrl = box[charKey].imageUrl || '';
             nolyELITE1 = box[charKey].nolyELITE1 === true || box.Box_type === 'whitelist' || box.Box_type === 'ambience' || box.Box_type === 'special';
             hotcharacter = box[charKey].hotcharacter === true;
-            market_price = box[charKey].market_price || null;
+            // 收益/售出按老市价（参考价）算，不用千岛第三方价
+            market_price = referencePrice(box[charKey]);
           }
           
           if (characterName && characterName.trim()) {
@@ -1634,8 +1748,9 @@ export default {
       const rec = uni.getStorageSync('gacha_pnl_daily');
       const today = this.getTodayStr();
       if (rec && rec.date === today) {
-        this.pnlBalance = typeof rec.balance === 'number' ? rec.balance : 1000;
-        this.pnlToday = rec.today || 0;
+        // 老版本可能存进浮点脏值（2145.1299999999997），读盘时就地修掉
+        this.pnlBalance = this.money(typeof rec.balance === 'number' ? rec.balance : 1000);
+        this.pnlToday = this.money(rec.today || 0);
         this.pnlDrawCount = rec.drawCount || 0;
       } else {
         // 跨天重置：初始资金 1000
@@ -1658,8 +1773,8 @@ export default {
       const rec = uni.getStorageSync('gacha_pnl_total');
       if (rec && typeof rec === 'object') {
         this.pnlTotal = {
-          cost: typeof rec.cost === 'number' ? rec.cost : 0,
-          gain: typeof rec.gain === 'number' ? rec.gain : 0,
+          cost: this.money(typeof rec.cost === 'number' ? rec.cost : 0),
+          gain: this.money(typeof rec.gain === 'number' ? rec.gain : 0),
           count: typeof rec.count === 'number' ? rec.count : 0
         };
       }
@@ -1669,8 +1784,8 @@ export default {
     },
     // 累计盈亏累加：cost/gain 为金额，count 为付费抽数
     addPnlTotal(cost, gain, count) {
-      this.pnlTotal.cost += cost;
-      this.pnlTotal.gain += gain;
+      this.pnlTotal.cost = this.money(this.pnlTotal.cost + cost);
+      this.pnlTotal.gain = this.money(this.pnlTotal.gain + gain);
       this.pnlTotal.count += count;
       this.savePnlTotal();
     },
@@ -2354,8 +2469,8 @@ export default {
           chargedCount++;
         }
       }
-      this.pnlBalance += totalGain - totalCost;
-      this.pnlToday += totalGain - totalCost;
+      this.pnlBalance = this.money(this.pnlBalance + this.money(totalGain) - totalCost);
+      this.pnlToday = this.money(this.pnlToday + this.money(totalGain) - totalCost);
       this.pnlDrawCount += chargedCount;
       this.pnlLastChange = { cost: totalCost, gain: totalGain, ten: true };
       this.addPnlTotal(totalCost, totalGain, chargedCount);
@@ -2556,9 +2671,33 @@ export default {
   font-weight: 600;
   letter-spacing: 1rpx;
 }
+/* 「剩余 7 / 8 抽」：用 flex 排开，斜杠两侧有真空隙，不会糊成 78 */
 .character-count {
+  display: flex;
+  align-items: baseline;
+}
+.cc-line { display: flex; align-items: baseline; }
+.cc-label {
   font-size: 24rpx;
+  color: #6b7688;
+  margin-right: 8rpx;
+}
+.cc-num {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1f2d3d;
+  font-variant-numeric: tabular-nums;
+}
+.cc-num.small { font-size: 24rpx; color: #3d4c63; }
+.cc-slash {
+  font-size: 24rpx;
+  color: #98a2b3;
+  margin: 0 8rpx;
+}
+.cc-unit {
+  font-size: 22rpx;
   color: #8a94a6;
+  margin-left: 6rpx;
 }
 .reset-btn {
   background: linear-gradient(135deg, #f0b25a 0%, #e6a23c 100%);
@@ -3451,9 +3590,12 @@ export default {
 }
 .pnl-item {
   flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 8rpx;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4rpx;
+  overflow: hidden;
 }
 .pnl-item + .pnl-item {
   border-left: 1rpx solid #ebeef5;
@@ -3468,6 +3610,9 @@ export default {
   font-size: 26rpx;
   font-weight: bold;
   color: #303133;
+  line-height: 1.2;
+  white-space: nowrap;
+  max-width: 100%;
 }
 .pnl-value.up {
   color: #f56c6c;

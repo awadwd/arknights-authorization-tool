@@ -158,13 +158,27 @@
           <text class="modal-close" @click="closeModal">✕</text>
         </view>
         <view class="modal-body">
-          <input
-            class="barcode-input"
-            v-model="manualBarcode"
-            placeholder="请输入13位条形码"
-            type="number"
-            maxlength="13"
-          />
+          <view class="barcode-input-row">
+            <input
+              class="barcode-input"
+              v-model="manualBarcode"
+              placeholder="请输入13位条形码"
+              type="number"
+              maxlength="13"
+            />
+            <!-- 输入框最右侧的扫码键：不想手敲就直接调相机，扫完回填并查询 -->
+            <view class="barcode-scan-btn" @click="scanIntoInput">
+              <!-- 扫码图标用 CSS 画（四角取景框 + 扫描线），不依赖图片资源 -->
+              <view class="scan-frame">
+                <view class="corner tl"></view>
+                <view class="corner tr"></view>
+                <view class="corner bl"></view>
+                <view class="corner br"></view>
+                <view class="scan-line"></view>
+              </view>
+              <text class="barcode-scan-text">扫描</text>
+            </view>
+          </view>
           <text class="input-hint">例如：6977427180407</text>
         </view>
         <view class="modal-footer">
@@ -183,7 +197,9 @@
   import avatarMixin from "@/utils/avatarMixin.js";
   import { boxCtx } from "@/utils/avatarPref.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { askBarcodeSubmit } from "@/utils/feedbackSubmit.js";
   import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
+import { loadBoxes } from "@/utils/boxLoader.js";
   export default {
 
     mixins: [avatarMixin],
@@ -211,7 +227,9 @@ import { markDailyTask } from "@/utils/dailyTask.js";
         // 隐私协议（官方API）
         showPrivacyModal: false,
         privacyAgreed: true, // 默认true，通过API检查后再更新
-        pendingScan: false
+        pendingScan: false,
+        // 手动输入弹窗里点「扫描」时挂起的请求（等隐私授权回调后再执行）
+        pendingInputScan: false
       }
     },
 
@@ -319,7 +337,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
               console.log('[silentUpdate] 检测到差异或异常，强制更新 → 写入 storage');
               uni.setStorageSync('arknightsData', data);
               uni.setStorageSync('dataVersion', 'gitcode-main');
-              uni.setStorageSync('dataUrl', 'https://raw.gitcode.com/.../main/Box_Id.json');
+              uni.setStorageSync('dataUrl', 'https://arknightsauthorizationseriesdata-editor.pages.dev/api/box-data/records?all=1');
               this.arknightsData = data;
               this.buildBarcodeMap();
               this.refreshDebugInfo();
@@ -355,7 +373,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
             // 1. 保存到 storage
             uni.setStorageSync('arknightsData', data);
             uni.setStorageSync('dataVersion', 'gitcode-main');
-            uni.setStorageSync('dataUrl', 'https://raw.gitcode.com/.../main/Box_Id.json');
+            uni.setStorageSync('dataUrl', 'https://arknightsauthorizationseriesdata-editor.pages.dev/api/box-data/records?all=1');
             // 2. 更新内存数据
             this.arknightsData = data;
             // 3. 构建映射表
@@ -379,88 +397,19 @@ import { markDailyTask } from "@/utils/dailyTask.js";
         }
       },
       
-      async getVersionFromKnowCloud() {
-        try {
-          const clientId = '21680db9b1362913357c';
-          const baseUrl = 'https://21680db9b1362913357c.myminapp.com/hserve/v2.2';
-          
-          let res;
-          const sh_Version = await fetchSelfHosted("Version", { data: { limit: 1, offset: 0 } });
-          if (sh_Version) {
-            res = { statusCode: 200, data: sh_Version };
-          } else {
-          res = await uni.request({
-            url: `${baseUrl}/table/Version/record?limit=1&offset=0`,
-            method: 'GET',
-            header: {
-              'X-Hydrogen-Client-ID': clientId,
-              'Content-Type': 'application/json'
-            },
-            timeout: 10000
-          });
-          }
-          
-          console.log('[version] status:', res.statusCode, 'objects:', res.data && res.data.objects ? res.data.objects.length : -1);
-          
-          if (res.statusCode === 200 && res.data && res.data.objects && res.data.objects.length > 0) {
-            const versionData = res.data.objects[0];
-            return {
-              url: versionData.url || '',
-              version: versionData.version || versionData.Version || ''
-            };
-          }
-        } catch (error) {
-        	this.logError(error);
-          console.error('从知晓云获取版本失败:', error);
-        }
-        // 兜底：使用硬编码 URL（保证数据最新）
-        console.log('[version] 知晓云失败，使用硬编码 URL');
-        return {
-          url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json',
-          version: 'fallback'
-        };
-      },
-
-      // 直接下载数据（使用 gitcode main 分支 URL）
+      // 取整包数据：统一走 boxLoader（本地缓存 → 自建接口 → 兜底）
+      // 名称沿用 downloadFromGitcode，调用点不用改；实际已不再直连 raw.githubusercontent。
       async downloadFromGitcode() {
         try {
-          const url = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
-          console.log('[gitcode] 下载:', url);
-          const res = await uni.request({ url, method: 'GET', timeout: 15000 });
-          console.log('[gitcode] status:', res.statusCode);
-          if (res.statusCode === 200 && res.data && Array.isArray(res.data)) {
-            return res.data;
-          }
+          const r = await loadBoxes();
+          if (r && Array.isArray(r.data) && r.data.length) return r.data;
         } catch (e) {
         	this.logError(e);
-          console.error('[gitcode] 下载失败:', e);
+          console.error('[box] 下载失败:', e);
         }
         return null;
       },
       
-      async downloadAndUpdateData(url, version) {
-        if (!url) return;
-        
-        try {
-          console.log('正在下载数据:', url);
-          const res = await uni.request({ url, method: 'GET', timeout: 15000 });
-          
-          if (res.statusCode === 200 && res.data && Array.isArray(res.data)) {
-            uni.setStorageSync('arknightsData', res.data);
-            uni.setStorageSync('dataVersion', version);
-            uni.setStorageSync('dataUrl', url);
-            
-            this.arknightsData = res.data;
-            this.buildBarcodeMap();
-            
-            console.log('数据自动更新完成:', res.data.length, '盒，条码:', Object.keys(this.barcodeMap).length, '条');
-          }
-        } catch (e) {
-        	this.logError(e);
-          console.error('下载数据失败:', e);
-        }
-      },
-
       buildBarcodeMap() {
         const map = {};
         let boxCount = 0;
@@ -577,12 +526,18 @@ import { markDailyTask } from "@/utils/dailyTask.js";
           this.pendingScan = false;
           this.doStartScan();
         }
+        // 弹窗里的「扫描」键挂起的请求
+        if (this.pendingInputScan) {
+          this.pendingInputScan = false;
+          this.scanIntoInput();
+        }
       },
 
       // 拒绝隐私协议
       onPrivacyCancel() {
         this.showPrivacyModal = false;
         this.pendingScan = false;
+        this.pendingInputScan = false;
         uni.showToast({ title: '需要同意隐私协议才能使用扫描功能', icon: 'none' });
       },
 
@@ -741,7 +696,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
         uni.setStorageSync('highlightBoxId', boxId);
         
         uni.navigateTo({
-          url: '/pages/card_share/card_share'
+          url: '/package_card/card_share/card_share'
         });
       },
 
@@ -754,9 +709,13 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
       // 跳转到鉴假指南
       goToGuide() {
-        const url = encodeURIComponent('https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/%E9%80%9A%E8%A1%8C%E8%AF%81%E9%89%B4%E5%81%87%E6%8C%87%E5%8D%97.png');
+        // 图片在数据仓库 assets/guide/ 下；GitHub 直链在国内经常打不开，优先走 CDN，失败再回直链
+        const file = encodeURI('assets/guide/通行证鉴假指南.png');
+        const primary = 'https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data@main/' + file;
+        const backup = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/' + file;
         uni.navigateTo({
-          url: '/pages/image_viewer/image_viewer?src=' + url
+          url: '/pages/image_viewer/image_viewer?src=' + encodeURIComponent(primary) +
+               '&src2=' + encodeURIComponent(backup)
         });
       },
 
@@ -780,20 +739,15 @@ import { markDailyTask } from "@/utils/dailyTask.js";
       },
 
       goToFeedback() {
-        // 跳转到腾讯问卷小程序
-        wx.openEmbeddedMiniProgram({
-          appId: 'wxebadf544ddae62cb',
-          path: 'pages/webview/index?sid=27523743&hash=l0g2&navigateBackMiniProgram=true',
-          success: () => {
-            console.log('跳转问卷小程序成功');
-          },
-          fail: (err) => {
-            console.error('跳转问卷小程序失败:', err);
-            // 失败时回退到原反馈页面
-            uni.navigateTo({
-              url: '/pages/box_feedback_new/box_feedback_new'
-            });
-          }
+        // 扫出来的条码没收录：直接把这条条码提交到服务端审核队列。
+        // 没有条码（比如手动输入空表）就退回盒号反馈页。
+        const bc = this.scanResult && this.scanResult.barcode;
+        if (bc) {
+          askBarcodeSubmit(bc);
+          return;
+        }
+        uni.navigateTo({
+          url: '/pages/box_feedback_new/box_feedback_new'
         });
       },
 
@@ -818,6 +772,50 @@ import { markDailyTask } from "@/utils/dailyTask.js";
         }
         this.closeModal();
         this.handleBarcode(barcode);
+      },
+
+      /**
+       * 手动输入弹窗里那个贴在输入框右侧的「扫描」键。
+       * 扫完直接回填输入框并查询，省掉「扫一次 → 再点确定」。
+       * 微信端同样要过隐私授权：未同意时先挂起，回调里再重跑本方法。
+       */
+      scanIntoInput() {
+        const doScan = () => {
+          uni.scanCode({
+            scanType: ['barCode'],
+            success: (res) => {
+              const code = this.cleanBarcode(res.result);
+              if (!code) {
+                uni.showToast({ title: '没识别到条码，请重试', icon: 'none' });
+                return;
+              }
+              this.manualBarcode = code;
+              this.confirmManualInput();
+            },
+            fail: (err) => {
+              const msg = String((err && err.errMsg) || '');
+              if (msg.indexOf('cancel') > -1) return;
+              uni.showToast({ title: '扫描失败，请重试', icon: 'none' });
+            }
+          });
+        };
+        // #ifdef MP-WEIXIN
+        if (typeof wx !== 'undefined' && wx.getPrivacySetting) {
+          wx.getPrivacySetting({
+            success: (res) => {
+              if (res && res.needAuthorization) {
+                this.pendingInputScan = true;
+                this.showPrivacyDialog();
+                return;
+              }
+              doScan();
+            },
+            fail: doScan
+          });
+          return;
+        }
+        // #endif
+        doScan();
       },
 
       clearHistory() {
@@ -1252,13 +1250,71 @@ import { markDailyTask } from "@/utils/dailyTask.js";
     padding: 40rpx 30rpx;
   }
 
+  .barcode-input-row {
+    display: flex;
+    align-items: stretch;
+  }
+
   .barcode-input {
+    flex: 1 1 auto;
+    min-width: 0;
     background-color: #f5f6f8;
     border-radius: 12rpx;
     padding: 24rpx 30rpx;
     font-size: 32rpx;
     font-family: monospace;
     text-align: center;
+    box-sizing: border-box;
+  }
+
+  /* 贴在输入框右侧的扫码键：和输入框同高、同圆角，视觉上是输入框的一部分 */
+  .barcode-scan-btn {
+    flex: 0 0 auto;
+    width: 146rpx;
+    margin-left: 12rpx;
+    border-radius: 12rpx;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 图标用 CSS 画（四角取景框 + 扫描线），不依赖图片资源，任何平台都不会「白块」 */
+  .scan-frame {
+    position: relative;
+    width: 34rpx;
+    height: 34rpx;
+  }
+
+  .corner {
+    position: absolute;
+    width: 13rpx;
+    height: 13rpx;
+    border: 3rpx solid #fff;
+    box-sizing: border-box;
+  }
+
+  .corner.tl { left: 0; top: 0; border-right: none; border-bottom: none; border-top-left-radius: 3rpx; }
+  .corner.tr { right: 0; top: 0; border-left: none; border-bottom: none; border-top-right-radius: 3rpx; }
+  .corner.bl { left: 0; bottom: 0; border-right: none; border-top: none; border-bottom-left-radius: 3rpx; }
+  .corner.br { right: 0; bottom: 0; border-left: none; border-top: none; border-bottom-right-radius: 3rpx; }
+
+  .scan-line {
+    position: absolute;
+    left: 3rpx;
+    right: 3rpx;
+    top: 50%;
+    height: 3rpx;
+    margin-top: -2rpx;
+    background: #fff;
+  }
+
+  .barcode-scan-text {
+    margin-left: 8rpx;
+    font-size: 24rpx;
+    line-height: 1;
+    color: #fff;
   }
 
   .input-hint {

@@ -20,6 +20,130 @@ const MAX_FILE_BYTES = 3 * 1024 * 1024;
 // 并发下载数
 const CONCURRENCY = 3;
 
+// 域名拉黑（v2）
+// ---------------------------------------------------------------------------
+// 「downloadFile 合法域名」没配的图床，每次调用都在 18ms 内直接失败（errno 600002 /
+// "url not in domain list"），请求根本没发出去。一屏几十个干员头像就是几十条失败记录，
+// we分析 上「网络请求发起失败率」能刷到 97%，而用户看不出任何异常（图靠 <image> 直链照样显示）。
+// 所以第一次被拒就记住这个域名，之后直接走远程直链，不再徒劳发包。
+const BANNED_KEY = 'imgHostBanned';
+let _bannedHosts = null;
+
+const DOMAIN_BLOCKED_RE = /not in domain|domain list|600002|url not in/i;
+
+function hostOf(url) {
+  const m = String(url || '').match(/^https?:\/\/([^/?#]+)/i);
+  return m ? m[1].toLowerCase() : '';
+}
+
+function bannedHosts() {
+  if (_bannedHosts) return _bannedHosts;
+  try {
+    const raw = uni.getStorageSync(BANNED_KEY);
+    _bannedHosts = raw && typeof raw === 'object' ? raw : {};
+  } catch (e) {
+    _bannedHosts = {};
+  }
+  return _bannedHosts;
+}
+
+// 拉黑不是永久的：7 天后自动放行一次，万一以后把域名加进了白名单还能自愈
+const BAN_TTL = 7 * 24 * 60 * 60 * 1000;
+
+export function isImageHostBanned(url) {
+  const h = hostOf(url);
+  if (!h) return false;
+  const at = bannedHosts()[h];
+  if (!at) return false;
+  return Date.now() - at < BAN_TTL;
+}
+
+export function banImageHost(url) {
+  const h = hostOf(url);
+  if (!h) return;
+  const map = bannedHosts();
+  if (map[h]) return;
+  map[h] = Date.now();
+  try {
+    uni.setStorageSync(BANNED_KEY, map);
+  } catch (e) {
+    /* 存不下就算了，下次启动重来 */
+  }
+  console.warn('[imageCache] 该域名不在 downloadFile 合法域名，后续直接走直链：' + h);
+}
+
+// ── 429 / 打不开的图床：整域冷却 ────────────────────────────────────────────
+// We分析 2026-12-06：请求结果异常 1550 次、异常率 45%，全部是 429 Too Many Requests，
+// 来源是 raw.gitcode.com 的盒图路径（同一个 URL 一次会话里被渲染几十次）。
+// <image> 直链的请求拦不住，但可以「记仇」：同一个图床短时间内连续挂 3 张，
+// 就判定它在限流，接下来 10 分钟里所有这个域的图直接给占位图，不再发请求。
+// 冷却到期自动放行，不写死。
+const COOL_KEY = 'imgHostCool';       // { [host]: { until, n, at } }
+const COOL_WINDOW = 10 * 60 * 1000;   // 10 分钟窗口内计数
+const COOL_HIT = 3;                   // 连续挂 3 张才判定整域不可用
+const COOL_MS = 10 * 60 * 1000;       // 冷却时长
+const PLACEHOLDER = '/static/empty-icon.png';
+
+let _cool = null;
+
+function coolMap() {
+  if (_cool) return _cool;
+  try {
+    const raw = uni.getStorageSync(COOL_KEY);
+    _cool = raw && typeof raw === 'object' ? raw : {};
+  } catch (e) {
+    _cool = {};
+  }
+  return _cool;
+}
+
+function saveCool() {
+  try { uni.setStorageSync(COOL_KEY, coolMap()); } catch (e) {}
+}
+
+/** 这个图床现在是否处于冷却期 */
+export function isImageHostCooling(url) {
+  const h = hostOf(url);
+  if (!h) return false;
+  const rec = coolMap()[h];
+  if (!rec) return false;
+  if (Date.now() < (rec.until || 0)) return true;
+  delete coolMap()[h];
+  saveCool();
+  return false;
+}
+
+/**
+ * 记一次「这张图挂了」。同域 10 分钟内累计 3 次 → 整域冷却 10 分钟。
+ * 单张坏图不会把整个域打死，只有成片失败才判定为限流。
+ */
+export function noteImageFailure(url) {
+  const h = hostOf(url);
+  if (!h) return;
+  const map = coolMap();
+  const now = Date.now();
+  let rec = map[h];
+  if (!rec || now - (rec.at || 0) > COOL_WINDOW) rec = { n: 0, at: now, until: 0 };
+  rec.n = (rec.n || 0) + 1;
+  rec.at = now;
+  if (rec.n >= COOL_HIT) {
+    rec.until = now + COOL_MS;
+    rec.n = 0;
+    console.warn('[imageCache] 该图床连续失败，冷却 10 分钟：' + h);
+  }
+  map[h] = rec;
+  saveCool();
+}
+
+/** 主动给某个图床降温（例如 downloadFile 直接回了 429） */
+export function coolImageHost(url, ms) {
+  const h = hostOf(url);
+  if (!h) return;
+  const map = coolMap();
+  map[h] = { n: 0, at: Date.now(), until: Date.now() + (ms || COOL_MS) };
+  saveCool();
+}
+
 let _fsm = null;
 let _dirReady = false;
 let _index = null;
@@ -151,6 +275,8 @@ export function resolve(url) {
   if (!url) return '';
   const local = getLocal(url);
   if (local) return local;
+  // 图床在冷却（429 / 连续失败）：先给占位图，别再往火里添柴
+  if (isImageHostCooling(url)) return PLACEHOLDER;
   prefetch(url);
   return url;
 }
@@ -199,6 +325,9 @@ function _pump() {
 }
 
 async function _download(url) {
+  if (isImageHostBanned(url)) return '';
+  if (isImageHostCooling(url)) return '';
+
   const ok = await ensureDir();
   if (!ok) return '';
 
@@ -215,9 +344,29 @@ async function _download(url) {
   const tmp = await new Promise((resolve) => {
     uni.downloadFile({
       url,
-      timeout: 20000,
-      success: (res) => resolve(res.statusCode === 200 ? res.tempFilePath : ''),
-      fail: () => resolve('')
+      // 8 秒还没下完的图基本是图床在抽风，继续等只会拖长首屏
+      timeout: 8000,
+      success: (res) => {
+        if (res.statusCode === 200) {
+          resolve(res.tempFilePath);
+          return;
+        }
+        // 429 是图床在限流：整域冷却，别接着一张张试
+        if (res.statusCode === 429) {
+          coolImageHost(url, COOL_MS);
+        } else if (res.statusCode >= 500) {
+          coolImageHost(url, 5 * 60 * 1000);
+        } else {
+          noteImageFailure(url);
+        }
+        resolve('');
+      },
+      fail: (err) => {
+        const msg = (err && (err.errMsg || err.errno)) || '';
+        if (DOMAIN_BLOCKED_RE.test(String(msg))) banImageHost(url);
+        else noteImageFailure(url);
+        resolve('');
+      }
     });
   });
   if (!tmp) return '';

@@ -409,7 +409,7 @@
 	import { normalizeBoxImageUrls, normalizeImageUrl } from "../utils/imageProxy.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
-		boxIdUrl: 'https://raw.githubusercontent.com/huangjinzhou1/ArknightsAuthorization_Series_End/refs/heads/main/Box_Id.json'
+		boxIdUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json'
 	};
 	
 	// 知晓云配置 - 使用ClientID认证（终末地数据）
@@ -789,7 +789,7 @@
 				this.logError(error);
 				console.error('从知晓云获取URL失败:', error);
 				return {
-					url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json',
+					url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
 					// 这里原本写死 'v1.9.2.0' —— 是方舟主包的旧版本号，抄到终末地后
 					// 会永远判定「有新版本」，且提示的是别的包的版本。取不到就是空，
 					// 由调用方按「未知」处理，不要编一个出来。
@@ -1110,7 +1110,7 @@
 					this.dataStatusMessage = '检查更新失败，使用备用URL';
 					
 					// 使用备用URL
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 					
 					// 如果没有版本信息，设置为未知
 					if (!this.currentVersion) {
@@ -1137,13 +1137,13 @@
 					} catch (error) {
 						this.logError(error);
 						console.error('获取数据URL失败:', error);
-						this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json';
+						this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 						this.latestVersion = this.latestVersion || '未知版本';
 					}
 				}
 				
 				if (!this.dataUrl) {
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 				}
 				
 				// 2. 构建多源列表
@@ -1173,7 +1173,7 @@
 			// 构建数据源列表
 			buildDataSourceList(primaryUrl) {
 				const sources = [];
-				const githubRepo = 'huangjinzhou1/ArknightsAuthorization_Series_End';
+				const githubRepo = 'awadwd/arknights-authorization-data';
 				const boxFile = 'Box_Id.json';
 				
 				// #ifdef H5
@@ -1190,11 +1190,11 @@
 				}
 				sources.push({ name: 'jsDelivr(CDN)', url: 'https://cdn.jsdelivr.net/gh/' + githubRepo + '@main/' + boxFile });
 				sources.push({ name: 'GitHub Raw', url: 'https://raw.githubusercontent.com/' + githubRepo + '/main/' + boxFile });
-				sources.push({ name: 'GitCode(固定)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json' });
+				sources.push({ name: 'GitCode(固定)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json' });
 				// #endif
 				
 				if (primaryUrl && !primaryUrl.includes('gitcode.com')) {
-					sources.push({ name: 'GitCode(备用)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json' });
+					sources.push({ name: 'GitCode(备用)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json' });
 				}
 				
 

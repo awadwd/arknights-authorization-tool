@@ -1,0 +1,1 @@
+function n(n){return null==n}function o(o,t){if(!t||"object"!=typeof t)return o;const e=[];for(const c in t){if(!Object.prototype.hasOwnProperty.call(t,c))continue;if(!c)continue;const o=t[c];n(o)||e.push(encodeURIComponent(c)+"="+encodeURIComponent(String(o)))}return e.length?o+"?"+e.join("&"):o}export{o as b};

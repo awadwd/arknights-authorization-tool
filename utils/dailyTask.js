@@ -80,7 +80,7 @@ export const TASK_POOL = [
 		id: 'star_try',
 		title: '点亮展柜',
 		desc: '在通行证展柜里点亮任意一张',
-		path: '/pages/card_share/card_share'
+		path: '/package_card/card_share/card_share'
 	},
 	{
 		id: 'feedback_try',

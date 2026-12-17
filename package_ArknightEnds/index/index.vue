@@ -1501,7 +1501,7 @@ export default {
                     this.cloudUpdateTime = versionInfo.cloudUpdateTime || this.cloudUpdateTime;
                 } catch (error) {
                     console.error('获取数据URL失败:', error);
-                    this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/blobs/3af48773f6c47271355834ab68b09092af2fec21/Box_Id.json';
+                    this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
                     this.latestVersion = this.latestVersion || '未知版本';
                 }
             }

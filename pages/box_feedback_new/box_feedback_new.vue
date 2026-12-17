@@ -4,7 +4,20 @@
 		<!-- 头部信息 -->
 		<view class="header">
 			<text class="page-title">数据反馈</text>
-			<text class="box-id" v-if="boxId">盒号: {{ boxId }}</text>
+		</view>
+
+		<!-- 当前盒子：确认改的是哪一盒，并把「现在是什么样」摆在眼前 -->
+		<view class="box-card" v-if="boxId">
+			<view class="box-card-top">
+				<text class="box-card-id">盒号 {{ boxId }}</text>
+				<text class="box-card-tag" v-if="dataLoaded">已载入当前数据</text>
+				<text class="box-card-tag warn" v-else>未载入，可手动填写</text>
+			</view>
+			<text class="box-card-meta" v-if="boxMeta">{{ boxMeta }}</text>
+			<text class="box-card-tip">只需勾选要更正的那几项，没勾的不用管</text>
+		</view>
+		<view class="box-card" v-else>
+			<text class="box-card-tip">{{ typeIndex === 2 ? '还没带盒号。不知道是哪一盒也没关系，把条码和照片填上就行' : '没有带盒号进来，请在下方先填写盒号' }}</text>
 		</view>
 
 		<!-- 反馈说明 -->
@@ -22,10 +35,10 @@
 		<view class="form-section">
 			<text class="section-title">反馈信息</text>
 			
-			<!-- 盒号 -->
+			<!-- 盒号：条码问题允许不知道，只填盒子名称也能交 -->
 			<view class="form-item">
-				<text class="form-label required">盒号</text>
-				<input class="form-input" v-model="feedbackForm.boxId" placeholder="请输入盒号，如 1.0" :disabled="!!boxId"/>
+				<text class="form-label" :class="typeIndex === 2 ? '' : 'required'">盒号</text>
+				<input class="form-input" v-model="feedbackForm.boxId" :placeholder="typeIndex === 2 ? '不知道可以留空，盒子名称填在下面' : '请输入盒号，如 1.0'" :disabled="!!boxId"/>
 			</view>
 
 			<!-- 反馈类型 -->
@@ -38,79 +51,180 @@
 
 			<!-- 数据修改区域 -->
 			<view class="modify-section" v-if="typeIndex === 0">
-				<text class="subsection-title">请勾选需要修改的字段</text>
-				
-				<view class="field-modify-item">
+				<text class="subsection-title">需要更正哪几项？</text>
+
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.barcode }" @click="toggleField('barcode')">
 					<view class="field-header">
-						<checkbox :value="'release_date'" :checked="selectedFields.includes('release_date')" @click="toggleField('release_date')" color="#409EFF"/>
+						<view class="field-check" :class="{ 'on': fieldOn.barcode }"><text v-if="fieldOn.barcode">✓</text></view>
+						<text class="field-label">条码</text>
+						<text class="field-cur">当前 {{ originData.barcodes || '暂无条码' }}</text>
+					</view>
+					<view class="bc-row">
+						<input class="field-input bc-input" @click.stop v-model="fieldData.barcode" placeholder="填正确条码，多个用逗号隔开" :disabled="!fieldOn.barcode"/>
+					<!-- #ifndef H5 -->
+					<view class="bc-scan" @click.stop="scanBarcode('field')">
+						<view class="scan-frame">
+							<view class="corner tl"></view><view class="corner tr"></view>
+							<view class="corner bl"></view><view class="corner br"></view>
+							<view class="scan-line"></view>
+						</view>
+						<text class="bc-scan-text">扫描</text>
+					</view>
+					<!-- #endif -->
+					</view>
+				</view>
+
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.release_date }" @click="toggleField('release_date')">
+					<view class="field-header">
+						<view class="field-check" :class="{ 'on': fieldOn.release_date }"><text v-if="fieldOn.release_date">✓</text></view>
 						<text class="field-label">发售日期</text>
+						<text class="field-cur">当前 {{ originData.release_date || '暂无记录' }}</text>
 					</view>
-					<input class="field-input" v-model="fieldData.release_date" placeholder="如：2022/10/25" :disabled="!selectedFields.includes('release_date')"/>
+					<input class="field-input" @click.stop v-model="fieldData.release_date" placeholder="填更正后的日期，如 2022/10/25" :disabled="!fieldOn.release_date"/>
 				</view>
 
-				<view class="field-modify-item">
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.retail_price }" @click="toggleField('retail_price')">
 					<view class="field-header">
-						<checkbox :value="'retail_price'" :checked="selectedFields.includes('retail_price')" @click="toggleField('retail_price')" color="#409EFF"/>
+						<view class="field-check" :class="{ 'on': fieldOn.retail_price }"><text v-if="fieldOn.retail_price">✓</text></view>
 						<text class="field-label">零售价格</text>
+						<text class="field-cur">当前 {{ originData.retail_price || '暂无记录' }}</text>
 					</view>
-					<input class="field-input" v-model="fieldData.retail_price" placeholder="如：99元" :disabled="!selectedFields.includes('retail_price')"/>
+					<input class="field-input" @click.stop v-model="fieldData.retail_price" placeholder="填更正后的价格，如 99元" :disabled="!fieldOn.retail_price"/>
 				</view>
 
-				<view class="field-modify-item">
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.size_material }" @click="toggleField('size_material')">
 					<view class="field-header">
-						<checkbox :value="'size_material'" :checked="selectedFields.includes('size_material')" @click="toggleField('size_material')" color="#409EFF"/>
+						<view class="field-check" :class="{ 'on': fieldOn.size_material }"><text v-if="fieldOn.size_material">✓</text></view>
 						<text class="field-label">尺寸、材质</text>
+						<text class="field-cur">当前 {{ originData.size_material || '暂无记录' }}</text>
 					</view>
-					<input class="field-input" v-model="fieldData.size_material" placeholder="如：W90*D30*H140mm，PVC、ABS" :disabled="!selectedFields.includes('size_material')"/>
+					<input class="field-input" @click.stop v-model="fieldData.size_material" placeholder="填更正后的值，如 W90*D30*H140mm，PVC" :disabled="!fieldOn.size_material"/>
 				</view>
 
-				<view class="field-modify-item">
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.type }" @click="toggleField('type')">
 					<view class="field-header">
-						<checkbox :value="'type'" :checked="selectedFields.includes('type')" @click="toggleField('type')" color="#409EFF"/>
+						<view class="field-check" :class="{ 'on': fieldOn.type }"><text v-if="fieldOn.type">✓</text></view>
 						<text class="field-label">类型</text>
+						<text class="field-cur">当前 {{ originData.type || '暂无记录' }}</text>
 					</view>
-					<picker class="field-picker" @change="onTypeFieldChange" :value="typeFieldIndex" :range="typeOptions" :disabled="!selectedFields.includes('type')">
-						<view class="picker-text">{{ typeOptions[typeFieldIndex] }}</view>
+					<picker class="field-picker" @click.stop="noop" @change="onTypeFieldChange" :value="typeFieldIndex" :range="typeOptions" :disabled="!fieldOn.type">
+						<view class="picker-text">{{ fieldOn.type ? typeOptions[typeFieldIndex] : '勾选后选择新的类型' }}</view>
 					</picker>
 				</view>
 
-				<view class="field-modify-item">
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.replicate }" @click="toggleField('replicate')">
 					<view class="field-header">
-						<checkbox :value="'replicate'" :checked="selectedFields.includes('replicate')" @click="toggleField('replicate')" color="#409EFF"/>
+						<view class="field-check" :class="{ 'on': fieldOn.replicate }"><text v-if="fieldOn.replicate">✓</text></view>
 						<text class="field-label">复刻状态</text>
+						<text class="field-cur">当前 {{ originData.replicate || '暂无记录' }}</text>
 					</view>
-					<picker class="field-picker" @change="onReplicateChange" :value="replicateIndex" :range="replicateOptions" :disabled="!selectedFields.includes('replicate')">
-						<view class="picker-text">{{ replicateOptions[replicateIndex] }}</view>
+					<picker class="field-picker" @click.stop="noop" @change="onReplicateChange" :value="replicateIndex" :range="replicateOptions" :disabled="!fieldOn.replicate">
+						<view class="picker-text">{{ fieldOn.replicate ? replicateOptions[replicateIndex] : '勾选后选择新的状态' }}</view>
 					</picker>
 				</view>
-				
-				<!-- 复刻时间 -->
-				<view class="field-modify-item">
+
+				<view class="field-modify-item" :class="{ 'is-active': fieldOn.replicate_date }" @click="toggleField('replicate_date')">
 					<view class="field-header">
+						<view class="field-check" :class="{ 'on': fieldOn.replicate_date }"><text v-if="fieldOn.replicate_date">✓</text></view>
 						<text class="field-label">复刻时间</text>
+						<text class="field-cur">当前 {{ originData.replicate_date || '暂无记录' }}</text>
 					</view>
-					<input class="field-input" v-model="fieldData.replicate_date" placeholder="如：2026/5/29"/>
+					<input class="field-input" @click.stop v-model="fieldData.replicate_date" placeholder="填更正后的日期，如 2026/5/29" :disabled="!fieldOn.replicate_date"/>
+				</view>
+			</view>
+
+
+			<!-- 条码问题：扫码查不到 / 扫出来是别的盒子 -->
+			<view class="modify-section" v-if="typeIndex === 2">
+				<text class="subsection-title">是哪种情况？</text>
+				<view class="bc-type-row">
+					<view
+						class="bc-type"
+						:class="{ 'on': barcodeTypeIndex === 0 }"
+						@click="barcodeTypeIndex = 0"
+					>
+						<text class="bc-type-name">扫码查不到</text>
+						<text class="bc-type-sub">条码还没收录</text>
+					</view>
+					<view
+						class="bc-type"
+						:class="{ 'on': barcodeTypeIndex === 1 }"
+						@click="barcodeTypeIndex = 1"
+					>
+						<text class="bc-type-name">扫出来是别的盒子</text>
+						<text class="bc-type-sub">条码对应错了</text>
+					</view>
 				</view>
 
-				<!-- <view class="field-modify-item">
-					<view class="field-header">
-						<checkbox :value="'characters'" :checked="selectedFields.includes('characters')" @click="toggleField('characters')" color="#409EFF"/>
-						<text class="field-label">干员列表</text>
+				<view class="form-item">
+					<text class="form-label required">条码</text>
+					<view class="bc-row">
+						<input class="form-input bc-input" v-model="barcodeForm.code" placeholder="扫描或手输背面条码，如 6977427182050"/>
+					<!-- #ifndef H5 -->
+					<view class="bc-scan" @click.stop="scanBarcode('code')">
+						<view class="scan-frame">
+							<view class="corner tl"></view><view class="corner tr"></view>
+							<view class="corner bl"></view><view class="corner br"></view>
+							<view class="scan-line"></view>
+						</view>
+						<text class="bc-scan-text">扫描</text>
 					</view>
-					<textarea class="field-textarea" v-model="fieldData.characters" placeholder="请输入干员名称，用逗号分隔，如：阿米娅, 德克萨斯, 拉普兰德" :disabled="!selectedFields.includes('characters')" :maxlength="500"/>
-				</view> -->
+					<!-- #endif -->
+					</view>
+				</view>
+
+				<view class="form-item">
+					<text class="form-label">{{ barcodeTypeIndex === 0 ? '盒号 / 盒子名称（知道就填）' : '正确的是哪一盒？' }}</text>
+					<input class="form-input" v-model="barcodeForm.boxName" placeholder="如 44.0、音律联觉礼盒。知道就填，方便直接补档"/>
+				</view>
+
+				<view class="form-item">
+					<text class="form-label">补充说明（可选）</text>
+					<textarea class="form-textarea" v-model="barcodeForm.note" placeholder="例如：扫出来是 33.0，实际是 34.0 的盒子" :maxlength="200"/>
+				</view>
+
+				<text class="form-hint">扫不到又不知道盒号？只填条码 + 照片也能提交，作者会人工比对。</text>
 			</view>
-			
+
+			<!-- 数据缺失 / 新增数据：把「缺的是哪一盒、哪个条码」问清楚 -->
+			<view class="modify-section" v-if="typeIndex === 1 || typeIndex === 3">
+				<text class="subsection-title">{{ typeIndex === 1 ? '缺的是什么？' : '要新增哪一盒？' }}</text>
+
+				<view class="form-item">
+					<text class="form-label">条码（有就填）</text>
+					<view class="bc-row">
+						<input class="form-input bc-input" v-model="barcodeForm.code" placeholder="扫描或手输背面条码，如 6977427182050"/>
+					<!-- #ifndef H5 -->
+					<view class="bc-scan" @click.stop="scanBarcode('code')">
+						<view class="scan-frame">
+							<view class="corner tl"></view><view class="corner tr"></view>
+							<view class="corner bl"></view><view class="corner br"></view>
+							<view class="scan-line"></view>
+						</view>
+						<text class="bc-scan-text">扫描</text>
+					</view>
+					<!-- #endif -->
+					</view>
+				</view>
+
+				<view class="form-item">
+					<text class="form-label">盒子名称 / 其他信息（可选）</text>
+					<input class="form-input" v-model="barcodeForm.boxName" placeholder="如 音律联觉礼盒、2024 嘉年华场贩"/>
+				</view>
+
+				<text class="form-hint">盒号填在上方；条码和照片能帮作者直接补档，不用再来回问。</text>
+			</view>
+
 			<!-- 干员列表（市价反馈上方） -->
 			<view class="form-item market-char-section" v-if="typeIndex === 0">
 				<view class="section-title">干员列表</view>
-				<view class="market-price-tip">当前盒子包含以下干员，可直接用于市价反馈</view>
+				<view class="market-price-tip">点一下干员加入下方市价反馈（价格已带出当前值，直接改数字）</view>
 				<view class="character-chips" v-if="boxCharacters && boxCharacters.length > 0">
 					<view
 						class="character-chip"
 						v-for="char in boxCharacters"
 						:key="char"
-						:class="{ 'selected': selectedPriceChars.includes(char) }"
+						:class="{ 'selected': !!priceData[char] }"
 						@click="togglePriceChar(char)"
 					>
 						{{ char }}
@@ -141,11 +255,11 @@
 						<view class="price-inputs-row">
 							<view class="price-input-group">
 								<text class="price-input-label">精一</text>
-								<input class="price-input" type="number" v-model="priceData[char].ELITE1" placeholder="如：165"/>
+								<input class="price-input" type="number" v-model="priceData[char].ELITE1" :placeholder="'当前 ' + priceData[char].cur1"/>
 							</view>
 							<view class="price-input-group">
 								<text class="price-input-label">精二</text>
-								<input class="price-input" type="number" v-model="priceData[char].ELITE2" placeholder="如：170"/>
+								<input class="price-input" type="number" v-model="priceData[char].ELITE2" :placeholder="'当前 ' + priceData[char].cur2"/>
 							</view>
 						</view>
 					</view>
@@ -153,19 +267,51 @@
 				<view class="market-price-tip" v-else>请从上方干员列表选择，或手动添加干员后填写价格</view>
 			</view>
 
-			<!-- 参考资料 -->
+			<!-- 照片：条码照片 / 错误截图，腾讯问卷里最关键的附件 -->
+			<view class="form-item photo-section">
+				<view class="ref-head" @click="showPhotos = !showPhotos">
+					<view class="ref-head-left">
+						<text class="form-label">照片</text>
+						<text class="ref-badge" v-if="photos.length">{{ photos.length }}</text>
+					</view>
+					<text class="ref-toggle">{{ showPhotos ? '收起' : (photos.length ? '继续添加' : '添加（条码问题建议拍）') }}</text>
+				</view>
+				<text class="form-hint" v-if="showPhotos">拍通行证背面的条码 + 商品信息，或小程序里的错误截图。最多 3 张，单张 3MB 内。</text>
+
+				<view class="photo-grid" v-if="showPhotos">
+					<view class="photo-item" v-for="(p, i) in photos" :key="i">
+						<image class="photo-img" :src="p.local || p.url" mode="aspectFill" @tap="previewPhoto(i)"></image>
+						<view class="photo-state" v-if="p.uploading">上传中</view>
+						<view class="photo-state fail" v-else-if="!p.url" @tap="retryPhoto(i)">重试</view>
+						<view class="photo-del" @tap="removePhoto(i)">×</view>
+					</view>
+					<view class="photo-add" v-if="photos.length < 3" @tap="choosePhoto">
+						<text class="photo-add-icon">+</text>
+						<text class="photo-add-text">拍照 / 相册</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 参考资料：默认收起，需要时再展开 -->
 			<view class="form-item reference-section">
-				<text class="form-label required">参考资料（最多10份，必填）</text>
-				<text class="form-hint">支持图片/文字/链接，支持官方渠道和第三方平台，目前上传图片暂时无法审核</text>
-				<text class="form-warning">⚠️ 未填写参考资料将直接被拒</text>
-				
-				<view class="reference-list">
+				<view class="ref-head" @click="showRefs = !showRefs">
+					<view class="ref-head-left">
+						<text class="form-label">参考资料</text>
+						<text class="ref-badge" v-if="references.length">{{ references.length }}</text>
+					</view>
+					<text class="ref-toggle">{{ showRefs ? '收起' : (references.length ? '继续添加' : '添加（建议填）') }}</text>
+				</view>
+				<text class="form-hint" v-if="showRefs">支持图片 / 文字 / 链接，最多 10 份。官方渠道或千岛、淘宝等公开记录都算。</text>
+				<text class="form-warning" v-if="showRefs">⚠️ 没有参考资料的单子审核时更容易被拒</text>
+
+				<view class="reference-list" v-if="showRefs">
 					<view class="reference-item" v-for="(ref, index) in references" :key="index">
 						<view class="reference-header">
-							<text class="reference-type">{{ getRefTypeText(ref.type) }}</text>
+							<text class="reference-type">{{ ref.typeText }}</text>
 							<view class="reference-delete" @tap="removeReference(index)">×</view>
 						</view>
-						<image v-if="ref.type === 'image'" :src="ref.content" mode="aspectFill" class="reference-image" @tap="previewReferenceImage(index)"></image>
+						<image v-if="ref.type === 'image'" :src="ref.local || ref.content" mode="aspectFill" class="reference-image" @tap="previewReferenceImage(index)"></image>
+						<text v-if="ref.type === 'image' && ref.uploading" class="reference-text">上传中…</text>
 						<text v-if="ref.type === 'text'" class="reference-text">{{ ref.content }}</text>
 						<text v-if="ref.type === 'link'" class="reference-link" @tap="openReferenceLink(ref.content)">{{ ref.content }}</text>
 					</view>
@@ -177,7 +323,7 @@
 				</view>
 			</view>
 
-			<view class="reference-notice">
+			<view class="reference-notice" v-if="showRefs">
 				<text class="notice-text">* 仅支持：明日方舟官方淘宝旗舰店、明日方舟朝陇山官方微博/抖音/森空岛账号、明日方舟官方微博及千岛等第三方app记录的数据或者文章信息</text>
 			</view>
 
@@ -187,6 +333,37 @@
 				<textarea class="form-textarea" v-model="feedbackForm.description" placeholder="请详细描述问题或提供其他补充信息" :maxlength="500"/>
 			</view>
 
+			<!-- 用户名（必填）：审核端署名、回信都靠它；有效贡献满 3 次会自动上「关于我们」 -->
+			<view class="form-item">
+				<text class="form-label required">用户名</text>
+				<view class="name-row">
+					<input
+						class="form-input name-input"
+						v-model="feedbackForm.userName"
+						:type="nameInputType"
+						:focus="nameFocus"
+						maxlength="24"
+						placeholder="填个昵称，审核时好称呼你"
+						@blur="saveUserNameCache"
+					/>
+					<!-- 微信端才有「用微信昵称」：其它端拿不到微信号里的昵称 -->
+					<!-- #ifdef MP-WEIXIN -->
+					<view class="name-fetch" @tap="fetchWxNickname">
+						<text class="name-fetch-text">用微信昵称</text>
+					</view>
+					<!-- #endif -->
+				</view>
+				<!-- 点「选微信昵称」后不再弹挡表单的 toast，改成贴在输入框下面的提示条：
+				     微信不允许程序读昵称，能一键填的入口就在键盘顶部那一行。 -->
+				<view class="name-tip" v-if="showNameTip">
+					<text class="name-tip-text" v-if="nicknameReady">↓ 键盘上方点「微信昵称」，一下就能填进来</text>
+					<!-- 后台隐私保护指引没声明「昵称」scope 时（errno:112），键盘上方那一行
+					     根本不会出现 —— 说清原因，别让用户对着一块空键盘找。 -->
+					<text class="name-tip-text" v-else>当前小程序未开通「微信昵称」读取，手动输入一次，下次自动填</text>
+				</view>
+				<text class="form-hint name-hint">随反馈一起提交；有效贡献满 3 次会自动出现在「关于我们 → 玩家贡献」</text>
+			</view>
+
 			<!-- 联系方式 -->
 			<view class="form-item">
 				<text class="form-label">联系方式（可选）</text>
@@ -194,10 +371,32 @@
 			</view>
 
 			<!-- 隐私政策 -->
+			<!-- 不要用原生 <checkbox>：小程序里它点一下会自己翻转内部 checked，
+			     再叠一手 @click="togglePrivacyAgreement" 就是两次翻转 —— 表现成
+			     「点了像没反应」「输入框回填 / 键盘收起时又自己勾上」。
+			     这里改成纯 view 画的自定义选框，状态只由 privacyAgreed 决定。 -->
 			<view class="privacy-section">
-				<checkbox :value="'agree'" :checked="privacyAgreed" @click="togglePrivacyAgreement" color="#409EFF"/>
-				<text class="privacy-text">我已阅读并同意</text>
+				<view class="privacy-check" :class="{ on: privacyAgreed }" @tap="togglePrivacyAgreement">
+					<text class="privacy-tick" v-if="privacyAgreed">✓</text>
+				</view>
+				<text class="privacy-text" @tap="togglePrivacyAgreement">我已阅读并同意</text>
 				<text class="privacy-link" @tap="showPrivacyPolicy">《隐私政策》</text>
+				<text class="privacy-note">提交会记录 IP 与设备信息，仅用于防刷与封禁恶意提交</text>
+			</view>
+
+			<!-- 公开署名：和上面的「隐私政策」是两个独立选择，默认不勾。
+			     不勾也能正常提交，只是不会出现在「关于我们 → 玩家贡献」里。 -->
+			<view class="credit-section">
+				<!-- 只有「勾选框 + 标题」这一行可点。原来整块（含两行说明）都是热区，
+				     键盘一弹页面往上滚，手指落下时人已经站在标题上，于是出现
+				     「点输入框却把署名勾上 / 取消」的鬼现象。 -->
+				<view class="credit-head" @tap="toggleAllowCredit">
+					<view class="privacy-check" :class="{ on: allowCredit }">
+						<text class="privacy-tick" v-if="allowCredit">✓</text>
+					</view>
+					<text class="credit-title">同意公开署名（可选）</text>
+				</view>
+				<text class="credit-sub">勾选后，有效贡献满 3 次会把用户名展示在「关于我们 → 玩家贡献」；不勾选也能提交，仅用于审核回信。</text>
 			</view>
 		</view>
 
@@ -206,7 +405,7 @@
 			<button class="submit-btn" :disabled="!isFormValid || submitting" @click="submitFeedback">
 				{{ submitting ? '提交中...' : '提交反馈' }}
 			</button>
-			<text class="submit-hint">提交后将在1-3个工作日内审核</text>
+			<text class="submit-hint">提交后进入作者审核队列，通过后会直接生成数据修改单</text>
 		</view>
 
 		<!-- 提交成功提示 -->
@@ -226,15 +425,70 @@
 				<scroll-view class="modal-body" scroll-y>
 					<text class="modal-text">感谢您使用方舟通行证谷子查询工具。我们收集的信息仅用于审核反馈，不会分享给第三方。
 
-1. 收集的信息：盒号、修改数据、参考资料、联系方式（选填）。
+1. 收集的信息：盒号、修改数据、参考资料、联系方式（选填），以及提交时的 IP 归属地与设备信息（用于防刷与封禁恶意提交）。
 
 2. 信息的使用：审核反馈、改进数据质量、必要时联系您。
 
-3. 联系方式：通过GitHub仓库提交Issue。
+3. 用户名与公开署名：用户名必填，仅用于审核署名与回信；只有在反馈页勾选「同意公开署名」、且有效贡献满 3 次时，才会把用户名展示在「关于我们 → 玩家贡献」。不勾选不影响提交。
+
+4. 联系方式：可留 QQ / 微信 / 邮箱，便于回信；也可通过 GitHub 仓库提交 Issue。
 
 感谢您的信任！</text>
 				</scroll-view>
 				<button class="modal-btn" @tap="closePrivacyPolicy">关闭</button>
+			</view>
+		</view>
+		<!-- 首次提交告知（只弹一次）：5 秒后才允许勾选同意 -->
+		<view class="notice-overlay" v-if="showNotice" @tap.stop @touchmove.stop.prevent>
+			<view class="notice-card" @tap.stop>
+				<view class="notice-head">
+					<text class="notice-title">提交前，请先看这三条</text>
+					<text class="notice-sub">这个入口只处理数据勘误与审查更新</text>
+					<text class="notice-x" @tap="closeNotice">✕</text>
+				</view>
+				<scroll-view class="notice-body" scroll-y>
+					<view class="notice-item">
+						<text class="notice-no">1</text>
+						<view class="notice-tx">
+							<text class="notice-h">这里只收「数据勘误 / 审查更新」</text>
+							<text class="notice-p">盒号、发售日期、价格、条码、复刻记录写错或漏了，走这个入口。</text>
+							<text class="notice-p">但闪退、卡顿、图片不显示、按钮点不动这类使用问题，请别填在这里——从「我的 → 关于我们 → 问题反馈」进入，或在右上角「…」里打开「方舟通行证谷子查询工具」资料页点「客服」。</text>
+						</view>
+					</view>
+					<view class="notice-item">
+						<text class="notice-no">2</text>
+						<view class="notice-tx">
+							<text class="notice-h">一般 48 小时内给回音</text>
+							<text class="notice-p">通道正常受理时，修改不会超过 48 小时。</text>
+							<text class="notice-p">超过这个时间还没收到回复，也没看到受理通知，就到 QQ 频道催一下：</text>
+							<view class="notice-copy" @tap="copyChannel">
+								<text class="copy-label">QQ 频道</text>
+								<text class="copy-val">pd46148437</text>
+								<text class="copy-btn">{{ copied ? '已复制' : '点我复制' }}</text>
+							</view>
+						</view>
+					</view>
+					<view class="notice-item">
+						<text class="notice-no">3</text>
+						<view class="notice-tx">
+							<text class="notice-h">别灌水，真的会限制</text>
+							<text class="notice-p">与数据无关的灌水、无意义内容请不要提交。</text>
+							<text class="notice-p">多次提交这类内容，可能会被限制设备或 IP 继续使用。</text>
+						</view>
+					</view>
+					<view class="notice-fade"></view>
+				</scroll-view>
+				<view class="notice-foot">
+					<view class="notice-check" @tap="toggleNoticeAgree">
+						<view class="nbox" :class="{ on: noticeAgree }"><text v-if="noticeAgree" class="ntick">✓</text></view>
+						<text class="nlabel">我已阅读并知悉以上三条</text>
+					</view>
+					<button class="notice-btn" :class="{ ready: noticeAgree && noticeLeft === 0 }"
+						:disabled="!noticeAgree || noticeLeft > 0" @tap="confirmNotice">
+						{{ noticeLeft > 0 ? '请先阅读（' + noticeLeft + 's）' : (noticeAgree ? '同意并提交' : '勾选后继续') }}
+					</button>
+					<text class="notice-tip">本提示仅首次出现，勾选同意即代表你已了解</text>
+				</view>
 			</view>
 		</view>
 		<ak-music-bar />
@@ -244,6 +498,10 @@
 <script>
 	import errorLog from "@/utils/errorLog.js";
 import { openLink } from "@/utils/openLink.js";
+import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavailable } from "@/utils/mpNickname.js";
+	import { peek, SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
+	import { submitFeedback } from "@/utils/feedbackSubmit.js";
+	import { uploadFeedbackImage } from "@/utils/feedbackUpload.js";
 	export default {
 		data() {
 			return {
@@ -251,23 +509,54 @@ import { openLink } from "@/utils/openLink.js";
 				boxId: '',
 				submitting: false,
 				showSuccess: false,
+				// 首次提交告知弹窗
+				showNotice: false,
+				noticeAgree: false,
+				noticeLeft: 5,
+				noticeTimer: null,
+				copied: false,
 				privacyAgreed: false,
 				showPrivacyModal: false,
 				typeIndex: 0,
-				feedbackTypes: ['数据错误', '数据缺失', '新增数据', '其他问题'],
+				feedbackTypes: ['数据错误', '数据缺失', '条码问题', '新增数据', '其他问题', '卡面样式'],
 				selectedFields: [],
+				// 模板里不能调用 includes（小程序 WXML 不支持方法调用），勾选状态单独存一份
+				fieldOn: {
+					barcode: false,
+					release_date: false,
+					retail_price: false,
+					size_material: false,
+					type: false,
+					replicate: false,
+					replicate_date: false
+				},
 				boxCharacters: [],
+				charPrice: {},    // 干员名 -> 当前市价 {ELITE1, ELITE2}
+				charIndex: {},    // 干员名 -> Box_Id.json 里的字段名，如 character3
+				originBarcodes: [],   // 当前盒子已有条码（数组），补条码时要在原数组上追加
+				originData: {     // 当前数据：只展示，不参与提交
+					barcodes: '',
+					release_date: '',
+					retail_price: '',
+					size_material: '',
+					type: '',
+					replicate: '',
+					replicate_date: ''
+				},
+				boxMeta: '',
+				dataLoaded: false,
+				showRefs: false,
 				selectedPriceChars: [],
 				priceData: {},
 				newCharInput: '',  // 手动新增干员输入框
 				fieldData: {
+					barcode: '',
 					release_date: '',
 					retail_price: '',
 					size_material: '',
 					type: '',
 					replicate: '',
 					replicate_date: '',
-					replicate: '',
 					characters: ''
 				},
 				typeFieldIndex: 0,
@@ -275,31 +564,74 @@ import { openLink } from "@/utils/openLink.js";
 				replicateIndex: 0,
 				replicateOptions: ['未复刻', '已复刻', '待定'],
 				references: [],
+				// 条码问题：扫码查不到 / 扫出来是别的盒子
+				barcodeTypeIndex: 0,
+				barcodeTypes: ['条码未收录（扫码查不到）', '条码对应错误（扫出来是别的盒子）'],
+				barcodeForm: {
+					code: '',
+					boxName: '',
+					note: ''
+				},
+				// 卡面样式反馈：从抽卡页带过来的干员名（只写进说明，不参与改数据）
+				styleChar: '',
+				// 照片：条码照片 / 错误截图，上传后是 raw 直链
+				showPhotos: false,
+				photos: [],
 				feedbackForm: {
 					boxId: '',
 					description: '',
-					contact: ''
-				}
+					contact: '',
+					// 用户名（必填）。上次填过的写进 storage，下次进页面直接回填。
+					userName: ''
+				},
+				// 微信端用 type="nickname"：键盘顶部会出现「微信昵称」快捷项，点一下即填
+				nameInputType: 'text',
+				nameFocus: false,
+				showNameTip: false,     // 键盘顶部「微信昵称」提示条
+				// 昵称能力是否可用：后台隐私协议声明了「昵称」scope 才为 true。
+				// 首次点击时若被 errno:112 打回，这里会被钩子置为 false，提示条随之改文案。
+				nicknameReady: true,
+				nameTipTimer: null,
+				tapBlockUntil: 0,       // 滚动/聚焦后的误触屏蔽截止时间
+				// 是否同意把用户名公开到「关于我们 → 玩家贡献」（默认不同意，用户主动勾选）
+				allowCredit: false
 			}
 		},
 		
 		computed: {
 			isFormValid() {
 				if (!this.privacyAgreed) return false;
-				if (!this.feedbackForm.boxId.trim()) return false;
-				if (this.typeIndex === 0 && this.selectedFields.length === 0) return false;
-				if (this.typeIndex === 0) {
-					for (let field of this.selectedFields) {
-						if (this.fieldData[field] && this.fieldData[field].trim()) {
-							return true;
-						}
-					}
-					return false;
+				// 用户名必填：没有它既没法在审核端署名，也统计不了贡献次数
+				if (!String(this.feedbackForm.userName || '').trim()) return false;
+				// 图片还在传就别让他点提交（服务端还没拿到链接）
+				if (this.photos.some((p) => p.uploading)) return false;
+				if (this.references.some((r) => r.uploading)) return false;
+
+				const type = this.feedbackTypes[this.typeIndex];
+				// 条码问题：可以不知道盒号，但条码必须有
+				if (type === '条码问题') {
+					return !!String(this.barcodeForm.code || '').trim();
+				}
+				// 卡面样式问题：不需要盒号（抽卡页选到通用池里的干员时没有盒号），
+				// 也不带 modifyData，纯人工看图判断
+				if (type === '卡面样式') return true;
+
+				if (!String(this.feedbackForm.boxId || '').trim()) return false;
+				if (type !== '数据错误') return true;
+
+				const hasPrice = this.selectedPriceChars.some((name) => {
+					const p = this.priceData[name] || {};
+					return String(p.ELITE1 == null ? '' : p.ELITE1).trim() || String(p.ELITE2 == null ? '' : p.ELITE2).trim();
+				});
+				if (!this.selectedFields.length && !hasPrice) return false;
+				// 勾了就必须填，否则用户会以为已经改好了
+				for (const field of this.selectedFields) {
+					if (!String(this.fieldData[field] || '').trim()) return false;
 				}
 				return true;
 			}
 		},
-		
+
 		onLoad(options) {
 			this.loadThemeSetting();
 			// App 与小程序不会自动解开 url 里的中文参数：盒号不全列表里那些中文盒号
@@ -316,11 +648,66 @@ import { openLink } from "@/utils/openLink.js";
 			if (this.boxId) {
 				this.feedbackForm.boxId = this.boxId;
 				this.loadBoxData(this.boxId);
-				this.loadBoxCharacters();
 			}
-			uni.setNavigationBarTitle({ title: '数据反馈' });
+
+			// 扫码查不到的入口会带 ?type=barcode&barcode=xxx 进来：
+			// 类型直接切到「条码问题」，条码预填好，用户只补盒名和照片。
+			if (options.type === 'barcode') {
+				const i = this.feedbackTypes.indexOf('条码问题');
+				if (i > -1) this.typeIndex = i;
+			}
+			if (options.barcode) {
+				let bc = String(options.barcode);
+				try { bc = decodeURIComponent(bc); } catch (e) {}
+				this.barcodeForm.code = bc.trim();
+			}
+
+			// 抽卡页的「干员样式有误」入口会带 ?type=style&char=干员名 进来：
+			// 类型切到「卡面样式」，干员名折进说明，服务端按人工处理（不清数据）。
+			if (options.type === 'style') {
+				const si = this.feedbackTypes.indexOf('卡面样式');
+				if (si > -1) this.typeIndex = si;
+				let ch = String(options.char || '');
+				try { ch = decodeURIComponent(ch); } catch (e) {}
+				if (!ch.trim()) {
+					try { ch = uni.getStorageSync('feedbackCharName') || ''; } catch (e) {}
+				}
+				this.styleChar = String(ch || '').trim();
+			}
+
+			// 用户名：回填上次填过的；微信端切成 nickname 类型（键盘可一键选昵称）
+			this.feedbackForm.userName = this.readUserNameCache();
+			this.allowCredit = this.readAllowCreditCache();
+			// #ifdef MP-WEIXIN
+			this.nameInputType = 'nickname';
+			// 组件内部调用 wx.showNicknameAccessory 失败时（errno:112 = 隐私协议没声明昵称
+			// scope）不会触发任何 input 事件，只往 console.error 打一行。挂个钩子把这行
+			// 捞出来，页面才知道「键盘上方不会出现微信昵称」并改提示，而不是让按钮看着像坏了。
+			this._offNicknameWatch = watchNicknameUnavailable(() => {
+				if (this.nicknameReady === false) return;
+				this.nicknameReady = false;
+				this.showNameTip = true;
+				this.clearNameTipTimer();
+				this.nameTipTimer = setTimeout(() => { this.showNameTip = false; }, 10000);
+			});
+			// #endif
+
+			uni.setNavigationBarTitle({ title: this.styleChar ? '卡面样式反馈' : '数据反馈' });
 		},
 		
+		// 键盘弹起会把页面顶上去，触摸结束那一刻手指下面的元素已经变了 ——
+		// 原生 click 不认这个账，于是「点输入框」常常变成「点了勾选框」。
+		// 这里在滚动期间给勾选类操作挂一个 260ms 的冷却窗，滚动停下后立刻恢复。
+		onPageScroll() {
+			this.tapBlockUntil = Date.now() + 260;
+		},
+
+		onUnload() {
+			this.clearNoticeTimer();
+			this.clearNameTipTimer();
+			if (this._offNicknameWatch) { this._offNicknameWatch(); this._offNicknameWatch = null; }
+		},
+
 		methods: {
 			logError(e, ctx) {
 				try {
@@ -342,109 +729,130 @@ import { openLink } from "@/utils/openLink.js";
 			},
 			
 			loadBoxData(boxId) {
+				// 优先用「原始数据缓存」：里面留着 Box_Id.json 的原字段和市场价，
+				// 比页面上清洗过的 arknightsData 更适合拿来展示「当前值」。
+				let boxData = null;
 				try {
-					console.log('=== 开始加载盒号数据 ===');
-					console.log('目标盒号:', boxId);
-					
-					// 修正：键名是 arknightsData（有 s）
-					let arknightData = uni.getStorageSync('arknightsData');
-					console.log('arknightsData 直接读取:', arknightData ? '有数据' : '无数据');
-					
-					if (!arknightData) {
-						const dataString = uni.getStorageSync('arknightsDataString');
-						console.log('arknightsDataString:', dataString ? '有数据' : '无数据');
-						if (dataString) { 
-							arknightData = JSON.parse(dataString);
-							console.log('解析后数据量:', arknightData ? arknightData.length : 0);
-						}
+					const raw = peek();
+					if (Array.isArray(raw)) {
+						boxData = raw.find((b) => String(b.Box_id || b.boxId || '') === String(boxId)) || null;
 					}
-					
-					if (arknightData && Array.isArray(arknightData)) {
-						console.log('总数据条数:', arknightData.length);
-						// 尝试多种可能的键名
-						let boxData = arknightData.find(box => box.Box_id === boxId);
-						if (!boxData) {
-							boxData = arknightData.find(box => box.boxId === boxId);
+				} catch (e) { this.logError(e); }
+
+				if (!boxData) {
+					try {
+						let arknightData = uni.getStorageSync('arknightsData');
+						if (!arknightData) {
+							const dataString = uni.getStorageSync('arknightsDataString');
+							if (dataString) arknightData = JSON.parse(dataString);
 						}
-						if (!boxData) {
-							boxData = arknightData.find(box => box.id === boxId);
-						}
-						console.log('找到的盒号数据:', boxData);
-						if (boxData) { 
-							this.prefillFormWithBoxData(boxData);
-						} else {
-							console.warn('未找到盒号:', boxId);
-							console.log('第一条数据示例:', JSON.stringify(arknightData[0]).substring(0, 200));
-						}
-					} else {
-						console.error('数据格式错误，不是数组');
-					}
-				} catch (e) { 
-					this.logError(e);
-					console.error('加载盒号数据失败:', e);
+						const list = Array.isArray(arknightData) ? arknightData : Object.values(arknightData || {});
+						boxData = list.find((b) => String(b.Box_id || b.boxId || b.id || '') === String(boxId)) || null;
+					} catch (e) { this.logError(e); }
 				}
+
+				if (boxData) this.prefillFormWithBoxData(boxData);
+				else this.fetchBoxData(boxId);
 			},
-			
+
+			// 本地没有这盒（新盒子 / 清过缓存）→ 直接问服务端要这一条
+			fetchBoxData(boxId) {
+				uni.request({
+					url: SELF_HOSTED_BASE + '/api/box-data/records?ids=' + encodeURIComponent(boxId),
+					method: 'GET',
+					timeout: 8000,
+					success: (res) => {
+						let d = res.data;
+						if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+						const list = (d && (d.records || d.data || d)) || [];
+						if (!Array.isArray(list)) return;
+						const hit = list.find((b) => String(b.Box_id || b.boxId || '') === String(boxId));
+						if (hit) this.prefillFormWithBoxData(hit);
+					},
+					fail: () => {}
+				});
+			},
+
 			prefillFormWithBoxData(boxData) {
-				console.log('=== 开始填充表单数据 ===');
-				console.log('接收到的 boxData:', JSON.stringify(boxData, null, 2));
-				
-				// 填充数据（不自动勾选，让用户手动选择需要修改的字段）
-				if (boxData.release_date) {
-					console.log('填充 release_date:', boxData.release_date);
-					this.fieldData.release_date = boxData.release_date;
+				// 只把原值摆出来展示，不往输入框里塞：
+				// 塞进去用户会以为「已经填好了」，反而漏改。
+				// 条码可能在 barcode（单值）或 barcodes（数组）里，合并去重后展示
+				const bcList = [];
+				if (boxData.barcode) bcList.push(String(boxData.barcode));
+				if (Array.isArray(boxData.barcodes)) {
+					boxData.barcodes.forEach((b) => { if (b) bcList.push(String(b)); });
 				}
-				if (boxData.retail_price) {
-					console.log('填充 retail_price:', boxData.retail_price);
-					this.fieldData.retail_price = boxData.retail_price;
-				}
-				if (boxData.size || boxData.material) {
-					let sizeMaterial = '';
-					if (boxData.size) sizeMaterial += boxData.size;
-					if (boxData.material) sizeMaterial += (sizeMaterial ? '，' : '') + boxData.material;
-					this.fieldData.size_material = sizeMaterial;
-				}
-				// type 字段："true"=盲抽，"false"=单领/赠品，其他=其他
+				this.originBarcodes = bcList.filter((v, i, arr) => arr.indexOf(v) === i);
+				this.originData = {
+					barcodes: this.originBarcodes.join(' / '),
+					release_date: boxData.release_date || '',
+					retail_price: boxData.retail_price || '',
+					size_material: [boxData.size, boxData.material].filter(Boolean).join('，'),
+					type: this.typeTextOf(boxData.type),
+					replicate: this.replicateTextOf(boxData.replicate),
+					replicate_date: boxData.replicate_date || ''
+				};
 				if (boxData.type !== undefined) {
-					if (boxData.type === true || boxData.type === 'true') {
-						this.typeFieldIndex = 0; // 盲抽
-						this.fieldData.type = '盲盒';
-					} else if (boxData.type === false || boxData.type === 'false') {
-						this.typeFieldIndex = 1; // 单领/赠品
-						this.fieldData.type = '单领/赠品';
-					} else {
-						this.typeFieldIndex = 2; // 其他
-						this.fieldData.type = '其他';
-					}
+					this.typeFieldIndex = this.originData.type === '单领/赠品' ? 1 : (this.originData.type === '盲抽' ? 0 : 2);
 				}
-				// replicate 字段：复刻状态
 				if (boxData.replicate !== undefined) {
 					this.replicateIndex = (boxData.replicate === true || boxData.replicate === 'true') ? 1 : 0;
-					this.fieldData.replicate = this.replicateOptions[this.replicateIndex];
 				}
-				const characters = [];
-				for (let i = 1; i <= 10; i++) {
-					const charKey = 'character' + i;
-					if (boxData[charKey]) {
-						if (typeof boxData[charKey] === 'string') {
-							characters.push(boxData[charKey]);
-						} else if (boxData[charKey].name) {
-							characters.push(boxData[charKey].name);
+
+				const chars = [];
+				const price = {};
+				const index = {};
+				for (let i = 1; i <= 20; i++) {
+					const key = 'character' + i;
+					const c = boxData[key];
+					if (!c) continue;
+					const name = typeof c === 'string' ? c : (c.name || '');
+					if (!name) continue;
+					chars.push(name);
+					index[name] = key;
+					if (c && c.market_price) price[name] = c.market_price;
+				}
+				if (Array.isArray(boxData.characters)) {
+					boxData.characters.forEach((c) => {
+						const name = typeof c === 'string' ? c : (c.name || '');
+						if (name && chars.indexOf(name) === -1) {
+							chars.push(name);
+							if (c && c.market_price) price[name] = c.market_price;
 						}
-					}
+					});
 				}
-				if (characters.length > 0) { 
-					this.fieldData.characters = characters.join(', ');
-				}
-				uni.showToast({ title: '已加载当前数据，请勾选需要修改的字段', icon: 'none', duration: 3000 });
+				this.boxCharacters = chars;
+				this.charPrice = price;
+				this.charIndex = index;
+
+				const bits = [];
+				if (this.originData.release_date) bits.push('发售 ' + this.originData.release_date);
+				if (chars.length) bits.push(chars.length + ' 个干员');
+				if (this.originData.replicate) bits.push(this.originData.replicate);
+				this.boxMeta = bits.join(' · ');
+				this.dataLoaded = true;
 			},
-			
+
+			typeTextOf(v) {
+				if (v === true || v === 'true') return '盲抽';
+				if (v === false || v === 'false') return '单领/赠品';
+				return v ? String(v) : '';
+			},
+
+			replicateTextOf(v) {
+				if (v === true || v === 'true') return '已复刻';
+				if (v === false || v === 'false') return '未复刻';
+				return v ? String(v) : '';
+			},
+
 			onTypeChange(e) { this.typeIndex = e.detail.value; },
 			
 			toggleField(field) {
 				const index = this.selectedFields.indexOf(field);
-				if (index > -1) { this.selectedFields.splice(index, 1); }
-				else { this.selectedFields.push(field); }
+				const on = index === -1;
+				if (on) this.selectedFields.push(field);
+				else this.selectedFields.splice(index, 1);
+				this.$set(this.fieldOn, field, on);
 			},
 			
 			onTypeFieldChange(e) {
@@ -458,92 +866,96 @@ import { openLink } from "@/utils/openLink.js";
 			},
 			
 			togglePriceChar(char) {
-				const index = this.selectedPriceChars.indexOf(char);
-				if (index > -1) {
-					this.selectedPriceChars.splice(index, 1);
+				const idx = this.selectedPriceChars.indexOf(char);
+				if (idx > -1) {
+					this.selectedPriceChars.splice(idx, 1);
 					delete this.priceData[char];
 				} else {
 					this.selectedPriceChars.push(char);
-					this.$set(this.priceData, char, { ELITE1: '', ELITE2: '' });
-				}
-			},
-			
-			removePriceChar(char) {
-				const index = this.selectedPriceChars.indexOf(char);
-				if (index > -1) {
-					this.selectedPriceChars.splice(index, 1);
-					delete this.priceData[char];
-				}
-			},
-			
-			loadBoxCharacters() {
-				try {
-					const data = uni.getStorageSync('arknightsData') || {};
-					const boxId = this.feedbackForm.boxId;
-					let box = null;
-					if (Array.isArray(data)) {
-						box = data.find(b => b.Box_id === boxId || b.boxId === boxId || b.id === boxId);
-					} else {
-						for (let key in data) {
-							if (data[key].Box_id === boxId || data[key].boxId === boxId || data[key].id === boxId) {
-								box = data[key];
-								break;
-							}
-						}
-					}
-					if (box) {
-						const chars = [];
-						for (let i = 1; i <= 10; i++) {
-							const charKey = 'character' + i;
-							if (box[charKey]) {
-								if (typeof box[charKey] === 'string') {
-									chars.push(box[charKey]);
-								} else if (box[charKey].name) {
-									chars.push(box[charKey].name);
-								}
-							}
-						}
-						if (chars.length === 0 && Array.isArray(box.characters)) {
-							this.boxCharacters = box.characters.map(c => typeof c === 'string' ? c : (c.name || ''));
-						} else if (chars.length > 0) {
-							this.boxCharacters = chars;
-						}
-					}
-				} catch (e) {
-					this.logError(e);
-					console.log('loadBoxCharacters error', e);
-				}
-			},
-
-			togglePriceChar(char) {
-				const index = this.selectedPriceChars.indexOf(char);
-				if (index > -1) {
-					this.selectedPriceChars.splice(index, 1);
-					delete this.priceData[char];
-				} else {
-					this.selectedPriceChars.push(char);
-					this.$set(this.priceData, char, { ELITE1: '', ELITE2: '' });
+					// 预填当前价格：改数字比从空白开始填更省事
+					const cur = this.charPrice[char] || {};
+					this.$set(this.priceData, char, {
+						ELITE1: cur.ELITE1 == null ? '' : String(cur.ELITE1),
+						ELITE2: cur.ELITE2 == null ? '' : String(cur.ELITE2),
+						cur1: cur.ELITE1 == null ? '—' : cur.ELITE1,
+						cur2: cur.ELITE2 == null ? '—' : cur.ELITE2
+					});
 				}
 			},
 
 			removePriceChar(char) {
-				const index = this.selectedPriceChars.indexOf(char);
-				if (index > -1) {
-					this.selectedPriceChars.splice(index, 1);
+				const idx = this.selectedPriceChars.indexOf(char);
+				if (idx > -1) {
+					this.selectedPriceChars.splice(idx, 1);
 					delete this.priceData[char];
 				}
 			},
+
+			noop() {},
 
 			addCustomChar() {
 				const name = this.newCharInput.trim();
 				if (!name) return;
-				if (this.selectedPriceChars.includes(name)) {
+				if (this.selectedPriceChars.indexOf(name) > -1) {
 					uni.showToast({ title: '该干员已在列表中', icon: 'none' });
 					return;
 				}
 				this.selectedPriceChars.push(name);
-				this.$set(this.priceData, name, { ELITE1: '', ELITE2: '' });
+				this.$set(this.priceData, name, { ELITE1: '', ELITE2: '', cur1: '—', cur2: '—' });
 				this.newCharInput = '';
+			},
+
+
+			// 照片：条码照片 / 错误截图。选完立刻传，拿到 raw 直链再随反馈提交。
+			choosePhoto() {
+				if (this.photos.length >= 3) return;
+				// #ifdef MP-WEIXIN
+				wx.requirePrivacyAuthorize({
+					success: () => { this.pickPhoto(); },
+					fail: () => { this.onPrivacyCancel(); }
+				});
+				// #endif
+				// #ifndef MP-WEIXIN
+				this.pickPhoto();
+				// #endif
+			},
+
+			pickPhoto() {
+				uni.chooseImage({
+					count: Math.max(1, 3 - this.photos.length),
+					sizeType: ['compressed'],
+					sourceType: ['album', 'camera'],
+					success: (res) => {
+						(res.tempFilePaths || []).forEach((local) => {
+							const item = { local: local, url: '', uploading: true };
+							this.photos.push(item);
+							uploadFeedbackImage(local).then((r) => {
+								item.uploading = false;
+								if (r.ok) item.url = r.url;
+								else uni.showToast({ title: r.error || '图片上传失败', icon: 'none' });
+							});
+						});
+					}
+				});
+			},
+
+			retryPhoto(index) {
+				const p = this.photos[index];
+				if (!p || p.uploading || !p.local) return;
+				p.uploading = true;
+				uploadFeedbackImage(p.local).then((r) => {
+					p.uploading = false;
+					if (r.ok) p.url = r.url;
+					else uni.showToast({ title: r.error || '图片上传失败', icon: 'none' });
+				});
+			},
+
+			removePhoto(index) { this.photos.splice(index, 1); },
+
+			previewPhoto(index) {
+				const urls = this.photos.map((p) => p.local || p.url).filter(Boolean);
+				if (!urls.length) return;
+				uni.previewImage({ urls: urls, current: urls[index] || urls[0] });
 			},
 
 			showRefTypeSelector() {
@@ -572,7 +984,7 @@ import { openLink } from "@/utils/openLink.js";
 						title: '输入文字说明', editable: true, placeholderText: '请输入参考资料说明文字',
 						success: (res) => {
 							if (res.confirm && res.content) {
-								this.references.push({ type: 'text', content: res.content });
+								this.references.push({ type: 'text', typeText: '文字', content: res.content });
 							}
 						}
 					});
@@ -581,7 +993,7 @@ import { openLink } from "@/utils/openLink.js";
 						title: '输入链接', editable: true, placeholderText: '请输入参考资料链接',
 						success: (res) => {
 							if (res.confirm && res.content) {
-								this.references.push({ type: 'link', content: res.content });
+								this.references.push({ type: 'link', typeText: '链接', content: res.content });
 							}
 						}
 					});
@@ -592,7 +1004,15 @@ import { openLink } from "@/utils/openLink.js";
 				uni.chooseImage({
 					count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'],
 					success: (res) => {
-						this.references.push({ type: 'image', content: res.tempFilePaths[0] });
+						const local = res.tempFilePaths[0];
+						// 先拿本地路径占位（上传中也能看），传完把 content 换成可访问的直链
+						const item = { type: 'image', typeText: '图片', content: local, local: local, uploading: true };
+						this.references.push(item);
+						uploadFeedbackImage(local).then((r) => {
+							item.uploading = false;
+							if (r.ok) item.content = r.url;
+							else uni.showToast({ title: r.error || '图片上传失败', icon: 'none' });
+						});
 					}
 				});
 			},
@@ -615,8 +1035,8 @@ import { openLink } from "@/utils/openLink.js";
 			removeReference(index) { this.references.splice(index, 1); },
 			
 			previewReferenceImage(index) {
-				const images = this.references.filter(ref => ref.type === 'image').map(ref => ref.content);
-				const current = this.references[index].content;
+				const images = this.references.filter(ref => ref.type === 'image').map(ref => ref.local || ref.content);
+				const current = this.references[index].local || this.references[index].content;
 				if (images.length > 0) { uni.previewImage({ urls: images, current: current }); }
 			},
 			
@@ -630,58 +1050,291 @@ import { openLink } from "@/utils/openLink.js";
 				return typeMap[type] || '未知';
 			},
 			
-			togglePrivacyAgreement() { this.privacyAgreed = !this.privacyAgreed; },
+			/** 滚动/聚焦后的冷却窗内不认勾选，直接吞掉 */
+			blockTap(ms) {
+				this.tapBlockUntil = Date.now() + (ms || 700);
+			},
+			tapBlocked() {
+				return Date.now() < (this.tapBlockUntil || 0);
+			},
+			togglePrivacyAgreement() {
+				if (this.tapBlocked()) return;
+				this.privacyAgreed = !this.privacyAgreed;
+			},
+
+			// ---- 用户名：缓存 + 微信昵称 ----
+			readUserNameCache() {
+				try {
+					const v = uni.getStorageSync('feedbackUserName');
+					return v ? String(v).slice(0, 24) : '';
+				} catch (e) { return ''; }
+			},
+
+			readAllowCreditCache() {
+				try {
+					return uni.getStorageSync('feedbackAllowCredit') === true;
+				} catch (e) { return false; }
+			},
+
+			toggleAllowCredit() {
+				if (this.tapBlocked()) return;
+				this.allowCredit = !this.allowCredit;
+				try { uni.setStorageSync('feedbackAllowCredit', this.allowCredit); } catch (e) {}
+			},
+
+			saveUserNameCache() {
+				const name = String(this.feedbackForm.userName || '').trim();
+				if (!name) return;
+				try { uni.setStorageSync('feedbackUserName', name); } catch (e) {}
+			},
+
+			focusNameInput() {
+				this.nameFocus = false;
+				this.$nextTick(() => { this.nameFocus = true; });
+			},
+
+			clearNameTipTimer() {
+				if (this.nameTipTimer) {
+					clearTimeout(this.nameTipTimer);
+					this.nameTipTimer = null;
+				}
+			},
+
+			/**
+			 * 条码扫描：直接调相机，读到数字就回填到对应输入框。
+			 * target = 'code'  → barcodeForm.code（条码问题 / 缺失数据）
+			 * target = 'field' → fieldData.barcode（数据错误的「条码」更正项）
+			 */
+			scanBarcode(target) {
+				// #ifdef H5
+				uni.showToast({ title: '网页端不支持扫码，请手动输入', icon: 'none' });
+				return;
+				// #endif
+				uni.scanCode({
+					scanType: ['barCode', 'qrCode'],
+					success: (res) => {
+						const raw = String((res && (res.result || res.code)) || '');
+						const code = raw.replace(/[^0-9Xx]/g, '');
+						if (!code) {
+							uni.showToast({ title: '没读到数字条码，换一次试试', icon: 'none' });
+							return;
+						}
+						if (code.length < 8) {
+							uni.showToast({ title: '条码位数不对，请重扫', icon: 'none' });
+							return;
+						}
+						if (target === 'field') {
+							this.fieldData.barcode = code;
+						} else {
+							this.barcodeForm.code = code;
+						}
+						uni.showToast({ title: '已填入 ' + code, icon: 'none', duration: 1800 });
+					},
+					fail: (err) => {
+						const msg = String((err && err.errMsg) || '');
+						// 用户自己取消不算错，别弹提示打扰
+						if (/cancel/i.test(msg)) return;
+						uni.showToast({ title: '调起相机失败，请手动输入', icon: 'none' });
+					}
+				});
+			},
+
+			/**
+			 * 一键取微信昵称。
+			 * 2022 年之后 wx.getUserProfile 返回的昵称做了匿名化（只会是「微信用户」），
+			 * 所以真正可用的主路径是输入框 type="nickname"：聚焦后键盘顶部就有微信昵称
+			 * 快捷项，点一下即填入。这里先试 getUserProfile，拿到真名直接填；拿不到就
+			 * 聚焦输入框并提示，绝不把「微信用户」这种占位名写进用户名。
+			 */
+			async fetchWxNickname() {
+				// #ifdef MP-WEIXIN
+				const fill = (nick, tip) => {
+					this.feedbackForm.userName = String(nick || '').slice(0, 24);
+					this.showNameTip = false;
+					this.clearNameTipTimer();
+					this.saveUserNameCache();
+					uni.showToast({ title: tip || '已填入微信昵称', icon: 'none' });
+				};
+				// 聚焦 type="nickname" 的输入框：键盘上方会多出「微信昵称」一项，点它即填。
+				// 后台隐私协议没声明昵称 scope 时那一项不会出现（组件内部报 errno:112），
+				// 所以这里同时挂提示条，并在钩子把 nicknameReady 置 false 后改文案。
+				const openKeyboard = (toastTitle) => {
+					this.nameInputType = 'nickname';
+					this.focusNameInput();
+					this.showNameTip = true;
+					this.clearNameTipTimer();
+					this.nameTipTimer = setTimeout(() => { this.showNameTip = false; }, 8000);
+					if (toastTitle) uni.showToast({ title: toastTitle, icon: 'none' });
+				};
+				// ① 上次填过的昵称：老用户点一下就走，这才是真的「一键」
+				if (!String(this.feedbackForm.userName || '').trim()) {
+					const cached = this.readUserNameCache();
+					if (cached) { fill(cached, '已填入上次的昵称'); return; }
+				}
+				// ② 已经确认不可用（被 errno:112 打回过一次）：别再让用户对着键盘找入口
+				if (this.nicknameReady === false) {
+					openKeyboard('请手动输入一次，下次自动填');
+					return;
+				}
+				// ③ 先确保隐私协议已授权。没同意时微信不会把昵称交给小程序；
+				//    这一步能救「协议没点同意」的人，救不了「后台没声明 scope」的人。
+				const agreed = await ensurePrivacyAuthorized();
+				if (!agreed) {
+					uni.showToast({ title: '需先同意隐私保护指引', icon: 'none' });
+					openKeyboard();
+					return;
+				}
+				// ④ 基础库 ≥ 2.21.2 才有 input type="nickname"；更老的库退回 getUserProfile，
+				//    但 2022 年后它只会回「微信用户」，拿到占位名仍然走键盘路径。
+				const sdk = getSdkVersion();
+				if (sdkAtLeast(sdk, '2.21.2') || typeof wx === 'undefined' || typeof wx.getUserProfile !== 'function') {
+					openKeyboard('看键盘上方「微信昵称」，点一下即可');
+					return;
+				}
+				wx.getUserProfile({
+					desc: '用于反馈署名与审核回信',
+					success: (res) => {
+						const nick = String((res && res.userInfo && res.userInfo.nickName) || '').trim();
+						// 匿名化之后只会拿到「微信用户」，这种占位名绝不写进用户名
+						if (!nick || nick === '微信用户') { openKeyboard(); return; }
+						fill(nick);
+					},
+					fail: () => openKeyboard()
+				});
+				// #endif
+				// #ifndef MP-WEIXIN
+				uni.showToast({ title: '请直接输入用户名', icon: 'none' });
+				// #endif
+			},
 			showPrivacyPolicy() { this.showPrivacyModal = true; },
 			closePrivacyPolicy() { this.showPrivacyModal = false; },
 			
-			async submitFeedback() {
+			async submitFeedback(force) {
 				if (!this.isFormValid || this.submitting) return;
+				// 首次提交先看告知；同意后带着 force=true 再回来
+				if (force !== true && !this.hasAckedNotice()) {
+					this.openNotice();
+					return;
+				}
 				this.submitting = true;
 				try {
-					let modifyData = {};
-					for (let field of this.selectedFields) {
-						if (this.fieldData[field]) { modifyData[field] = this.fieldData[field]; }
+					const type = this.feedbackTypes[this.typeIndex];
+					const modifyData = {};
+
+					for (const field of this.selectedFields) {
+						// 条码单独处理：拆成数组写 barcodes，字符串写 barcode
+						if (field === 'barcode') continue;
+						const v = String(this.fieldData[field] || '').trim();
+						if (v) modifyData[field] = v;
 					}
-					const feedbackData = {
-						boxId: this.feedbackForm.boxId,
-						type: this.feedbackTypes[this.typeIndex],
+
+					if (this.selectedFields.indexOf('barcode') > -1) {
+						const list = String(this.fieldData.barcode || '')
+							.split(/[,，;；\s]+/)
+							.map((s) => s.trim())
+							.filter(Boolean);
+						if (list.length) {
+							modifyData.barcodes = list;
+							modifyData.barcode = list[0];
+						}
+					}
+
+					// 市价反馈：盒内干员打成 characterN.market_price.*，审核通过能自动开 PR；
+					// 盒里没有的干员定位不到，折进说明交人工处理。
+					const extra = [];
+					this.selectedPriceChars.forEach((name) => {
+						const p = this.priceData[name] || {};
+						const e1 = String(p.ELITE1 == null ? '' : p.ELITE1).trim();
+						const e2 = String(p.ELITE2 == null ? '' : p.ELITE2).trim();
+						if (!e1 && !e2) return;
+						const key = this.charIndex[name];
+						if (key) {
+							if (e1) modifyData[key + '.market_price.ELITE1'] = Number(e1);
+							if (e2) modifyData[key + '.market_price.ELITE2'] = Number(e2);
+						} else {
+							extra.push(name + ' 精一 ' + (e1 || '未填') + ' / 精二 ' + (e2 || '未填'));
+						}
+					});
+
+					let description = String(this.feedbackForm.description || '').trim();
+					if (extra.length) {
+						description = (description ? description + '\n' : '') + '建议新增干员市价：' + extra.join('；');
+					}
+
+					let submitBoxId = String(this.feedbackForm.boxId || '').trim();
+
+					// 条码问题：把「什么情况 / 条码 / 盒子 / 备注」结构化写进说明，
+					// 扫码查不到且当前盒已载入时，顺手把条码补进 barcodes，审核后能直接开 PR。
+					if (type === '条码问题') {
+						const code = String(this.barcodeForm.code || '').trim();
+						const boxName = String(this.barcodeForm.boxName || '').trim();
+						const note = String(this.barcodeForm.note || '').trim();
+						const lines = [this.barcodeTypes[this.barcodeTypeIndex], '条码：' + code];
+						if (boxName) lines.push('盒子：' + boxName);
+						if (note) lines.push('说明：' + note);
+
+						// 盒名填的是 44.0 这种，就当盒号用（服务端允许条码类反馈无盒号）
+						if (/^[0-9]+(\.[0-9]+)?$/.test(boxName)) submitBoxId = boxName;
+
+						const sameBox = !boxName || boxName === this.boxId;
+						if (this.barcodeTypeIndex === 0 && this.dataLoaded && this.boxId && sameBox) {
+							const list = (this.originBarcodes || []).slice();
+							if (list.indexOf(code) === -1) list.push(code);
+							modifyData.barcodes = list;
+							if (!this.originBarcodes.length) modifyData.barcode = code;
+						}
+						description = lines.join('\n') + (description ? '\n' + description : '');
+					} else if (type === '数据缺失' || type === '新增数据') {
+						// 数据缺失/新增：条码是补档的关键，能对上盒号就直接写进 barcodes
+						const code = String(this.barcodeForm.code || '').trim();
+						const boxName = String(this.barcodeForm.boxName || '').trim();
+						const lines = [];
+						if (code) lines.push('条码：' + code);
+						if (boxName) lines.push('盒子名称：' + boxName);
+						if (code && this.dataLoaded && this.boxId) {
+							const list = (this.originBarcodes || []).slice();
+							if (list.indexOf(code) === -1) list.push(code);
+							modifyData.barcodes = list;
+							if (!this.originBarcodes.length) modifyData.barcode = code;
+						}
+						if (lines.length) description = lines.join('\n') + (description ? '\n' + description : '');
+					} else if (type === '卡面样式') {
+						// 样式问题不带 modifyData：服务端看到空 modifyData 直接走人工，
+						// 干员名 + 用户描述足够定位（卡面是本地按 Character_Style.json 渲染的）
+						const head = this.styleChar ? '干员：' + this.styleChar : '';
+						if (head) description = head + (description ? '\n' + description : '');
+					}
+
+					// 图片只交服务端能打开的直链；还没传完 / 传失败的不提交
+					const images = this.photos.filter((p) => p.url).map((p) => p.url);
+					const references = this.references
+						.filter((r) => r.type !== 'image' || (r.content && !r.uploading))
+						.map((r) => ({ type: r.type, typeText: r.typeText, content: r.content }));
+
+					uni.showLoading({ title: '提交中...', mask: true });
+					const r = await submitFeedback({
+						boxId: submitBoxId,
+						type: type,
 						modifyData: modifyData,
-						references: this.references,
-						description: this.feedbackForm.description,
-						contact: this.feedbackForm.contact,
-						status: 'pending',
-						createTime: new Date().toISOString(),
+						references: references,
+						images: images,
+						description: description,
+						contact: String(this.feedbackForm.contact || '').trim(),
+						// 服务端按这个字段聚合「有效贡献次数」，满 3 次自动上玩家贡献位
+						userName: String(this.feedbackForm.userName || '').trim(),
+						// 只有明确勾选「同意公开署名」的工单才会计入玩家贡献榜
+						allowCredit: !!this.allowCredit,
 						privacyAgreed: this.privacyAgreed
-					};
-					let apiSuccess = false;
-					try {
-						const response = await uni.request({
-							url: 'https://arknightsauthorizationseriesdata-editor.pages.dev/api/feedback',
-							method: 'POST', data: feedbackData, timeout: 10000
-						});
-						if (response.statusCode === 200) {
-							apiSuccess = true;
-							console.log('API提交成功:', response.data);
-						}
-					} catch (apiError) {
-						this.logError(apiError);
-						console.error('API提交失败，将保存到本地:', apiError);
-					}
-					if (!apiSuccess) {
-						let feedbackList = [];
-						try {
-							const stored = uni.getStorageSync('feedbackList');
-							if (stored) { feedbackList = JSON.parse(stored); }
-						} catch (e) {
-							this.logError(e);
-							console.error('读取反馈列表失败:', e); 
-						}
-						feedbackList.push(feedbackData);
-						uni.setStorageSync('feedbackList', JSON.stringify(feedbackList));
-						uni.showToast({ title: '网络异常，已保存到本地', icon: 'none' });
+					});
+					uni.hideLoading();
+
+					if (!r.ok) {
+						uni.showToast({ title: r.error || '提交失败，请稍后再试', icon: 'none' });
+						return;
 					}
 					this.showSuccess = true;
 				} catch (error) {
+					uni.hideLoading();
 					this.logError(error);
 					console.error('提交反馈失败:', error);
 					uni.showToast({ title: '提交失败，请重试', icon: 'none' });
@@ -689,7 +1342,75 @@ import { openLink } from "@/utils/openLink.js";
 					this.submitting = false;
 				}
 			},
-			
+
+			hasAckedNotice() {
+				try {
+					const v = uni.getStorageSync('feedbackNoticeAck');
+					return v === 1 || v === '1' || v === true;
+				} catch (e) { return false; }
+			},
+
+			openNotice() {
+				this.showNotice = true;
+				this.noticeAgree = false;
+				this.copied = false;
+				this.startNoticeCountdown();
+			},
+
+			closeNotice() {
+				this.clearNoticeTimer();
+				this.showNotice = false;
+			},
+
+			startNoticeCountdown() {
+				this.clearNoticeTimer();
+				this.noticeLeft = 5;
+				this.noticeTimer = setInterval(() => {
+					if (this.noticeLeft > 0) this.noticeLeft -= 1;
+					if (this.noticeLeft <= 0) this.clearNoticeTimer();
+				}, 1000);
+			},
+
+			clearNoticeTimer() {
+				if (this.noticeTimer) {
+					clearInterval(this.noticeTimer);
+					this.noticeTimer = null;
+				}
+			},
+
+			toggleNoticeAgree() {
+				if (this.noticeLeft > 0) {
+					uni.showToast({ title: '请先看完上面三条', icon: 'none' });
+					return;
+				}
+				this.noticeAgree = !this.noticeAgree;
+			},
+
+			copyChannel() {
+				const done = () => {
+					this.copied = true;
+					setTimeout(() => { this.copied = false; }, 2500);
+				};
+				uni.setClipboardData({
+					data: 'pd46148437',
+					success: done,
+					fail: () => {
+						// 部分环境不给剪贴板权限，退化成让用户长按数字
+						this.copied = true;
+						uni.showToast({ title: '复制失败，请长按数字复制', icon: 'none' });
+						this.logError(new Error('clipboard denied'), 'copyChannel');
+					}
+				});
+			},
+
+			confirmNotice() {
+				if (!this.noticeAgree || this.noticeLeft > 0) return;
+				this.clearNoticeTimer();
+				this.showNotice = false;
+				try { uni.setStorageSync('feedbackNoticeAck', 1); } catch (e) {}
+				this.submitFeedback(true);
+			},
+
 			closeSuccess() {
 				this.showSuccess = false;
 				uni.navigateBack();
@@ -737,7 +1458,7 @@ import { openLink } from "@/utils/openLink.js";
 	.form-item { margin-bottom: 30rpx; }
 	.form-label { font-size: 28rpx; color: #333; font-weight: 500; display: block; margin-bottom: 15rpx; }
 	.form-label.required::before { content: '* '; color: #f56c6c; margin-right: 8rpx; }
-	.form-input { width: 100%; height: 80rpx; background-color: #f8f8f8; border-radius: 10rpx; padding: 0 20rpx; font-size: 28rpx; color: #333; box-sizing: border-box; }
+	.form-input { width: 100%; height: 80rpx; background-color: #f8f8f8; border: none; outline: none; border-radius: 10rpx; padding: 0 20rpx; font-size: 28rpx; color: #333; box-sizing: border-box; }
 	.form-picker { width: 100%; height: 80rpx; background-color: #f8f8f8; border-radius: 10rpx; padding: 0 20rpx; display: flex; align-items: center; }
 	.picker-text { font-size: 28rpx; color: #333; }
 	.form-textarea { width: 100%; min-height: 150rpx; background-color: #f8f8f8; border-radius: 10rpx; padding: 20rpx; font-size: 28rpx; color: #333; box-sizing: border-box; }
@@ -783,6 +1504,118 @@ import { openLink } from "@/utils/openLink.js";
 	.success-title { font-size: 36rpx; font-weight: bold; color: #333; margin-bottom: 15rpx; }
 	.success-text { font-size: 28rpx; color: #666; margin-bottom: 40rpx; text-align: center; }
 	.success-btn { background-color: #409EFF; color: #fff; font-size: 28rpx; padding: 20rpx 60rpx; border-radius: 40rpx; border: none; }
+
+	/* 首次提交告知弹窗 */
+	.notice-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(12, 16, 24, 0.62); display: flex; align-items: center; justify-content: center; z-index: 10001; }
+	.notice-card { width: 88%; max-width: 660rpx; max-height: 86vh; background-color: #fff; border-radius: 28rpx; display: flex; flex-direction: column; overflow: hidden; }
+	.notice-head { position: relative; padding: 40rpx 44rpx 22rpx; }
+	.notice-title { font-size: 36rpx; font-weight: bold; color: #1f2430; display: block; }
+	.notice-sub { font-size: 24rpx; color: #8b93a1; display: block; margin-top: 10rpx; }
+	.notice-x { position: absolute; right: 34rpx; top: 32rpx; font-size: 32rpx; color: #b6bcc7; padding: 6rpx 10rpx; }
+	.notice-body { padding: 0 44rpx; flex: 1 1 auto; min-height: 0; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+	.notice-item { display: flex; padding: 20rpx 0; border-top: 2rpx solid #f2f4f7; }
+	.notice-no { width: 44rpx; height: 44rpx; line-height: 44rpx; text-align: center; border-radius: 50%; background-color: #eef2ff; color: #5b6bd6; font-size: 24rpx; font-weight: bold; flex-shrink: 0; margin-right: 18rpx; }
+	.notice-tx { flex: 1; }
+	.notice-h { font-size: 28rpx; font-weight: bold; color: #1f2430; display: block; }
+	.notice-p { font-size: 24rpx; color: #5d6573; line-height: 1.66; display: block; margin-top: 7rpx; }
+	.notice-fade { position: sticky; bottom: 0; left: 0; height: 44rpx; margin: 0 -44rpx; background: linear-gradient(to top, #fff 34%, rgba(255, 255, 255, 0)); pointer-events: none; }
+	.notice-copy { display: flex; align-items: center; margin-top: 16rpx; padding: 18rpx 22rpx; background-color: #f5f7fa; border-radius: 16rpx; }
+	.copy-label { font-size: 24rpx; color: #8b93a1; margin-right: 14rpx; }
+	.copy-val { font-size: 28rpx; font-weight: bold; color: #2b6cff; letter-spacing: 1rpx; flex: 1; }
+	.copy-btn { font-size: 23rpx; color: #5b6bd6; padding: 8rpx 18rpx; border: 2rpx solid #c9d2ff; border-radius: 999rpx; }
+	.notice-foot { position: relative; z-index: 2; background-color: #fff; padding: 22rpx 44rpx 32rpx; border-top: 2rpx solid #f2f4f7; }
+	.notice-check { display: flex; align-items: center; margin-bottom: 20rpx; }
+	.nbox { width: 36rpx; height: 36rpx; border-radius: 8rpx; border: 2rpx solid #c8cdd6; margin-right: 14rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+	.nbox.on { background-color: #409EFF; border-color: #409EFF; }
+	.ntick { font-size: 24rpx; color: #fff; line-height: 1; }
+	.nlabel { font-size: 25rpx; color: #4a5261; }
+	.notice-btn { width: 100%; height: 84rpx; line-height: 1; display: flex; align-items: center; justify-content: center; border-radius: 42rpx; background-color: #eef0f4; color: #9aa2ae; font-size: 30rpx; font-weight: bold; border: none; }
+	.notice-btn.ready { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; }
+	.notice-tip { font-size: 22rpx; color: #8f97a3; display: block; text-align: center; margin-top: 14rpx; }
+
+/* 顶部盒子卡：确认改的是哪一盒 */
+	.box-card { background:#fff; border-radius:16rpx; padding:24rpx 28rpx; margin-bottom:24rpx; box-shadow:0 4rpx 20rpx rgba(0,0,0,0.05); }
+	.box-card-top { display:flex; align-items:center; justify-content:space-between; }
+	.box-card-id { font-size:30rpx; font-weight:700; color:#333; }
+	.box-card-tag { font-size:22rpx; color:#409EFF; background:#ecf5ff; border-radius:999rpx; padding:4rpx 16rpx; }
+	.box-card-tag.warn { color:#e6a23c; background:#fdf6ec; }
+	.box-card-meta { display:block; margin-top:10rpx; font-size:24rpx; color:#909399; }
+	.box-card-tip { display:block; margin-top:8rpx; font-size:24rpx; color:#606266; line-height:1.5; }
+
+/* 要更正哪几项：自绘勾选，点整行都能切换 */
+	.field-check { width:36rpx; height:36rpx; border-radius:50%; border:2rpx solid #c0c4cc; display:flex; align-items:center; justify-content:center; font-size:22rpx; color:#fff; flex:none; }
+	.field-check.on { background:#409EFF; border-color:#409EFF; }
+	.field-cur { margin-left:auto; max-width:62%; text-align:right; font-size:24rpx; color:#909399; }
+	.field-modify-item { border-radius:12rpx; padding:18rpx 16rpx; }
+	.field-modify-item.is-active { background:#fff; }
+
+/* 参考资料折叠头 */
+	.ref-head { display:flex; align-items:center; justify-content:space-between; padding:6rpx 0; }
+	.ref-head-left { display:flex; align-items:center; }
+	.ref-head-left .form-label { display:inline; margin-bottom:0; }
+	.ref-badge { margin-left:12rpx; font-size:20rpx; color:#fff; background:#409EFF; border-radius:999rpx; padding:0 12rpx; line-height:30rpx; }
+	.ref-toggle { font-size:24rpx; color:#409EFF; }
+	.privacy-note { display:block; width:100%; margin-top:10rpx; font-size:20rpx; color:#b0b4bb; line-height:1.5; }
+
+/* 用户名：输入框 + 「用微信昵称」按钮同排 */
+	.name-row { display:flex; align-items:center; }
+	.name-input { flex:1 1 auto; min-width:0; }
+	.name-fetch { flex:0 0 auto; margin-left:12rpx; padding:0 20rpx; height:80rpx; display:flex; align-items:center; border-radius:10rpx; background:#ecf5ff; border:2rpx solid #b9dcff; }
+	.name-fetch-text { font-size:24rpx; color:#409EFF; line-height:1; }
+	/* 键盘顶部「微信昵称」提示条：贴在输入框下面，不遮挡表单 */
+	.name-tip { margin-top:10rpx; padding:10rpx 14rpx; border-radius:8rpx; background:#fff8e6; border:1rpx solid #ffe3a3; }
+	.name-tip-text { font-size:22rpx; color:#8a6d1f; line-height:1.5; }
+
+	/* 条码输入框右侧的扫描键：13 位数字手敲太容易错，直接调相机回填 */
+	.bc-row { display:flex; align-items:stretch; }
+	.bc-input { flex:1 1 auto; width:auto; min-width:0; }
+	.bc-scan { flex:0 0 auto; margin-left:12rpx; padding:0 18rpx; border-radius:10rpx;
+		background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+		display:flex; align-items:center; justify-content:center; }
+	.bc-scan-text { margin-left:8rpx; font-size:24rpx; line-height:1; color:#fff; }
+	.scan-frame { position:relative; width:34rpx; height:34rpx; }
+	.corner { position:absolute; width:13rpx; height:13rpx; border:3rpx solid #fff; box-sizing:border-box; }
+	.corner.tl { left:0; top:0; border-right:none; border-bottom:none; border-top-left-radius:3rpx; }
+	.corner.tr { right:0; top:0; border-left:none; border-bottom:none; border-top-right-radius:3rpx; }
+	.corner.bl { left:0; bottom:0; border-right:none; border-top:none; border-bottom-left-radius:3rpx; }
+	.corner.br { right:0; bottom:0; border-left:none; border-top:none; border-bottom-right-radius:3rpx; }
+	.scan-line { position:absolute; left:3rpx; right:3rpx; top:50%; height:3rpx; margin-top:-2rpx; background:#fff; }
+	.name-hint { margin-top:10rpx; margin-bottom:0; }
+
+/* 隐私勾选：自定义选框（原生 checkbox 会自己翻转一次，和 @click 叠加就失控） */
+	.privacy-section { display:flex; flex-wrap:wrap; align-items:center; }
+	.privacy-check { flex:0 0 auto; width:34rpx; height:34rpx; margin-right:12rpx; border-radius:8rpx; border:2rpx solid #c8ccd4; background:#fff; display:flex; align-items:center; justify-content:center; }
+	.privacy-check.on { background:#409EFF; border-color:#409EFF; }
+	.privacy-tick { font-size:24rpx; color:#fff; line-height:1; }
+	.privacy-section .privacy-text { display:inline; margin-bottom:0; font-size:26rpx; color:#555; }
+	.privacy-link { margin-left:6rpx; font-size:26rpx; color:#409EFF; }
+
+/* 公开署名：独立一块，跟隐私政策视觉上分开（不是「同意协议」的一部分） */
+	.credit-section { margin-top:18rpx; padding:18rpx 20rpx; border-radius:12rpx; background:#f7f9fc; border:1rpx solid #e8eef7; }
+	.credit-head { display:flex; align-items:center; }
+	.credit-section .privacy-check { margin-top:2rpx; }
+	.credit-tx { flex:1 1 auto; min-width:0; }
+	.credit-title { display:block; font-size:26rpx; color:#333; font-weight:500; }
+	.credit-sub { display:block; margin-top:6rpx; margin-left:46rpx; font-size:21rpx; color:#909399; line-height:1.6; }
+
+/* 条码问题：两种情况的二选一 */
+	.bc-type-row { display:flex; gap:16rpx; margin-bottom:24rpx; }
+	.bc-type { flex:1; padding:22rpx 18rpx; border-radius:14rpx; background:#f7f8fa; border:2rpx solid transparent; }
+	.bc-type.on { background:#ecf5ff; border-color:#409EFF; }
+	.bc-type-name { display:block; font-size:27rpx; color:#333; font-weight:600; }
+	.bc-type-sub { display:block; margin-top:6rpx; font-size:22rpx; color:#909399; }
+	.bc-type.on .bc-type-name { color:#409EFF; }
+
+/* 照片九宫格 */
+	.photo-grid { display:flex; flex-wrap:wrap; gap:16rpx; margin-top:16rpx; }
+	.photo-item { position:relative; width:190rpx; height:190rpx; border-radius:12rpx; overflow:hidden; background:#f0f2f5; }
+	.photo-img { width:100%; height:100%; display:block; }
+	.photo-del { position:absolute; top:6rpx; right:6rpx; width:40rpx; height:40rpx; line-height:36rpx; text-align:center; border-radius:50%; background:rgba(0,0,0,0.55); color:#fff; font-size:28rpx; }
+	.photo-state { position:absolute; left:0; right:0; bottom:0; padding:6rpx 0; text-align:center; font-size:20rpx; color:#fff; background:rgba(0,0,0,0.5); }
+	.photo-state.fail { background:rgba(230,80,80,0.85); }
+	.photo-add { width:190rpx; height:190rpx; border-radius:12rpx; border:2rpx dashed #c8cdd6; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#fafbfc; }
+	.photo-add-icon { font-size:46rpx; color:#b4bac4; line-height:1; }
+	.photo-add-text { margin-top:8rpx; font-size:20rpx; color:#98a2b3; }
 
 /* 干员列表区块 */
 	.market-char-section {

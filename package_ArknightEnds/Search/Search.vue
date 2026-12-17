@@ -667,7 +667,7 @@
 import { openLink, linkActionText } from "@/utils/openLink.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
-		searchWordUrl: 'https://raw.githubusercontent.com/huangjinzhou1/ArknightsAuthorization_Series_End/refs/heads/main/searchWord.json'
+		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json'
 	};
 	
 	// 知晓云配置 - 开源版本clientId为空，商业版请配置知晓云
@@ -1403,7 +1403,7 @@ validateSearchWords(searchWords) {
 				}
 				
 				// 从内置外号中添加
-				Object.keys(this.builtinNicknames).forEach(characterName => {
+				Object.keys(this.builtinNicknames || {}).forEach(characterName => {
 					allSuggestions.push({
 						name: characterName,
 						nicknames: this.builtinNicknames[characterName],
@@ -2548,7 +2548,7 @@ validateSearchWords(searchWords) {
 					console.error('检查更新失败:', error);
 					this.dataStatusMessage = '检查更新失败，使用备用URL';
 					
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 					
 					if (!this.currentVersion) {
 						this.currentVersion = '未知版本';
@@ -2573,13 +2573,13 @@ validateSearchWords(searchWords) {
 					} catch (error) {
 						this.logError(error);
 						console.error('获取数据URL失败:', error);
-						this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json';
+						this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 						this.latestVersion = this.latestVersion || '未知版本';
 					}
 				}
 
 				if (!this.dataUrl) {
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 				}
 
 				// 2. 构建多源列表
@@ -2619,7 +2619,7 @@ validateSearchWords(searchWords) {
 			// 构建数据源列表
 			buildDataSourceList(primaryUrl) {
 				const sources = [];
-				const githubRepo = 'huangjinzhou1/ArknightsAuthorization_Series_End';
+				const githubRepo = 'awadwd/arknights-authorization-data';
 				const boxFile = 'Box_Id.json';
 				
 				// #ifdef H5
@@ -2636,11 +2636,11 @@ validateSearchWords(searchWords) {
 				}
 				sources.push({ name: 'jsDelivr(CDN)', url: 'https://cdn.jsdelivr.net/gh/' + githubRepo + '@main/' + boxFile });
 				sources.push({ name: 'GitHub Raw', url: 'https://raw.githubusercontent.com/' + githubRepo + '/main/' + boxFile });
-				sources.push({ name: 'GitCode(固定)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/blobs/305677c26b71ba53f916c48112b2b17afb23d32e/Box_Id.json' });
+				sources.push({ name: 'GitCode(固定)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json' });
 				// #endif
 				
 				if (primaryUrl && !primaryUrl.includes('gitcode.com')) {
-					sources.push({ name: 'GitCode(备用)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/raw/main/Box_Id.json' });
+					sources.push({ name: 'GitCode(备用)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json' });
 				}
 				
 

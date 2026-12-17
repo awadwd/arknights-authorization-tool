@@ -27,7 +27,8 @@
             >{{ t.label }}</view>
           </view>
         </view>
-        <view class="pick-row" v-if="!unsupported">
+        <!-- 混池是把所有常规盒的款混在一起洗，本来就没有「这一盒」的概念，不放选盒入口 -->
+        <view class="pick-row" v-if="!unsupported && selType !== 'mix'">
           <text class="pick-label">盒号</text>
           <view class="box-open" @click="sheetBox = true">
             <text class="box-open-id">{{ curBox ? curBox.id : '—' }}</text>
@@ -35,6 +36,39 @@
             <text class="box-open-arrow">›</text>
           </view>
         </view>
+      </view>
+
+      <!-- 资源预载：立绘 / 音效 / 卡面样式提前备好，翻面那一下才不用等网 -->
+      <view class="pre" v-if="!unsupported">
+        <view class="pre-head">
+          <view class="pre-title">
+            <text class="pre-title-t">资源预载</text>
+            <text class="pre-badge">预载体验更佳</text>
+          </view>
+          <view class="pre-act" :class="{ busy: preRunning }" @click="preRunning ? stopPreload() : startPreload()">
+            {{ preRunning ? '停止' : (preReady ? '重新预载' : '开始预载') }}
+          </view>
+        </view>
+
+        <view class="pre-tgs">
+          <view class="pre-tg" :class="{ on: preCfg.img }" @click="togglePre('img')">
+            <text class="pre-tg-n">立绘</text>
+            <text class="pre-tg-s">{{ preCfg.img ? '开' : '关' }}</text>
+          </view>
+          <view class="pre-tg" :class="{ on: preCfg.audio }" @click="togglePre('audio')">
+            <text class="pre-tg-n">音效</text>
+            <text class="pre-tg-s">{{ preCfg.audio ? '开' : '关' }}</text>
+          </view>
+          <view class="pre-tg" :class="{ on: preCfg.style }" @click="togglePre('style')">
+            <text class="pre-tg-n">卡面样式</text>
+            <text class="pre-tg-s">{{ preCfg.style ? '开' : '关' }}</text>
+          </view>
+        </view>
+
+        <view class="pre-bar" v-if="preRunning">
+          <view class="pre-bar-fill" :style="{ width: prePct + '%' }"></view>
+        </view>
+        <text class="pre-note" :class="{ ok: !preRunning && preReady }">{{ preNote }}</text>
       </view>
 
       <!-- 联动 / 音律联觉：版式不同，暂未适配 -->
@@ -49,8 +83,8 @@
         <text class="ns-foot">常规款仍可在本页拆盒 · 14 抽洗匀自选</text>
       </view>
 
-      <!-- 摊开的白礼盒 -->
-      <view class="hero" v-if="!unsupported">
+      <!-- 摊开的白礼盒：单领/赠品不做盲抽，没有「盒里挑一格」这回事 -->
+      <view class="hero" :style="boxThemeStyle" v-if="!unsupported && !isGift">
         <view class="hero-glow"></view>
         <view class="hero-box">
           <view class="hb-lid"></view>
@@ -65,12 +99,12 @@
 
       <view class="draw-area" v-if="!unsupported">
         <view class="pool-stat">
-          <text class="pool-stat-main">{{ remain }}<i>/</i>{{ total }}</text>
-          <text class="pool-stat-label">本盒剩余 / 共 {{ total }} 包</text>
+          <text class="pool-stat-main">{{ isGift ? giftPool.length : remain }}<i>/</i>{{ isGift ? giftPool.length : total }}</text>
+          <text class="pool-stat-label">{{ isGift ? '这一盒全部卡面 · 可直接观赏' : '本盒剩余 / 共 ' + total + ' 包' }}</text>
         </view>
-        <view class="btn-draw" @click="draw">
-          <text class="btn-draw-main">{{ remain > 0 ? '进 盒 挑 一 包' : '这 盒 空 了' }}</text>
-          <text class="btn-draw-sub">{{ remain > 0 ? '¥25 · 自己选位置' : '点这里 · 换新盒' }}</text>
+        <view class="btn-draw" @click="isGift ? openGiftView() : draw()">
+          <text class="btn-draw-main">{{ isGift ? '开 始 观 赏' : (remain > 0 ? '进 盒 挑 一 包' : '这 盒 空 了') }}</text>
+          <text class="btn-draw-sub">{{ isGift ? '单领 / 赠品不做盲抽' : (remain > 0 ? '¥25 · 自己选位置' : '点这里 · 换新盒') }}</text>
         </view>
         <view class="draw-links">
           <view class="link-btn" @click="openHistory">抽卡记录</view>
@@ -81,15 +115,122 @@
         </view>
       </view>
 
-      <view class="home-foot">玩家自制模拟器 · 与鹰角网络官方无关 · 仅供娱乐</view>
+      <view class="home-foot">
+        <text class="hf-line">玩家自制模拟器 · 与鹰角网络官方无关 · 仅供娱乐</text>
+        <view class="hf-link" @click="openLicenses">
+          <text class="hf-link-t">开源协议说明</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- ==================== 单领 / 赠品：直接观赏卡面 ==================== -->
+    <view class="gn-gift" v-else-if="scene === 'gift'">
+      <view class="gn-gift">
+        <view class="gf-hud" :style="{ top: (sbh + 12) + 'px' }">
+          <view class="hud-btn" @click="closeGift">✕</view>
+          <text class="hud-mid">{{ curBox ? '#' + curBox.id : '' }} · 单领/赠品</text>
+          <text class="hud-count">{{ giftPool.length }} 张</text>
+        </view>
+        <view class="gf-body" :style="{ paddingTop: (sbh + 56) + 'px' }">
+          <text class="gf-tip">这一类没有盲抽与整盒之分，盒里每一张都是确定款 —— 点开直接看卡面。</text>
+          <view class="gf-grid">
+            <view
+              v-for="(g, i) in giftPool"
+              :key="'gf' + i"
+              class="gf-cell"
+              :class="{ 'gf-e2': g.elite === 2 }"
+              @click="giftIdx = i"
+            >
+              <image class="gf-img" :src="g.art" mode="aspectFill" />
+              <view class="gf-slug" :style="giftCellSlug(g)"></view>
+              <text class="gf-cn">{{ g.name }}</text>
+              <text class="gf-name">{{ (g.style && g.style.en) || g.name }}</text>
+              <text class="gf-tag">{{ g.elite === 2 ? 'E2' : 'E1' }}</text>
+            </view>
+          </view>
+          <text class="gf-tip" v-if="!giftPool.length">这个盒号没有可观赏的卡面数据。</text>
+        </view>
+
+        <!-- 放大：整张卡 + 左右翻页 -->
+        <view v-if="giftCard" class="cv-mask">
+          <view class="cv-backdrop" @click="giftIdx = -1"></view>
+          <view class="cv-stage">
+            <view class="cv-card">
+              <view class="cw-card">
+                <view class="face back">
+                  <view class="fb-grid"></view>
+                  <text class="fb-mark">RHODES ISLAND</text>
+                  <text class="fb-mark2">ARKNIGHTS</text>
+                  <view class="fb-code" :style="barcodeStyleFor(giftCard.code)"></view>
+                  <text class="fb-foot">PASSPORT · AUTHENTICATED</text>
+                  <view class="f-sleeve"></view>
+                </view>
+                  <view class="face front" :class="{ e2: giftCard.elite === 2 }">
+                    <view class="f-art">
+                      <image v-if="giftCard.art" class="f-art-img" :src="giftCard.art" mode="aspectFill" />
+                    </view>
+                    <view class="f-shade"></view>
+                    <view class="f-slug" :style="giftFace.slug"></view>
+                    <view class="f-wash" v-if="giftCard.elite === 2" :style="giftFace.wash"></view>
+                    <view class="f-strip" :style="giftFace.strip"></view>
+                    <view class="f-crest" v-if="giftFace.crest">
+                      <image class="f-crest-img" :src="giftFace.crest" mode="aspectFit" />
+                    </view>
+                    <view class="f-barcode" :style="giftFace.barcode"></view>
+                    <text class="f-pin">{{ giftFace.codeText }}</text>
+                    <image class="f-deco" src="/static/gacha/deco_e1.png" mode="aspectFill" />
+                    <image class="f-class" :src="giftFace.classSrc" mode="aspectFit" />
+                    <text class="f-name" :class="giftFace.nameCls" :style="giftFace.nameStyle">{{ giftFace.name }}</text>
+                    <text class="f-code">{{ giftFace.codeText }}</text>
+                    <text class="f-tag">STAFF</text>
+                    <text class="f-role">{{ giftFace.role }}</text>
+                    <view class="f-sleeve"></view>
+                    <view class="f-wm">
+                      <text>ARKNIGHTS PASSPORT</text>
+                      <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                      <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                      <text>ARKNIGHTS PASSPORT</text>
+                      <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                      <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                      <text>ARKNIGHTS PASSPORT</text>
+                      <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                      <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                    </view>
+                  </view>
+              </view>
+            </view>
+            <view class="cv-info">
+              <text class="cv-name">{{ giftCard.name }}</text>
+              <text class="cv-meta">{{ giftCard.elite === 2 ? '精二' : '精一' }} · {{ giftCard.boxId }} · {{ giftCard.code }}</text>
+              <text class="cv-price">{{ giftCard.price ? '参考市价 ¥' + giftCard.price : '参考市价 —' }}</text>
+              <view class="cv-report" @click="openStyleFeedbackOf(giftCard.name)">
+                <text class="cv-report-t">干员样式有误？点我反馈</text>
+              </view>
+            </view>
+            <text class="cv-tip">点空白处关闭</text>
+            <view
+              class="gv-nav prev"
+              :class="{ off: giftIdx <= 0 }"
+              @click.stop="giftPrev"
+            >‹</view>
+            <view
+              class="gv-nav next"
+              :class="{ off: giftIdx >= giftPool.length - 1 }"
+              @click.stop="giftNext"
+            >›</view>
+          </view>
+          <text class="cv-close" @click="giftIdx = -1">✕</text>
+        </view>
+      </view>
     </view>
 
     <!-- ==================== 拆卡舞台 ==================== -->
-    <view class="gn-stage" :class="{ 'stage-flash': flash }" v-else>
+    <view class="gn-stage" :class="{ 'stage-flash': flash }" :style="boxThemeStyle" v-else>
       <view class="stage-hud" :style="{ top: (sbh + 12) + 'px' }">
         <view class="hud-btn" @click="closeStage">✕</view>
         <text class="hud-mid">{{ hudText }}</text>
         <text class="hud-count">{{ remainLabel }}</text>
+        <view class="hud-btn hud-sfx" :class="{ off: !sfxOn }" @click="toggleSfx">♪</view>
       </view>
 
       <view class="deck">
@@ -199,41 +340,57 @@
           <view class="p-mouth"><view class="pm-fiber"></view></view>
         </view>
 
-        <!-- 层 3：通行证卡 -->
+        <!-- 层 3：通行证卡（背面朝外 → 翻面见人） -->
         <view class="card-wrap" :class="cardCls" :style="cardStyle" @click="tapCard">
           <view class="cw-card">
-            <view class="face front">
-              <view class="f-art">
-                <image v-if="card.art" class="f-art-img" :src="card.art" mode="aspectFill" />
-              </view>
-              <view class="f-shade"></view>
-              <view class="f-plate"></view>
 
-              <!-- 左侧竖脊：竖排 RHODES ISLAND + code39 条码 -->
-              <view class="f-spine">
-                <text class="f-spine-t">RHODES ISLAND</text>
-                <view class="f-barcode" :style="barcodeStyle"></view>
-              </view>
-
-              <view class="f-top">
-                <text>ARKNIGHTS</text>
-                <text>PASSPORT</text>
-              </view>
-
-              <view class="f-rule"></view>
-              <text class="f-name">{{ card.nameEn || card.name }}</text>
-              <text class="f-meta">ARKNIGHTS · {{ card.code }}</text>
-
-              <view class="f-badge"><i></i></view>
-              <text class="f-foot">Operator of Rhodes Island</text>
-              <text class="f-copy">© HYPERGRYPH</text>
-
-              <view class="f-edge"></view>
+            <!-- 卡背：抽出来的第一眼是这个面，不带任何干员信息 -->
+            <view class="face back">
+              <view class="fb-grid"></view>
+              <text class="fb-mark">RHODES ISLAND</text>
+              <text class="fb-mark2">ARKNIGHTS</text>
+              <view class="fb-code" :style="barcodeStyle"></view>
+              <text class="fb-foot">PASSPORT · AUTHENTICATED</text>
               <view class="f-sleeve"></view>
             </view>
+
+            <!-- 正面：官方版式 —— 英文名、阵营色块 / 彩窗、条码、职业图标 -->
+              <view class="face front" :class="{ e2: card.elite === 2 }">
+                <view class="f-art">
+                  <image v-if="card.art" class="f-art-img" :src="card.art" mode="aspectFill" />
+                </view>
+                <view class="f-shade"></view>
+                <view class="f-slug" :style="stageFace.slug"></view>
+                <view class="f-wash" v-if="card.elite === 2" :style="stageFace.wash"></view>
+                <view class="f-strip" :style="stageFace.strip"></view>
+                <view class="f-crest" v-if="stageFace.crest">
+                  <image class="f-crest-img" :src="stageFace.crest" mode="aspectFit" />
+                </view>
+                <view class="f-barcode" :style="stageFace.barcode"></view>
+                <text class="f-pin">{{ stageFace.codeText }}</text>
+                <image class="f-deco" src="/static/gacha/deco_e1.png" mode="aspectFill" />
+                <image class="f-class" :src="stageFace.classSrc" mode="aspectFit" />
+                <text class="f-name" :class="stageFace.nameCls" :style="stageFace.nameStyle">{{ stageFace.name }}</text>
+                <text class="f-code">{{ stageFace.codeText }}</text>
+                <text class="f-tag">STAFF</text>
+                <text class="f-role">{{ stageFace.role }}</text>
+                <view class="f-sleeve"></view>
+                <view class="f-wm">
+                  <text>ARKNIGHTS PASSPORT</text>
+                  <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                  <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                  <text>ARKNIGHTS PASSPORT</text>
+                  <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                  <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                  <text>ARKNIGHTS PASSPORT</text>
+                  <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                  <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                </view>
+              </view>
+            </view>
+
           </view>
         </view>
-
       </view>
 
       <text class="gn-hint">{{ hint }}</text>
@@ -253,8 +410,10 @@
           <view class="btn-solid" v-if="remain > 0" @click="again">再 抽 一 包</view>
           <view class="btn-solid" v-else @click="finishBox">换 新 盒</view>
         </view>
+        <view class="rs-report" @click="openStyleFeedback">
+          <text class="rs-report-t">干员样式有误？点我反馈</text>
+        </view>
       </view>
-    </view>
 
     <!-- ==================== 盒号抽屉 ==================== -->
     <view v-if="sheetBox" class="sheet-mask" @click="sheetBox = false"></view>
@@ -301,47 +460,84 @@
     </view>
 
     <!-- ==================== 记录：回看抽出过的卡面 ==================== -->
-    <view v-if="viewCard" class="cv-mask" @click="closeCard">
-      <view class="cv-stage" @click.stop>
+    <!-- 关闭只由「背景层」和右上角 ✕ 负责：内容层不放任何会冒泡到 mask 的关闭处理器，
+         否则点「精一/精二」「去抽一发」都会被当成点空白处直接退出 -->
+    <view v-if="viewCard" class="cv-mask">
+      <view class="cv-backdrop" @click="closeCard"></view>
+      <view class="cv-stage">
         <view class="cv-card">
           <view class="cw-card">
-            <view class="face front">
-              <view class="f-art">
-                <image v-if="viewCard.art" class="f-art-img" :src="viewCard.art" mode="aspectFill" />
-              </view>
-              <view class="f-shade"></view>
-              <view class="f-plate"></view>
 
-              <view class="f-spine">
-                <text class="f-spine-t">RHODES ISLAND</text>
-                <view class="f-barcode" :style="barcodeStyleFor(viewCard.code)"></view>
-              </view>
-
-              <view class="f-top">
-                <text>ARKNIGHTS</text>
-                <text>PASSPORT</text>
-              </view>
-
-              <view class="f-rule"></view>
-              <text class="f-name">{{ viewCard.nameEn || viewCard.name }}</text>
-              <text class="f-meta">ARKNIGHTS · {{ viewCard.code || '—' }}</text>
-
-              <view class="f-badge"><i></i></view>
-              <text class="f-foot">Operator of Rhodes Island</text>
-              <text class="f-copy">© HYPERGRYPH</text>
-
-              <view class="f-edge"></view>
+            <view class="face back">
+              <view class="fb-grid"></view>
+              <text class="fb-mark">RHODES ISLAND</text>
+              <text class="fb-mark2">ARKNIGHTS</text>
+              <view class="fb-code" :style="barcodeStyleFor(viewCard.code)"></view>
+              <text class="fb-foot">PASSPORT · AUTHENTICATED</text>
               <view class="f-sleeve"></view>
             </view>
+
+              <view class="face front" :class="{ e2: viewCard.elite === 2 }">
+                <view class="f-art">
+                  <image v-if="viewCard.art" class="f-art-img" :src="viewCard.art" mode="aspectFill" />
+                </view>
+                <view class="f-shade"></view>
+                <view class="f-slug" :style="viewFace.slug"></view>
+                <view class="f-wash" v-if="viewCard.elite === 2" :style="viewFace.wash"></view>
+                <view class="f-strip" :style="viewFace.strip"></view>
+                <view class="f-crest" v-if="viewFace.crest">
+                  <image class="f-crest-img" :src="viewFace.crest" mode="aspectFit" />
+                </view>
+                <view class="f-barcode" :style="viewFace.barcode"></view>
+                <text class="f-pin">{{ viewFace.codeText }}</text>
+                <image class="f-deco" src="/static/gacha/deco_e1.png" mode="aspectFill" />
+                <image class="f-class" :src="viewFace.classSrc" mode="aspectFit" />
+                <text class="f-name" :class="viewFace.nameCls" :style="viewFace.nameStyle">{{ viewFace.name }}</text>
+                <text class="f-code">{{ viewFace.codeText }}</text>
+                <text class="f-tag">STAFF</text>
+                <text class="f-role">{{ viewFace.role }}</text>
+                <view class="f-sleeve"></view>
+                <view class="f-wm">
+                  <text>ARKNIGHTS PASSPORT</text>
+                  <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                  <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                  <text>ARKNIGHTS PASSPORT</text>
+                  <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                  <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                  <text>ARKNIGHTS PASSPORT</text>
+                  <text>方舟通行证谷子查询工具 · 禁止印刷</text>
+                  <text>© HYPERGRYPH · NON-COMMERCIAL</text>
+                </view>
+              </view>
+            </view>
+
           </view>
-        </view>
         <view class="cv-info">
           <text class="cv-name">{{ viewCard.name }}</text>
           <text class="cv-meta">{{ viewCard.elite === 2 ? '精二' : '精一' }} · {{ viewCard.boxId || '—' }}<text v-if="viewCard.code"> · {{ viewCard.code }}</text></text>
-          <text class="cv-price">{{ viewCard.price ? '参考市价 ¥' + viewCard.price : '参考市价 —' }}</text>
+          <text class="cv-price" v-if="!previewOn">{{ viewCard.price ? '参考市价 ¥' + viewCard.price : '参考市价 —' }}</text>
+
+          <!-- 预览：精一/精二切换 → 免责说明 → 去抽一发 -->
+          <view class="pv-bar" v-if="previewOn">
+            <view class="pv-seg" v-if="previewE2Art">
+              <text class="pv-seg-i" :class="{ on: viewCard.elite === 1 }" @click="setPreviewElite(1)">精一</text>
+              <text class="pv-seg-i" :class="{ on: viewCard.elite === 2 }" @click="setPreviewElite(2)">精二</text>
+            </view>
+            <text class="pv-note">卡面为本地模拟渲染，与官方实物存在差距，仅供参考，以实物为准</text>
+            <view class="pv-go" @click="goDrawFromPreview">
+              <text class="pv-go-t">去 抽 一 发</text>
+              <text class="pv-go-s">盲抽只选位置 · 不指定角色</text>
+            </view>
+          </view>
+
+          <!-- 反馈放最后：预览态下主角是「去抽一发」，别让反馈按钮抢在上面 -->
+          <view class="cv-report" @click="openStyleFeedbackOf(viewCard.name)">
+            <text class="cv-report-t">干员样式有误？点我反馈</text>
+          </view>
         </view>
-        <text class="cv-tip">点空白处关闭</text>
+        <text class="cv-tip">{{ previewOn ? '点空白处返回' : '点空白处关闭' }}</text>
       </view>
+      <text class="cv-close" @click="closeCard">✕</text>
     </view>
 
     <ak-music-bar />
@@ -350,11 +546,69 @@
 
 <script>
 import artMap from './gacha-art.js';
+import * as sfx from '@/utils/gachaSfx.js';
+import { referencePrice } from '@/utils/marketPrice.js';
+import { isEnabled as isBoxSyncEnabled } from '@/utils/boxDataSync.js';
+import { readPriceTable, refreshPriceTable } from '@/utils/priceTable.js';
+import { styleOf, windowGradient, windowFade, factionLogo, inkOf } from '@/utils/charStyle.js';
+import { charMeta } from '@/utils/charMeta.js';
+import { markDailyTask } from '@/utils/dailyTask.js';
+import * as preload from '@/utils/preload.js';
+import * as boxColors from '@/utils/boxColors.js';
+
+/* 价格统一取整（参考价/千岛价都可能带小数），无效值返回 undefined 表示「没有价」 */
+function rint(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined;
+}
+
+/* 英文名字号要按「实际宽度」定，不能按字符数分级 —— `LUO XIAOHEI` 11 个字符
+   按字符数会被判成 l1（最大号），结果直接被卡面宽度截成 `LUO XIAO…`。
+   这里按字宽表估一个相对宽度（大写字母 / 窄字 / 空格分别取不同的 em 值），
+   再反解出能塞进 72% 卡宽的字号。
+   系数是用 446 个名字在真实字体下的排版宽度反推出来的，宁可略保守也不要截断：
+   最宽的「SKADI THE CORRUPTING HEART」实测算下来占 69%，离右缘硬边界 75.5% 还有余量。
+   注意：卡面统一 toUpperCase 渲染，所以表里只需cover大写；西里尔 / 变音字母按 0.74 估。 */
+const NAME_AVAIL = 0.72;   // 目标占宽（相对卡宽），右缘硬边界是 75.5%
+const NAME_MAX = 0.134;    // 上限 = 官方大号标题
+const NAME_MIN = 0.046;    // 下限，再小就没法看了
+const NARROW = "Iil`'\u2019.,:;!|";
+
+function nameWidthEm(text) {
+  let w = 0;
+  for (const ch of String(text || '')) {
+    if (ch === ' ') w += 0.33;
+    else if (NARROW.indexOf(ch) >= 0) w += 0.34;
+    else if (ch === 'M' || ch === 'W') w += 0.95;
+    else if (ch >= 'A' && ch <= 'Z') w += 0.72;
+    else if (ch >= '0' && ch <= '9') w += 0.60;
+    else w += 0.74;          // 俄文 / 变音字母
+  }
+  return w || 1;
+}
+
+/** 给定名字算字号（返回相对卡宽的倍数） */
+export function fitNameSize(text) {
+  const size = NAME_AVAIL / nameWidthEm(text);
+  return Math.max(NAME_MIN, Math.min(NAME_MAX, size));
+}
 
 const STORE_DECK = 'gn2_deck_';
 const STORE_SLOT = 'gn2_slots_';
 const STORE_HIST = 'gn2_history';
 const STORE_SEL = 'gn2_selected';
+
+/* 职业中文 → 官方通行证上的英文职业名（卡面职业图标按它取图） */
+const CLASS_EN = {
+  '先锋': 'VANGUARD',
+  '近卫': 'GUARD',
+  '重装': 'DEFENDER',
+  '狙击': 'SNIPER',
+  '术师': 'CASTER',
+  '医疗': 'MEDIC',
+  '辅助': 'SUPPORTER',
+  '特种': 'SPECIALIST'
+};
 
 /* 一大盒 14 抽（保配），盒内两列各 7 排；抽走一抽就空一格
    注意：盒内顺序是"洗匀"的，不是官方直邮那种按编号排好的顺序 */
@@ -365,10 +619,16 @@ const PACKS = 14;
    旧版按「角色」记录，会让一个 7 角色的盒子里同名角色反复出现 → 必须重铺 */
 const SLOT_VER = 3;
 
-/* 盒类型归一：只有常规款走 Next 流程，联动 / 音律联觉（whitelist·ambience·special）单独归一类 */
+/* 盒类型归一：
+   normal      常规款（走拆盒 14 抽）
+   cooperation 联动款（数据结构与常规一致，已放开）
+   special     单领 / 赠品（只有一款、没有盲抽与整盒之分，不做拆盒，直接看卡面）
+   music       whitelist / ambience 音律联觉（另一套版式，转稳定版）
+   注意 special 不能再并进 music：那一类用户要的是「观赏卡面」，不是「转稳定版」 */
 function toBoxType(t) {
   const v = String(t || 'normal').toLowerCase();
   if (v === 'normal' || v === 'cooperation') return v;
+  if (v === 'special') return 'gift';
   return 'music';
 }
 
@@ -408,6 +668,7 @@ export default {
 
       phase: 'case',        // case | toptear | opening | flat | picking | pouch | card | flipped
       topPull: 0,           // 盒顶撕拉进度 0..1
+      sfxOn: true,          // 拆盒音效开关（存 storage，跨页面记忆）
       pull: 0,
       ty: 0,
       caseOpen: false,
@@ -424,14 +685,37 @@ export default {
       pickedSlot: -1,
       boxLeftMap: {},       // 每个盒号还剩几抽（抽空一盒就少一盒）
 
-      card: { name: '', elite: 1, art: '', code: '', boxId: '', price: null, nameEn: '' },
+      card: { name: '', elite: 1, art: '', code: '', boxId: '', price: null, nameEn: '', style: null },
 
       deck: [],
       hist: [],
       viewIdx: -1,          // 记录里正在回看的那一条（-1 = 没打开）
 
+      /* ── 单张卡面预览（从盒详情点「通行证卡面」进来）──
+         只画这一位干员，不进牌桌、不落抽卡记录、不动剩余抽数。 */
+      previewOn: false,
+      previewName: '',
+      previewBoxId: '',
+      previewElite: 1,
+
       sheetBox: false,
-      sheetHist: false
+      sheetHist: false,
+
+      /* ── 资源预载 ── */
+      preCfg: { img: true, audio: true, style: true },
+      preRunning: false,
+      preDone: 0,
+      preTotal: 0,
+      preLabel: '',
+      preNote: '',
+      preToken: null,       // { cancelled } 用来中途叫停
+      preState: { key: '', imgs: 0, total: 0, at: 0, audio: 0, style: false },
+
+      /* ── 单领 / 赠品：不做盲抽，直接看卡面 ── */
+      giftIdx: -1,
+
+      /* ── 外盒配色（ctxz/txz boxColors 重映射，随包快照 + /api/box-colors 覆盖）── */
+      boxColorMap: boxColors.currentDoc().boxes || {}
     };
   },
 
@@ -440,17 +724,50 @@ export default {
       // 状态栏高度 + 一点呼吸位；H5 / 桌面端 statusBarHeight 为 0
       return Math.max(26, (this.sbh || 0) + 12);
     },
+    /* 外盒配色（对齐 ctxz/txz 的用法：外盒 / 袋体 / 内袋端 = 盒号 box 色，条带印刷只做 accent 用 band 色）
+       首页礼盒 + 抽卡舞台共用；没收录的盒号返回 {} 走 CSS 默认白盒绿袋 */
+    boxThemeStyle() {
+      const id = this.curBox ? this.curBox.id : '';
+      const row = id && this.boxColorMap ? this.boxColorMap[id] : null;
+      if (!row || typeof row.box !== 'string') return {};
+      const band = typeof row.band === 'string' ? row.band : row.box;
+      return {
+        /* 外盒：主色 / 高光 / 暗部 / 纸盒内衬（浅色纸面）*/
+        '--boxc': row.box,
+        '--boxc-hi': boxColors.mixHex(row.box, '#ffffff', 0.36),
+        '--boxc-lo': boxColors.mixHex(row.box, '#000000', 0.16),
+        '--boxc-pale': boxColors.mixHex(row.box, '#ffffff', 0.80),
+        '--boxc-pale-lo': boxColors.mixHex(row.box, '#ffffff', 0.66),
+        /* 镭射袋 / 小盒内袋：跟随盒号主色（和 TXZ 内袋同色），不再是整片 band 色 */
+        '--bagc': row.box,
+        '--bagc-hi': boxColors.mixHex(row.box, '#ffffff', 0.42),
+        '--bagc-lo': boxColors.mixHex(row.box, '#000000', 0.20),
+        /* 条带 / 印刷 accent 用 band 色（袋面横条、封边锯齿、盒盖压条）*/
+        '--bandc': band,
+        '--bandc-hi': boxColors.mixHex(band, '#ffffff', 0.22),
+        '--bandc-lo': boxColors.mixHex(band, '#000000', 0.20)
+      };
+    },
     typeChips() {
       return [
         { key: 'normal', label: '常规' },
         { key: 'cooperation', label: '联动' },
         { key: 'music', label: '音律联觉' },
+        { key: 'gift', label: '单领/赠品' },
         { key: 'mix', label: '超级混池' }
       ];
     },
-    /* 联动款 / 音律联觉款盒内结构与卡面版式都不同，Next 版要单独做一层 */
+    /* 单领 / 赠品这一类：盒里只有一款（没有盲抽/整盒两条码的说法），
+       所以不做拆盒与洗牌，直接摊开看卡面。 */
+    isGift() {
+      return this.selType === 'gift';
+    },
+    /* 联动款（cooperation）与常规款数据结构一致（人 + 精一/精二两款），
+       盒体印刷只是视觉差异，已放开走同一套拆盒流程。
+       音律联觉（whitelist·ambience）是纯中文盒号 + 另一套卡面版式，
+       撕口和袋型都不同，仍然转稳定版。 */
     unsupported() {
-      return this.selType === 'cooperation' || this.selType === 'music';
+      return this.selType === 'music';
     },
     unsupportedLabel() {
       return this.selType === 'music' ? '音律联觉款' : '联动款';
@@ -465,6 +782,31 @@ export default {
       // 混池只混已适配的常规款，避免把联动/音律的卡混进来
       if (this.selType === 'mix') return this.boxes.filter(b => b.type === 'normal');
       return this.boxes.filter(b => b.type === this.selType);
+    },
+    /* 本盒要预热的立绘：精一 + 精二都算，去重后最多 14 张 */
+    boxArts() {
+      const box = this.curBox;
+      if (!box) return [];
+      const out = [];
+      box.chars.forEach((c) => {
+        const pair = artMap[c.name] || [];
+        if (pair[0]) out.push(pair[0]);
+        if (pair[1] && pair[1] !== pair[0]) out.push(pair[1]);
+      });
+      return out;
+    },
+    preKey() {
+      const box = this.curBox;
+      return box ? box.id : '';
+    },
+    preReady() {
+      // 依赖 preState 才会在预载跑完后重算；只读 storage 的话视图不会刷新
+      const st = this.preState || {};
+      return !!this.preKey && st.key === this.preKey && st.total > 0 && st.imgs >= st.total;
+    },
+    prePct() {
+      if (!this.preTotal) return 0;
+      return Math.max(2, Math.min(100, Math.round(this.preDone / this.preTotal * 100)));
     },
     curBox() {
       const list = this.poolBoxes;
@@ -572,14 +914,70 @@ export default {
     cardStyle() {
       return { '--ty': this.ty + 'px' };
     },
+    /* ── 卡面派生 ─────────────────────────────────────────────── */
+    /* 三处卡面（抽卡舞台 / 记录回看 / 单领观赏）都用 faceOf() 算一套绑定，
+       省得同样的 style 逻辑抄三份、改一处漏两处。 */
+    stageFace() { return this.faceOf(this.card); },
+    viewFace() { return this.faceOf(this.viewCard); },
+    giftFace() { return this.faceOf(this.giftCard); },
     e2Count() {
       return this.hist.filter(h => h.elite === 2).length;
     },
     uniqueCount() {
       return new Set(this.hist.map(h => h.name)).size;
     },
+    /* 单领 / 赠品：这一盒里能直接观赏的卡（每款一张，不洗不乱） */
+    giftPool() {
+      const box = this.curBox;
+      if (!box) return [];
+      const out = [];
+      box.chars.forEach((c, i) => {
+        this.variantsOfChar(c, i).forEach((v) => {
+          const pair = artMap[c.name] || [];
+          const art = v.e === 2 ? (pair[1] || pair[0] || c.av || '') : (pair[0] || pair[1] || c.av || '');
+          out.push({
+            name: c.name,
+            elite: v.e === 2 ? 2 : 1,
+            art,
+            code: 'AK' + String(box.id).replace(/\D/g, '').padStart(3, '0') + (v.e === 2 ? 'E2' : 'E1'),
+            boxId: box.id,
+            price: v.e === 2 ? c.p2 : c.p1,
+            style: styleOf(c.name, art)
+          });
+        });
+      });
+      return out;
+    },
+    /* 正在放大观赏的那一张 */
+    giftCard() {
+      if (this.giftIdx < 0) return null;
+      return this.giftPool[this.giftIdx] || null;
+    },
+    /* 预览的这一位有没有真正的精二立绘（没有就别给「精二」切换，否则两张一模一样） */
+    previewE2Art() {
+      const pair = artMap[this.previewName] || [];
+      const e1 = pair[0] || '';
+      const e2 = pair[1] || '';
+      return /_2\.png/i.test(e2) && e2 !== e1;
+    },
     /* 记录里点开的那一条 → 还原成一张完整的卡（老记录没存图的按名字+精一/精二补） */
     viewCard() {
+      /* 预览模式：只按名字现场拼一张，和 hist / 牌桌完全无关 */
+      if (this.previewOn) {
+        if (!this.previewName) return null;
+        const elite = this.previewElite === 2 && this.previewE2Art ? 2 : 1;
+        const art = this.artOf(this.previewName, elite);
+        return {
+          name: this.previewName,
+          nameEn: '',
+          elite,
+          art,
+          price: null,
+          code: this.previewCodeOf(elite),
+          boxId: this.previewBoxId || '',
+          style: styleOf(this.previewName, art)
+        };
+      }
       if (this.viewIdx < 0) return null;
       const h = this.hist[this.viewIdx];
       if (!h) return null;
@@ -591,16 +989,20 @@ export default {
         art: h.art || this.artOf(h.name, elite),
         price: h.price == null ? null : h.price,
         code: h.code || '',
-        boxId: h.boxId || ''
+        boxId: h.boxId || '',
+        // 记录里没存样式，按名字 + 立绘现场再算一遍（数据更新后回看也跟着变）
+        style: styleOf(h.name, h.art || this.artOf(h.name, elite))
       };
     }
   },
 
-  onLoad() {
+  onLoad(q) {
+    const opt = q || {};
     try {
       const info = uni.getSystemInfoSync();
       this.sbh = info.statusBarHeight || 0;
     } catch (e) {}
+    this.sfxOn = sfx.isEnabled();
     try {
       const t = uni.getStorageSync('themeMode');
       if (t === 'light') this.themeMode = 'light';
@@ -609,24 +1011,125 @@ export default {
       const sel = uni.getStorageSync(STORE_SEL);
       if (sel && sel.boxId) { this.selBoxId = sel.boxId; this.selType = sel.type || 'normal'; }
     } catch (e) {}
+
+    /* 从盒详情点「通行证卡面」进来：?preview=1&char=干员名&box=盒号
+       只画这一张，不洗牌、不进牌桌、不写抽卡记录。 */
+    if (String(opt.preview || '') === '1' && this.applyPreviewQuery(opt)) {
+      this.loadData(true);
+      this.syncPrices();
+      this.preCfg = preload.getConfig();
+      this.preState = preload.getState();
+      this.refreshPreNote();
+      this.refreshBoxColors();
+      return;
+    }
+
     this.loadData();
+    this.syncPrices();
+    // 卡面配色 / 音效 / 立绘：按用户设置预载，关着的时候仍然能用，只是翻卡要等网
+    this.preCfg = preload.getConfig();
+    this.preState = preload.getState();
+    this.refreshPreNote();
+    this.refreshBoxColors();
+    if (preload.anyEnabled() && !this.preReady) {
+      // 上次没预载过本盒 → 自动跑一次，用户什么都不用点
+      setTimeout(() => { this.startPreload(true); }, 600);
+    } else if (this.preCfg.style) {
+      // 已经预载过立绘：样式数据还是回源校一次（20KB，改得慢但不该一直用旧的）
+      preload.preloadStyle().catch(function () {});
+    }
+  },
+
+  onUnload() {
+    // 离开页面把播放器全释放，别留一堆 InnerAudioContext 在后台
+    try { sfx.dispose(); } catch (e) {}
   },
 
   methods: {
+    /* 一处算齐整张正面需要的绑定。
+       版式照着官方实物（通行认证 17.0）：白脊 0–17.65% 印竖排条码，
+       17.65% 起是色块，色块里英文名 / 编号 / 职业图标 / 阵营水印。 */
+    faceOf(card) {
+      const empty = {
+        slug: {}, wash: {}, strip: {}, barcode: {},
+        name: '', nameCls: 'l1', nameStyle: {}, codeText: '', role: '', classSrc: '', crest: ''
+      };
+      if (!card) return empty;
+      const s = card.style || {};
+      const isE2 = card.elite === 2;
+      const colorTop = s.color || '#2a2f38';
+      const win = Array.isArray(s.window) && s.window.length >= 2 ? s.window : [colorTop, colorTop];
+      /* 通行证上印的永远是英文名，中文名一个都不许上卡（官方实体卡没有中文名）。
+         数据没覆盖到的干员宁可空着，也不印中文 —— 印上去一眼就是假的。
+         s.en 来自 Character_Style.json；card.nameEn 是老记录里存过的英文名。 */
+      const latin = String(s.en || card.nameEn || '').trim();
+      /* 只拦「中日韩汉字」。乌萨斯干员的官方名是俄文（Роса / Истина）、
+         维多利亚的是带变音符的拉丁（Młynar / Wiš'adel / Yūtenji Nyamu），
+         那些都必须原样印上去，不能一刀切成空。 */
+      const name = /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(latin)
+        ? ''
+        : latin.toUpperCase();
+      /* 名字带 “(愚人节单领)” 这类后缀的，去掉括号再查一次职业 */
+      const meta = charMeta(card.name)
+        || charMeta(String(card.name || '').replace(/[（(][^）)]*[）)]/g, '').trim())
+        || {};
+      const cls = CLASS_EN[meta.profession] || 'GUARD';
+      const fac = String(s.factionEn || s.factionName || 'RHODES ISLAND').toUpperCase();
+      const logo = factionLogo(s.faction);
+      return {
+        /* 精一：纯色块盖住下半身（只露半身）；
+           精二：整块透明底，彩透渐变从右下角铺开、往左上淡出（覆盖整块下半部）。 */
+        slug: isE2
+          ? { backgroundColor: 'transparent', backgroundImage: windowFade(win) }
+          : { background: colorTop },
+        /* 精二再压一层「透色 + 玻璃棱」：上亮下暗，斜向细棱，整块不是一段死渐变 */
+        wash: {
+          backgroundImage:
+            'linear-gradient(318deg, rgba(0,0,0,.30) 0%, rgba(0,0,0,.06) 26%,'
+            + ' rgba(0,0,0,0) 46%),'
+            + 'repeating-linear-gradient(112deg, rgba(255,255,255,.085) 0 1px,'
+            + ' rgba(255,255,255,0) 1px 20px)'
+        },
+        /* 色块左缘那条杂色条 */
+        strip: {
+          backgroundImage: 'linear-gradient(180deg, ' + win[0] + ' 0%, '
+            + (win[1] || win[0]) + ' 50%, ' + (win[Math.min(2, win.length - 1)] || win[0]) + ' 100%)'
+        },
+        barcode: this.code39Style(name || 'RHODES', 180, inkOf(colorTop)),
+        name,
+        nameCls: name.length > 19 ? 'l3' : name.length > 12 ? 'l2' : 'l1',
+        /* 字号按宽度反解，长名不再靠「降一档」猜 */
+        nameStyle: {
+          fontSize: 'calc(var(--cw) * ' + fitNameSize(name).toFixed(4) + ')',
+          letterSpacing: name.length > 10 ? '-.032em' : '-.022em'
+        },
+        codeText: card.code ? 'ARKNIGHTS - ' + card.code : 'ARKNIGHTS',
+        role: cls + ' / ' + fac,
+        classSrc: '/static/gacha/class/' + cls + '.png',
+        crest: logo ? '/static/gacha/fac/' + logo + '.png' : ''
+      };
+    },
+
     /* ---------- 数据 ---------- */
-    loadData() {
+    loadData(quiet) {
       let raw = null;
       try { raw = uni.getStorageSync('arknightsData'); } catch (e) {}
       if (!raw || !Array.isArray(raw) || !raw.length) {
         this.loading = false;
-        uni.showModal({
-          title: '还没有盒号数据',
-          content: '请先回首页点「更新干员数据」，再回来抽卡。',
-          showCancel: false
-        });
+        /* 预览模式不弹窗：用户只是来看一张卡面，没数据也不该被打断 */
+        if (!quiet) {
+          uni.showModal({
+            title: '还没有盒号数据',
+            content: '请先回首页点「更新干员数据」，再回来抽卡。',
+            showCancel: false
+          });
+        }
         return;
       }
       const map = {};
+      // 抽卡专用价格表：参考价优先，没有参考价的干员退回千岛价（都已取整）
+      const T = readPriceTable();
+      const pmap = T ? T.map : null;
       raw.forEach(b => {
         const id = String(b.Box_id || '').trim();
         if (!id) return;
@@ -638,12 +1141,15 @@ export default {
           const c = b['character' + i];
           if (!c || !c.name) continue;
           if (box.chars.some(x => x.name === c.name)) continue;
+          const nm = String(c.name).trim();
+          const row = pmap ? pmap[id + '|' + nm] : null;
+          const ref = referencePrice(c) || {};
           box.chars.push({
-            name: String(c.name).trim(),
+            name: nm,
             av: c.imageUrl || '',
             noE1: !!c.nolyELITE1,
-            p1: c.market_price && c.market_price.ELITE1,
-            p2: c.market_price && c.market_price.ELITE2
+            p1: row && row.E1 !== undefined && row.E1 !== null ? row.E1 : rint(ref.ELITE1),
+            p2: row && row.E2 !== undefined && row.E2 !== null ? row.E2 : rint(ref.ELITE2)
           });
         }
       });
@@ -652,8 +1158,36 @@ export default {
       list.sort((a, b) => parseFloat(a.id) - parseFloat(b.id));
       this.boxes = list;
       this.loading = false;
+      /* 预览模式只把盒号表装进来备用（「去抽一发」要用），
+         不 refreshLeft / syncDeck —— 看一张卡面不该顺手把这盒洗了、还落一份存档 */
+      if (quiet) return;
       this.refreshLeft();
       this.syncDeck();
+    },
+
+    // 后台校一次价格表，拿到就地把卡面价格换掉（不重铺牌序，避免正在抽的进度乱序）
+    async syncPrices() {
+      try {
+        if (isBoxSyncEnabled() || !readPriceTable()) await refreshPriceTable(false);
+      } catch (e) {}
+      const t = readPriceTable();
+      if (!t) return;
+      this.boxes.forEach(b => {
+        b.chars.forEach(c => {
+          const row = t.map[b.id + '|' + c.name];
+          if (!row) return;
+          if (row.E1 !== undefined && row.E1 !== null) c.p1 = row.E1;
+          if (row.E2 !== undefined && row.E2 !== null) c.p2 = row.E2;
+        });
+      });
+    },
+
+    /* 外盒配色：先用随包快照，再后台拉 /api/box-colors（有新鲜缓存时直接跳过） */
+    refreshBoxColors() {
+      try { this.boxColorMap = Object.assign({}, boxColors.currentDoc().boxes || {}); } catch (e) {}
+      boxColors.loadBoxColors().then((doc) => {
+        if (doc && doc.boxes) this.boxColorMap = Object.assign({}, doc.boxes);
+      }).catch(() => {});
     },
 
     pickType(key) {
@@ -661,6 +1195,7 @@ export default {
       this.selBoxId = '';
       this.syncDeck();
       this.saveSel();
+      this.refreshPreNote();
     },
 
     chooseBox(b) {
@@ -668,6 +1203,9 @@ export default {
       this.sheetBox = false;
       this.syncDeck();
       this.saveSel();
+      this.refreshPreNote();
+      // 换了盒号就是另一批立绘，开着的预载顺手补上
+      if (this.preCfg.img && !this.preRunning && !this.preReady) this.startPreload(true);
     },
 
     saveSel() {
@@ -679,6 +1217,8 @@ export default {
       this.syncSlots();
       const box = this.curBox;
       if (!box) { this.deck = []; return; }
+      // 单领/赠品走观赏视图，没有牌序，不用洗
+      if (this.selType === 'gift') { this.deck = []; return; }
       if (this.selType === 'mix') {
         const all = [];
         this.boxes.forEach(b => b.chars.forEach((c, i) => all.push({ boxId: b.id, idx: i })));
@@ -691,6 +1231,8 @@ export default {
     syncSlots() {
       const box = this.curBox;
       if (!box) { this.slotState = null; return; }
+      // 单领/赠品不做盲抽，别给它铺「盒内 14 格」的存档（会一直留在 storage 里）
+      if (this.selType === 'gift') { this.slotState = null; this.slotKey = ''; return; }
       const key = this.selType === 'mix' ? (STORE_SLOT + 'mix') : (STORE_SLOT + box.id);
       let st = null;
       try { st = uni.getStorageSync(key); } catch (e) {}
@@ -790,8 +1332,11 @@ export default {
     },
 
     /* ---------- Code39 条码（真实编码，不是花纹） ---------- */
-    code39Style(text, deg) {
+    code39Style(text, deg, ink) {
       deg = deg || 90;
+      /* 白脊上的条码是深色油墨；卡背那条是浅色。不传就维持浅色默认。 */
+      const inkOn = ink || 'rgba(248,249,240,.92)';
+      const inkOff = 'rgba(0,0,0,0)';
       const chars = ('*' + String(text || '0')).toUpperCase().split('');
       const segs = [];
       let x = 0;
@@ -808,7 +1353,7 @@ export default {
       const stops = segs.map(s => {
         const a = (s.x / total * 100).toFixed(3);
         const b = ((s.x + s.w) / total * 100).toFixed(3);
-        return (s.bar ? 'rgba(248,249,240,.92)' : 'rgba(248,249,240,0)') + ' ' + a + '% ' + b + '%';
+        return (s.bar ? inkOn : inkOff) + ' ' + a + '% ' + b + '%';
       }).join(', ');
       return {
         backgroundImage: 'linear-gradient(' + deg + 'deg, ' + stops + ')',
@@ -903,7 +1448,9 @@ export default {
         price,
         boxId,
         nameEn: (char.nameEn || ''),
-        code
+        code,
+        // 英文名 / 阵营 / 阵营色 / 彩窗色组：用户手动设置 > 远端 JSON > 自动识别
+        style: styleOf(char.name, art)
       };
       this.barcodeStyle = this.code39Style(code, 180);
     },
@@ -947,6 +1494,7 @@ export default {
       this.phase = 'picking';
       this.hint = '';
       this.prepareCard(char, boxId, hit.e);
+      sfx.play('pick');
       uni.vibrateShort && uni.vibrateShort({ success() {} });
 
       // 那一格抬起来 → 盒子淡出 → 这包被抽到台面中央
@@ -957,6 +1505,13 @@ export default {
         this.phase = 'pouch';
         this.hint = '向上抽出通行证';
       }, 280);
+    },
+
+    /* ---------- 音效开关 ---------- */
+    toggleSfx() {
+      this.sfxOn = !this.sfxOn;
+      sfx.setEnabled(this.sfxOn);
+      if (this.sfxOn) sfx.play('pick');   // 开的时候给一声，确认真的响了
     },
 
     /* ---------- 盒顶撕拉手势（阶段 1） ---------- */
@@ -980,6 +1535,8 @@ export default {
       }
       const p = Math.max(0, Math.min(1, dx / 130));
       this.topPull = p;
+      // 撕裂声跟着手势走（内部 150ms 节流，拖多快都不会糊成一片）
+      if (p > 0.05) sfx.play('rip');
       if (p > 0.18 && !this._tsnap) {
         this._tsnap = true;
         uni.vibrateShort && uni.vibrateShort({ success() {} });
@@ -1002,6 +1559,7 @@ export default {
       this.topPull = 1;
       this.phase = 'opening';
       this.hint = '';
+      sfx.play('tear');
       uni.vibrateShort && uni.vibrateShort({ success() {} });
 
       // 撕条飞出 → 盒盖翻开 + 整体摊平
@@ -1050,6 +1608,7 @@ export default {
       this.hint = '点一下 · 看卡面';
       this.cardOut = true;
       this.ty = 0;
+      sfx.play('pull');
     },
 
     tapCard() {
@@ -1058,6 +1617,7 @@ export default {
         this.flipped = true;
         this.hint = '';
         const elite = this.card.elite === 2;
+        sfx.reveal(elite);
         if (elite) { this.flash = true; setTimeout(() => { this.flash = false; }, 620); }
         this.pushHistory();
         return;
@@ -1123,8 +1683,162 @@ export default {
       this.flash = false;
     },
 
+    /* ---------- 资源预载 ---------- */
+    togglePre(key) {
+      const patch = {};
+      patch[key] = !this.preCfg[key];
+      this.preCfg = preload.setConfig(patch);
+      this.refreshPreNote();
+      // 刚打开某一项、且这一盒还没预载过 → 立刻补一次，别让用户再点一遍
+      if (patch[key] && !this.preRunning) this.startPreload(true);
+    },
+
+    /* manual=false 是进页面自动跑：不弹「已预载」提示，也不打断用户 */
+    startPreload(manual) {
+      if (this.preRunning) return;
+      if (!preload.anyEnabled(this.preCfg)) {
+        if (manual) uni.showToast({ title: '三类都关着，没有要预载的', icon: 'none' });
+        return;
+      }
+      const token = { cancelled: false };
+      this.preToken = token;
+      this.preRunning = true;
+      this.preDone = 0;
+      this.preTotal = 0;
+      this.preLabel = '准备中';
+      this.preNote = '正在预载…';
+
+      const arts = this.preCfg.img ? this.boxArts : [];
+      preload.runPreload({
+        arts,
+        key: this.preKey,
+        token,
+        onProgress: (p) => {
+          this.preLabel = p.label || this.preLabel;
+          if (p.phase === 'img') {
+            this.preDone = p.done;
+            this.preTotal = p.total;
+          }
+          this.preNote = this.preLabel + ' ' + (p.phase === 'img' ? p.done + '/' + p.total : '完成');
+        }
+      }).then((r) => {
+        this.preRunning = false;
+        this.preToken = null;
+        this.preState = preload.getState();
+        if (r.cancelled) {
+          this.preNote = '已停止预载 · 抽卡仍然可用，只是翻卡要等图';
+          return;
+        }
+        const bits = [];
+        if (r.imgsTotal) bits.push('立绘 ' + r.imgs + '/' + r.imgsTotal);
+        if (this.preCfg.audio) bits.push('音效已就绪');
+        if (r.style) bits.push('卡面样式已更新');
+        this.preNote = bits.length ? ('已预载 · ' + bits.join(' · ')) : '已预载完成';
+        if (manual) uni.showToast({ title: '预载完成', icon: 'none' });
+      }).catch(() => {
+        this.preRunning = false;
+        this.preToken = null;
+        this.preNote = '预载失败 · 不影响抽卡，可稍后重试';
+      });
+    },
+
+    stopPreload() {
+      if (this.preToken) this.preToken.cancelled = true;
+      this.preRunning = false;
+      this.preNote = '已停止预载';
+    },
+
+    /* 首页那行小字：分「已就绪 / 待预载 / 全关」三种状态 */
+    refreshPreNote() {
+      if (this.preRunning) return;
+      const st = this.preState || preload.getState();
+      const cfg = this.preCfg || preload.getConfig();
+      if (!preload.anyEnabled(cfg)) {
+        this.preNote = '三类都关着。不预载也能抽，只是翻面要等图、音效会晚一点。';
+        return;
+      }
+      if (this.preKey && preload.artsReadyFor(this.preKey)) {
+        const at = st.at ? new Date(st.at) : null;
+        const when = at ? (at.getMonth() + 1) + '/' + at.getDate() + ' ' + at.getHours() + ':' + String(at.getMinutes()).padStart(2, '0') : '';
+        this.preNote = '本盒立绘已预载 ' + st.imgs + ' 张' + (when ? ' · ' + when : '') + ' · 换盒号需要重新预载';
+        return;
+      }
+      this.preNote = '预载本盒立绘（约 2~3MB）、音效与卡面样式，翻面不用等加载。换盒号后需重新预载。';
+    },
+
+    /* ---------- 单领 / 赠品：直接观赏 ---------- */
+    openGiftView() {
+      if (!this.giftPool.length) {
+        uni.showToast({ title: '这一盒没有卡面数据', icon: 'none' });
+        return;
+      }
+      this.giftIdx = -1;
+      this.scene = 'gift';
+      markDailyTask('gacha_try');
+    },
+
+    closeGift() {
+      this.giftIdx = -1;
+      this.scene = 'home';
+    },
+
+    giftPrev() {
+      if (this.giftIdx > 0) this.giftIdx--;
+    },
+
+    giftNext() {
+      if (this.giftIdx < this.giftPool.length - 1) this.giftIdx++;
+    },
+
+    /* 网格里每张卡的色块：精一纯色，精二彩窗（只看一眼也要分得出精一精二） */
+    giftCellSlug(g) {
+      const s = (g && g.style) || {};
+      const base = s.color || '#2a2f38';
+      if (g && g.elite === 2) {
+        return { background: base, backgroundImage: windowGradient(s.window) };
+      }
+      return { background: base };
+    },
+
+    /* 卡面样式反馈：带上盒号与干员名，反馈页会自动切到「数据问题」并预填 */
+    openStyleFeedbackOf(name) {
+      const boxId = (this.viewCard && this.viewCard.boxId) || (this.card && this.card.boxId) || '';
+      this.jumpFeedback(boxId, name);
+    },
+
+    openStyleFeedback() {
+      this.jumpFeedback(this.card.boxId || '', this.card.name || '');
+    },
+
+    jumpFeedback(boxId, name) {
+      markDailyTask('feedback_try');
+      try {
+        if (boxId) uni.setStorageSync('feedbackBoxId', boxId);
+        if (name) uni.setStorageSync('feedbackCharName', name);
+      } catch (e) {}
+      const q = [];
+      if (boxId) q.push('boxId=' + encodeURIComponent(boxId));
+      q.push('type=style');
+      if (name) q.push('char=' + encodeURIComponent(name));
+      uni.navigateTo({
+        url: '/pages/box_feedback_new/box_feedback_new?' + q.join('&'),
+        fail() {
+          uni.showToast({ title: '打不开反馈页', icon: 'none' });
+        }
+      });
+    },
+
     goBack() {
       uni.navigateBack({ fail() { uni.switchTab({ url: '/pages/index/index' }); } });
+    },
+
+    /* 开源协议与素材来源：卡面版式借了 akmt-vector-studio，立绘来自 PRTS，
+       这两项都要在这里写清楚授权范围 */
+    openLicenses() {
+      uni.navigateTo({
+        url: '/packageA/licenses/licenses',
+        fail() { uni.showToast({ title: '打不开协议页', icon: 'none' }); }
+      });
     },
 
     /* 联动 / 音律联觉：转去稳定版 */
@@ -1152,7 +1866,72 @@ export default {
     },
 
     closeCard() {
+      /* 预览是「从别的页跳进来看一眼」，关掉就该回去，而不是停在一个空抽卡页 */
+      if (this.previewOn) {
+        this.previewOn = false;
+        uni.navigateBack({ fail() {} });
+        return;
+      }
       this.viewIdx = -1;
+    },
+
+    /* ---------- 单张卡面预览（盒详情 → 通行证卡面） ----------
+       参数：char（必填）、box（盒号，仅用于卡面编号）、elite（1/2，默认精一）。
+       这里只写预览字段，绝不碰 deck / slotState / hist —— 看卡面不算抽卡。 */
+    applyPreviewQuery(opt) {
+      let ch = String(opt.char || '');
+      let box = String(opt.box || '');
+      try { ch = decodeURIComponent(ch); } catch (e) {}
+      try { box = decodeURIComponent(box); } catch (e) {}
+      ch = ch.trim();
+      box = box.trim();
+      if (!ch) return false;
+      this.previewName = ch;
+      this.previewBoxId = box;
+      this.previewElite = String(opt.elite || '') === '2' ? 2 : 1;
+      this.previewOn = true;
+      // 「去抽一发」要落到同一盒：先选好，等 loadData 完就能直接 draw()
+      if (box) this.selBoxId = box;
+      uni.setNavigationBarTitle({ title: '通行证卡面' });
+      /* 没有立绘素材的干员只能画出色块 + 英文名，提前说一声，别让人以为页面坏了 */
+      if (!this.artOf(ch, this.previewElite)) {
+        uni.showToast({ title: '这位干员暂无立绘素材', icon: 'none' });
+      }
+      return true;
+    },
+
+    /* 预览卡的编号：和抽到时同一套规则 AK + 盒号数字 + E1/E2 */
+    previewCodeOf(elite) {
+      const digits = String(this.previewBoxId || '').replace(/\D/g, '').padStart(3, '0');
+      return 'AK' + digits + (elite === 2 ? 'E2' : 'E1');
+    },
+
+    setPreviewElite(n) {
+      if (n === 2 && !this.previewE2Art) return;
+      this.previewElite = n === 2 ? 2 : 1;
+    },
+
+    /* 预览页底部的「去抽一发」：退出预览，回到同一盒的正常抽卡流程 */
+    goDrawFromPreview() {
+      this.previewOn = false;
+      this.viewIdx = -1;
+      const box = this.boxes.find(b => b.id === this.previewBoxId);
+      if (!box) {
+        uni.showToast({ title: '盒号数据还没加载好，稍后再点', icon: 'none' });
+        return;
+      }
+      this.selType = box.type;
+      this.selBoxId = box.id;
+      this.refreshLeft();   // 预览时跳过了这一步，进牌桌前补上，盒列表的「剩 N」才对
+      this.syncDeck();
+      this.saveSel();
+      if (!this.curBox || this.curBox.id !== box.id) {
+        uni.showToast({ title: '这一盒暂时进不去，请从列表里选', icon: 'none' });
+        return;
+      }
+      /* 单领/赠品没有盲抽，进去是「直接观赏」；常规盒才进盒挑格子 */
+      if (this.isGift) { this.openGiftView(); return; }
+      this.draw();
     },
 
     /* 老记录没存卡的图时，按名字 + 精一/精二从本地卡表里补一张 */

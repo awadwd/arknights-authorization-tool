@@ -26,12 +26,23 @@ const K_APP = 'notifyAppUpdate';
 const K_DATA = 'notifyDataUpdate';
 const K_TOKEN = 'notifyPushToken';
 const K_MP_SUB = 'notifyMpSubscribed';
+// 市价单独更新提醒：只在用户开了「市价展示」时才有意义，文案可由用户自定义
+const K_MPRICE = 'notifyMarketPrice';
+const K_MPRICE_TEXT = 'notifyMarketPriceText';
+
+/** 默认文案；支持的占位符：{time} {count} {version} */
+export const DEFAULT_MPRICE_TEXT = '市价已更新 · {count} 个盒号有变动';
 
 const PUSHPLUS_API = 'https://www.pushplus.plus/send';
 
 // 微信订阅消息模板 ID：在微信公众平台 → 订阅消息 → 选用模板 后填进来（可多个）。
 // 留空时小程序端只显示「需要在公众平台配置模板」的说明，不会报错。
-const MP_TMPL_IDS = [];
+// 当前模板：每日推壁纸更新通知（一次性订阅）
+//   关键词：更新内容、更新时间
+// 注意：一次性订阅「授权一次只能发一条」，真正下发需要服务端用 AppSecret 换
+// access_token 后调用 subscribeMessage/send，且 data 的字段名要跟模板一致
+// （thing1 / time2 之类），字段名需在公众平台模板详情里核对后再补。
+const MP_TMPL_IDS = ['RJipGmhMF9gwHJiqy_XfWlK9Wu1nJI6i9qQ0nDpLKxA'];
 
 // ---------------------------------------------------------------------------
 // 平台判定
@@ -99,7 +110,16 @@ export function getNotifySettings() {
 				return '';
 			}
 		})(),
-		mpSubscribed: flag(K_MP_SUB, false)
+		mpSubscribed: flag(K_MP_SUB, false),
+		marketPrice: flag(K_MPRICE, true),
+		marketPriceText: (() => {
+			try {
+				const t = String(uni.getStorageSync(K_MPRICE_TEXT) || '').trim();
+				return t || DEFAULT_MPRICE_TEXT;
+			} catch (e) {
+				return DEFAULT_MPRICE_TEXT;
+			}
+		})()
 	};
 }
 
@@ -111,6 +131,8 @@ export function setNotifySettings(patch) {
 		if ('dataUpdate' in p) uni.setStorageSync(K_DATA, p.dataUpdate ? '1' : '0');
 		if ('pushToken' in p) uni.setStorageSync(K_TOKEN, String(p.pushToken || '').trim());
 		if ('mpSubscribed' in p) uni.setStorageSync(K_MP_SUB, p.mpSubscribed ? '1' : '0');
+		if ('marketPrice' in p) uni.setStorageSync(K_MPRICE, p.marketPrice ? '1' : '0');
+		if ('marketPriceText' in p) uni.setStorageSync(K_MPRICE_TEXT, String(p.marketPriceText || '').trim());
 	} catch (e) {}
 }
 
@@ -172,28 +194,16 @@ export function openSystemNotifySettings() {
  *   'android.app.Notification$Builder'。写成点号拿到 null，再 new 就抛
  *   "xxx is not a constructor"（压缩后变量名变成 i）。
  *
- * 所以这里反过来：先用官方 plus.push 的本地消息（最省事、不用反射），
- * 只有它不可用时才退回反射，且反射路径用 $ 写法。
+ * v1.50.55 又踩一个坑：plus.push.createMessage 看着是"本地消息"，但它属于 Push 模块，
+ *   而 Push 模块要 uni-push 2.0（uniCloud 服务空间 + 各厂商通道 + 鸿蒙 AGC 推送）才会被打进包。
+ *   没开通时它是个空壳，一调就抛「打包时未添加push模块」，通知反而弹不出来。
+ *   结论：本地提醒完全不需要 Push 服务，这里直接不碰 plus.push，只走反射。
  */
 function andLocal(title, body) {
 	// #ifdef APP-PLUS
 	const sdk = parseInt(plus.os.version) || 30;
 
-	// —— 方案一：官方本地通知。只是本地消息，不需要任何推送服务/厂商通道 ——
-	try {
-		if (plus.push && typeof plus.push.createMessage === 'function') {
-			plus.push.createMessage(String(body || ''), 'akp_local', {
-				title: String(title || ''),
-				cover: false,
-				sound: 'system'
-			});
-			return true;
-		}
-	} catch (e) {
-		console.warn('[notify] plus.push 失败，转反射:', e && e.message);
-	}
-
-	// —— 方案二：反射自建通知（注意内部类要用 $）——
+	// 反射自建通知（注意 Java 静态内部类要用 $ 连接）
 	const main = plus.android.runtimeMainActivity();
 	const Context = plus.android.importClass('android.content.Context');
 	const Intent = plus.android.importClass('android.content.Intent');
@@ -308,6 +318,7 @@ export function fire(kind, title, body) {
 	if (!cfg.enabled) return { ok: false, skipped: 'disabled' };
 	if (kind === 'app' && !cfg.appUpdate) return { ok: false, skipped: 'off' };
 	if (kind === 'data' && !cfg.dataUpdate) return { ok: false, skipped: 'off' };
+	if (kind === 'market' && !cfg.marketPrice) return { ok: false, skipped: 'off' };
 
 	const results = [];
 	const sys = sendSystem(title, body);
@@ -322,6 +333,39 @@ export function fire(kind, title, body) {
 
 	if (!sys.ok && sys.fallback) inApp(title, body);
 	return { ok: sys.ok || results.some((r) => r.ok), system: sys };
+}
+
+// ---------------------------------------------------------------------------
+// 市价单独更新
+// ---------------------------------------------------------------------------
+
+function renderTemplate(tpl, o) {
+	return String(tpl || '')
+		.replace(/\{time\}/g, String(o.time || ''))
+		.replace(/\{count\}/g, o.count == null ? '' : String(o.count))
+		.replace(/\{version\}/g, String(o.version || ''));
+}
+
+/**
+ * 市价单独更新的提醒（版本号没变，只有 market_priceUpdatetime 变了）。
+ * 前提：用户开了「市价展示」—— 不看价的人不该为价格变动被打扰。
+ * @param {{count?:number, time?:string, version?:string, title?:string}} info
+ */
+export function fireMarketPriceUpdate(info) {
+	const o = info || {};
+	let priceVisible = false;
+	try {
+		const v = uni.getStorageSync('showMarketPrice');
+		priceVisible = v === true || v === 1 || v === '1' || v === 'true';
+	} catch (e) {}
+	if (!priceVisible) return { ok: false, skipped: 'price-hidden' };
+
+	const cfg = getNotifySettings();
+	if (!cfg.enabled) return { ok: false, skipped: 'disabled' };
+	if (!cfg.marketPrice) return { ok: false, skipped: 'off' };
+
+	const body = renderTemplate(cfg.marketPriceText || DEFAULT_MPRICE_TEXT, o) || DEFAULT_MPRICE_TEXT;
+	return fire('market', String(o.title || '市价更新提醒'), body);
 }
 
 // ---------------------------------------------------------------------------

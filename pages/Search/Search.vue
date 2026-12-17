@@ -22,42 +22,51 @@
 					</view>
 
 					<view class="pane-search">
-						<view class="search-input-container" :class="{ 'focus': activeField === 'character' && showSearchSuggestions }">
-							<image class="search-icon" src="/static/search-icon.png"></image>
-							<input
-								class="search-input"
-								:value="charQuery"
-								placeholder="输入干员名，如：阿米娅"
-								confirm-type="search"
-								@confirm="searchCharacter"
-								@focus="onFieldFocus('character')"
-								@input="onFieldInput('character', $event)"
-							/>
-						</view>
-						<button class="search-btn field-btn" @click="searchCharacter">查询</button>
-						<view class="suggestions-dropdown" v-if="showSearchSuggestions && activeField === 'character' && searchSuggestions.length > 0">
-							<scroll-view class="suggestions-list" scroll-y>
-								<view
-									class="suggestion-item"
-									v-for="(suggestion, index) in displayedSuggestions"
-									:key="index"
-									@click="selectSuggestion(suggestion)"
-								>
-									<view class="suggestion-content">
-										<text class="suggestion-name">{{ suggestion.name }}</text>
-										<view class="suggestion-tags">
-											<text v-if="suggestion.englishname" class="suggestion-tag english">英文名</text>
-											<text v-if="suggestion.japanesename" class="suggestion-tag japanese">日文名</text>
-											<text v-if="suggestion.searchword && suggestion.searchword.length > 0" class="suggestion-tag nickname">外号</text>
+						<!-- 输入框和建议列表放进同一个 wrap：下拉 left/right:0 就等于输入框宽度，
+						     不会再铺满整行把右边那颗「查询」盖住（原来错位就是这么来的） -->
+						<view class="input-wrap">
+							<view class="search-input-container" :class="{ 'focus': charSuggesting }">
+								<image class="search-icon" src="/static/search-icon.png"></image>
+								<input
+									class="search-input"
+									:value="charQuery"
+									placeholder="输入干员名，如：阿米娅"
+									confirm-type="search"
+									@confirm="searchCharacter"
+									@focus="onFieldFocus('character')"
+									@input="onFieldInput('character', $event)"
+								/>
+							</view>
+							<view class="suggestions-dropdown" v-if="charSuggesting">
+								<scroll-view class="suggestions-list" scroll-y>
+									<view
+										class="suggestion-item"
+										v-for="(suggestion, index) in displayedSuggestions"
+										:key="index"
+										@click="selectSuggestion(suggestion)"
+									>
+										<view class="suggestion-content">
+											<text class="suggestion-name">{{ suggestion.name }}</text>
+											<view class="suggestion-tags">
+												<text v-if="suggestion.englishname" class="suggestion-tag english">英文名</text>
+												<text v-if="suggestion.japanesename" class="suggestion-tag japanese">日文名</text>
+												<text v-if="suggestion.searchword && suggestion.searchword.length > 0" class="suggestion-tag nickname">外号</text>
+											</view>
 										</view>
+										<text class="suggestion-type">{{ getSuggestionTypeText(suggestion.type) }}</text>
 									</view>
-									<text class="suggestion-type">{{ getSuggestionTypeText(suggestion.type) }}</text>
+									<view class="load-more" v-if="hasMoreSuggestions" @click="loadMoreSuggestions">
+										<text class="load-more-text">加载更多</text>
+									</view>
+								</scroll-view>
+								<!-- 查询键在下拉打开时收起了，这里补一个等价入口，顺带把关键词亮出来 -->
+								<view class="suggestions-footer" v-if="charQuery" @click="searchCharacter">
+									<text class="suggestions-footer-text">搜索「{{ charQuery }}」</text>
 								</view>
-								<view class="load-more" v-if="hasMoreSuggestions" @click="loadMoreSuggestions">
-									<text class="load-more-text">加载更多...</text>
-								</view>
-							</scroll-view>
+							</view>
 						</view>
+						<!-- 下拉打开时收起查询键：原来它被下拉框压住半截，看着就是「错位」 -->
+						<button class="search-btn field-btn" v-if="!charSuggesting" @click="searchCharacter">查询</button>
 						<view class="suggestions-mask" v-if="showSearchSuggestions && activeField === 'character'" @click="hideSuggestions"></view>
 					</view>
 
@@ -148,44 +157,49 @@
 					</view>
 
 					<view class="pane-search">
-						<view class="search-input-container" :class="{ 'focus': activeField === 'box' && showSearchSuggestions }">
-							<text class="search-prefix">No.</text>
-							<input
-								class="search-input"
-								type="text"
-								:value="boxQuery"
-								placeholder="输入盒号，如：1、1.0、音律联觉"
-								confirm-type="search"
-								@confirm="searchBox"
-								@focus="onFieldFocus('box')"
-								@input="onFieldInput('box', $event)"
-							/>
+						<view class="input-wrap">
+							<view class="search-input-container" :class="{ 'focus': boxSuggesting }">
+								<text class="search-prefix">No.</text>
+								<input
+									class="search-input"
+									type="text"
+									:value="boxQuery"
+									placeholder="输入盒号，如：1、1.0、音律联觉"
+									confirm-type="search"
+									@confirm="searchBox"
+									@focus="onFieldFocus('box')"
+									@input="onFieldInput('box', $event)"
+								/>
+							</view>
+							<view class="suggestions-dropdown" v-if="boxSuggesting">
+								<scroll-view class="suggestions-list" scroll-y>
+									<view
+										class="suggestion-item"
+										v-for="(suggestion, index) in displayedSuggestions"
+										:key="index"
+										@click="selectSuggestion(suggestion)"
+									>
+										<view class="suggestion-content">
+											<text class="suggestion-name">{{ suggestion.name }}</text>
+											<view class="suggestion-tags">
+												<text class="suggestion-tag" :class="getBoxTypeClass(suggestion.boxType)">{{ getBoxTypeText(suggestion.boxType) }}</text>
+											</view>
+										</view>
+										<text class="suggestion-type">{{ getSuggestionTypeText(suggestion.type) }}</text>
+									</view>
+									<view class="load-more" v-if="hasMoreSuggestions" @click="loadMoreSuggestions">
+										<text class="load-more-text">加载更多</text>
+									</view>
+								</scroll-view>
+								<view class="suggestions-footer" v-if="boxQuery" @click="searchBox">
+									<text class="suggestions-footer-text">搜索「{{ boxQuery }}」</text>
+								</view>
+							</view>
 						</view>
-						<view class="scan-btn-icon" @click="startScan">
+						<view class="scan-btn-icon" v-if="!boxSuggesting" @click="startScan">
 							<image class="scan-btn-icon-img" src="/static/scan-barcode.png" mode="aspectFit"></image>
 						</view>
-						<button class="search-btn field-btn" @click="searchBox">查询</button>
-						<view class="suggestions-dropdown" v-if="showSearchSuggestions && activeField === 'box' && searchSuggestions.length > 0">
-							<scroll-view class="suggestions-list" scroll-y>
-								<view
-									class="suggestion-item"
-									v-for="(suggestion, index) in displayedSuggestions"
-									:key="index"
-									@click="selectSuggestion(suggestion)"
-								>
-									<view class="suggestion-content">
-										<text class="suggestion-name">{{ suggestion.name }}</text>
-										<view class="suggestion-tags">
-											<text class="suggestion-tag" :class="getBoxTypeClass(suggestion.boxType)">{{ getBoxTypeText(suggestion.boxType) }}</text>
-										</view>
-									</view>
-									<text class="suggestion-type">{{ getSuggestionTypeText(suggestion.type) }}</text>
-								</view>
-								<view class="load-more" v-if="hasMoreSuggestions" @click="loadMoreSuggestions">
-									<text class="load-more-text">加载更多...</text>
-								</view>
-							</scroll-view>
-						</view>
+						<button class="search-btn field-btn" v-if="!boxSuggesting" @click="searchBox">查询</button>
 						<view class="suggestions-mask" v-if="showSearchSuggestions && activeField === 'box'" @click="hideSuggestions"></view>
 					</view>
 
@@ -288,6 +302,9 @@
 							<view class="character-info-compact">
 								<text class="character-name-compact">{{ character.name }}</text>
 								<text v-if="character.nolyELITE1" class="elite-tag-compact">仅精一</text>
+								<view v-if="supportsPassportPreview(result.boxType)" class="char-card-link" @click.stop="openPassportPreview(character.name, result.boxId)">
+									<text class="char-card-link-t">通行证卡面 ›</text>
+								</view>
 							</view>
 						</view>
 					</view>
@@ -548,6 +565,7 @@
 										<text v-if="character.nolyELITE1" class="elite-tag">仅精一</text>
 									</view>
 									<view class="market-price-tags" v-if="character.market_price">
+						<image class="mp-src-logo" v-if="character.mpFrom === 'kiandao'" src="/static/qiandao-badge.png" mode="aspectFit"></image>
 										<text 
 											class="price-tag elite1-tag" 
 											v-if="character.market_price.ELITE1"
@@ -587,6 +605,7 @@
 						</button>
 					</view>
 					<text class="image-tip">点击干员右侧的收藏按钮进行收藏</text>
+					<text class="image-tip" v-if="showMarketPrice">千岛市价不定期更新 · 参考价固定 · 仅供参考</text>
 				</view>
 			</view>
 		</view>
@@ -683,6 +702,9 @@
 								<view class="character-info-compact">
 									<text class="character-name-compact">{{ character.name }}</text>
 									<text v-if="character.nolyELITE1" class="elite-tag-compact">仅精一</text>
+									<view v-if="supportsPassportPreview(selectedBox.boxType)" class="char-card-link" @click.stop="openPassportPreview(character.name, selectedBox.boxId)">
+										<text class="char-card-link-t">通行证卡面 ›</text>
+									</view>
 								</view>
 							</view>
 						</view>
@@ -738,10 +760,13 @@
 	import avatarMixin from "@/utils/avatarMixin.js";
 import wideLayout from "@/utils/wideLayout.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
+import { askBarcodeSubmit } from "@/utils/feedbackSubmit.js";
 	import { boxCtx, emptyFacets, FACET_GROUPS, optionsOf, optionLabel, matchCharFacets, hasFacets } from "@/utils/avatarPref.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 	import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import * as boxDataSync from "@/utils/boxDataSync.js";
+import { loadBoxes } from "@/utils/boxLoader.js";
+import { resolveMarketPrice } from "@/utils/marketPrice.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
@@ -901,6 +926,16 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				const startIndex = 0;
 				const endIndex = this.suggestionsPage * this.suggestionsPageSize;
 				return this.searchSuggestions.slice(startIndex, endIndex);
+			},
+			// 建议面板是否真在展示。不能只判 showSearchSuggestions：聚焦那一刻它就是 true 了，
+			// 但数据还没回来（length=0），这时把「查询」键收掉，用户会觉得按钮凭空消失。
+			charSuggesting() {
+				return this.showSearchSuggestions && this.activeField === 'character' &&
+					this.searchSuggestions.length > 0;
+			},
+			boxSuggesting() {
+				return this.showSearchSuggestions && this.activeField === 'box' &&
+					this.searchSuggestions.length > 0;
 			},
 			hasMoreSuggestions() {
 				return this.displayedSuggestions.length < this.searchSuggestions.length;
@@ -1174,7 +1209,7 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 							'X-Hydrogen-Client-ID': KNOW_CLOUD_CONFIG.clientId,
 							'Content-Type': 'application/json'
 						},
-						timeout: 15000,
+						timeout: 8000,
 						...options
 					};
 					
@@ -1801,6 +1836,7 @@ validateSearchWords(searchWords) {
 							let nolyELITE1 = false;
 							let hotcharacter = false;
 							let market_price = null;
+						let mpFrom = '';
 							
 							if (typeof box[charKey] === 'string') {
 								characterName = box[charKey];
@@ -1809,7 +1845,9 @@ validateSearchWords(searchWords) {
 								imageUrl = box[charKey].imageUrl || '';
 								nolyELITE1 = box[charKey].nolyELITE1 === true;
 								hotcharacter = box[charKey].hotcharacter === true;
-								market_price = box[charKey].market_price || null;
+								const _mp = resolveMarketPrice(box.Box_id, box[charKey]);
+						market_price = _mp ? _mp.price : null;
+						mpFrom = _mp ? _mp.from : '';
 							}
 							
 							if (characterName) {
@@ -1825,7 +1863,8 @@ validateSearchWords(searchWords) {
 											matchType: matchResult.matchType,
 											nolyELITE1: nolyELITE1,
 											hotcharacter: hotcharacter,
-											market_price: market_price
+											market_price: market_price,
+								mpFrom: mpFrom
 										};
 									}
 									if (!characterMap[characterName].boxIds.includes(box.Box_id)) {
@@ -1936,6 +1975,7 @@ validateSearchWords(searchWords) {
 						let nolyELITE1 = false;
 						let hotcharacter = false;
 						let market_price = null;
+						let mpFrom = '';
 
 						if (typeof box[charKey] === 'string') {
 							characterName = box[charKey];
@@ -1944,7 +1984,9 @@ validateSearchWords(searchWords) {
 							imageUrl = box[charKey].imageUrl || '';
 							nolyELITE1 = box[charKey].nolyELITE1 === true;
 							hotcharacter = box[charKey].hotcharacter === true;
-							market_price = box[charKey].market_price || null;
+							const _mp = resolveMarketPrice(box.Box_id, box[charKey]);
+						market_price = _mp ? _mp.price : null;
+						mpFrom = _mp ? _mp.from : '';
 						}
 						if (characterName && characterName.trim()) {
 							characters.push({
@@ -1952,7 +1994,8 @@ validateSearchWords(searchWords) {
 								avatar: imageUrl || this.defaultAvatar,
 								nolyELITE1: nolyELITE1,
 								hotcharacter: hotcharacter,
-								market_price: market_price
+								market_price: market_price,
+								mpFrom: mpFrom
 							});
 						}
 					}
@@ -2287,6 +2330,30 @@ validateSearchWords(searchWords) {
 		},
 
 		// 点击盒内干员 -> 展示该干员出现在的其他盒号
+		// 盒详情里点「通行证卡面」→ 跳 Next 版单张预览
+		// 只带名字 + 盒号：预览不算抽卡次数，也不进抽卡流程
+		openPassportPreview(name, boxId) {
+			const n = String(name || '').trim();
+			if (!n) return;
+			const q = ['preview=1', 'char=' + encodeURIComponent(n)];
+			if (boxId) q.push('box=' + encodeURIComponent(String(boxId)));
+			uni.navigateTo({
+				url: '/packageB/pages/gacha_next/gacha_next?' + q.join('&'),
+				fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
+			});
+		},
+
+		/* 哪些盒能出「通行证卡面」入口 —— 只有常规款 / 联动款。
+		   其余三类都是另一套东西，拿常规模板画就是错的：
+		   - whitelist 白名单凭证、special 特别通行认证：一人一卡，没有精一精二之分
+		   - ambience 音律联觉通行证：纯中文盒号，票芯、配色、编号规则全不同
+		   类型字段缺失时按 getBoxTypeText() 的兜底当常规款（老数据没有 type）。 */
+		supportsPassportPreview(boxType) {
+			const t = String(boxType || '').trim().toLowerCase();
+			if (!t) return true;
+			return t === 'normal' || t === 'cooperation';
+		},
+
 		onCharacterInBoxClick(charName, boxId) {
 			if (!charName) return;
 			const target = String(charName).trim().toLowerCase();
@@ -2315,19 +2382,9 @@ validateSearchWords(searchWords) {
 			this.showCharBoxesModal = false;
 		},
 
+		// 条码未收录：直接提交到服务端审核队列（不再跳腾讯问卷）
 		showQuestionnaire(barcode) {
-			const url = 'https://wj.qq.com/s2/27523743/l0g2/';
-			uni.showModal({
-				title: '条码未收录',
-				content: '条码 ' + barcode + ' 暂未录入数据库。\n欢迎填写问卷补充：\n' + url,
-				confirmText: linkActionText(),
-				cancelText: '关闭',
-				success: (res) => {
-					if (res.confirm) {
-						openLink(url);
-					}
-				}
-			});
+			askBarcodeSubmit(barcode);
 		},
 
 		goToBoxFeedback(boxId) {
@@ -2617,8 +2674,13 @@ validateSearchWords(searchWords) {
 					const enableNicknameSearch = uni.getStorageSync('enableNicknameSearch');
 					const customSearchWords = uni.getStorageSync('customSearchWords');
 					
-					// 确保这些值是布尔值
-					this.enableEnglishSearch = enableEnglishSearch === 'true' || enableEnglishSearch === true;
+					// 通行证上印的全是英文名，所以「英文搜索」默认就得是开的 ——
+					// 只有用户自己明确关过（存过 'false'）才关。老逻辑是「没存过就当关」，
+					// 结果搜 Ash / Amiya 什么都搜不到，看着像功能没做。
+					const enSet = enableEnglishSearch !== '' && enableEnglishSearch !== undefined && enableEnglishSearch !== null;
+					this.enableEnglishSearch = enSet
+						? (enableEnglishSearch === 'true' || enableEnglishSearch === true)
+						: true;
 					this.enableJapaneseSearch = enableJapaneseSearch === 'true' || enableJapaneseSearch === true;
 					this.enableNicknameSearch = enableNicknameSearch === 'true' || enableNicknameSearch === true;
 					
@@ -2634,8 +2696,8 @@ validateSearchWords(searchWords) {
 				} catch (e) {
 					this.logError(e);
 					console.error('加载搜索设置失败:', e);
-					// 设置默认值
-					this.enableEnglishSearch = false;
+					// 设置默认值（英文默认开，理由同上）
+					this.enableEnglishSearch = true;
 					this.enableJapaneseSearch = false;
 					this.enableNicknameSearch = false;
 					this.customSearchWords = [];
@@ -2736,7 +2798,7 @@ validateSearchWords(searchWords) {
 					console.error('检查更新失败:', error);
 					this.dataStatusMessage = '检查更新失败，使用备用URL';
 					
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 					
 					if (!this.currentVersion) {
 						this.currentVersion = '未知版本';
@@ -2761,13 +2823,13 @@ validateSearchWords(searchWords) {
 					} catch (error) {
 						this.logError(error);
 						console.error('获取数据URL失败:', error);
-						this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+						this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 						this.latestVersion = this.latestVersion || '未知版本';
 					}
 				}
 
 				if (!this.dataUrl) {
-					this.dataUrl = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
 				}
 
 				// 2. 构建多源列表（本地/自定义数据激活时返回空列表，禁止远程下载）
@@ -2792,19 +2854,19 @@ validateSearchWords(searchWords) {
 				}
 				this.dataStatusMessage = '正在下载干员数据...';
 
-				// 3. 依次尝试各数据源
-				for (let i = 0; i < sourceList.length; i++) {
-					const source = sourceList[i];
-					console.log(`[下载数据] 尝试源 ${i + 1}/${sourceList.length}: ${source.name}`);
+				// 3. 统一走 boxLoader：本地原始缓存 → 自建接口 → 兜底源。
+				//    这里原来自己按 jsDelivr → raw 串源，这两个域在微信里经常不在
+				//    request 合法域名里，没配就 600002，请求根本没发出去也算一次失败。
+				if (sourceList.length) {
 					try {
-						const data = await this.tryDownloadFromSource(source.url);
-						if (data) {
-							await this.handleSearchDownloadSuccess(data, source.name);
+						const boxed = await loadBoxes();
+						if (boxed && Array.isArray(boxed.data) && boxed.data.length) {
+							await this.handleSearchDownloadSuccess(boxed.data, boxed.source);
 							return;
 						}
-					} catch (err) {
-						this.logError(err);
-						console.warn(`[下载数据] 源 ${source.name} 失败:`, err.message || err);
+					} catch (boxErr) {
+						this.logError(boxErr);
+						console.warn('[下载数据] boxLoader 失败:', boxErr && boxErr.message);
 					}
 				}
 
@@ -2845,14 +2907,14 @@ validateSearchWords(searchWords) {
 				if (primaryUrl.includes('gitcode.com')) {
 					sources.push({ name: 'GitCode', url: primaryUrl });
 				}
+				// 兜底只留两个源：原来这里塞了三条指向同一个 raw 域的重复链，
+				// 一次失败会把同一个域名刷三四遍，全部计入网络请求失败率。
 				sources.push({ name: 'jsDelivr(CDN)', url: 'https://cdn.jsdelivr.net/gh/' + githubRepo + '@main/' + boxFile });
 				sources.push({ name: 'GitHub Raw', url: 'https://raw.githubusercontent.com/' + githubRepo + '/main/' + boxFile });
-				sources.push({ name: 'GitCode(固定)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/blobs/305677c26b71ba53f916c48112b2b17afb23d32e/Box_Id.json' });
 				// #endif
 				
-				if (primaryUrl && !primaryUrl.includes('gitcode.com')) {
-					sources.push({ name: 'GitCode(备用)', url: 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json' });
-				}
+				// 不再追加「GitCode(备用)」：它其实就是上面那条 GitHub Raw 的同一个域，
+				// 重复一次只会多一次必然失败的重试。
 				
 
 				
@@ -2881,6 +2943,13 @@ validateSearchWords(searchWords) {
 					
 				}
 				
+				// 自建接口永远排第一：GitCode 是没同步的旧仓、jsDelivr 的 cdn 入口对 @main
+				// 有 12 小时缓存，先试它们会把旧的千岛价重新写回本地。放在这里 unshift，
+				// 是为了让它不被上面那段「按用户顺序重排」挪到后面。
+				if (sources.length) {
+					sources.unshift({ name: '自建接口', url: boxDataSync.SELF_HOSTED_BASE + '/api/box-data/records?all=1' });
+				}
+				
 				return sources;
 			},
 			
@@ -2890,7 +2959,7 @@ validateSearchWords(searchWords) {
 					uni.request({
 						url: url,
 						method: 'GET',
-						timeout: 15000,
+						timeout: 10000,
 						success: (res) => {
 							if (res.statusCode === 200) {
 								let data = res.data;
@@ -2900,11 +2969,16 @@ validateSearchWords(searchWords) {
 										reject(new Error('JSON解析失败')); return; 
 									}
 								}
+								// 自建接口返回 { ok, version, records: {盒号: 记录} }，转成数组
+								if (data && !Array.isArray(data) && data.records && typeof data.records === 'object') {
+									const recs = data.records;
+									data = Object.keys(recs).map(function (k) { return recs[k]; });
+								}
 								if (Array.isArray(data)) { resolve(data); } else { reject(new Error('数据格式不正确')); }
 							} else if (res.statusCode === 429) {
 								reject(new Error('429 Rate Limited'));
 							} else {
-								reject(new Error(HTTP ));
+								reject(new Error('HTTP ' + res.statusCode));
 							}
 						},
 						fail: (err) => reject(err)
@@ -3237,9 +3311,17 @@ validateSearchWords(searchWords) {
 		gap: 16rpx;
 	}
 
-	.pane-search .search-input-container {
-		flex: 1;
+	/* 输入框 + 下拉的公共容器：下拉相对它定位，宽度天然等于输入框 */
+	.pane-search .input-wrap {
+		position: relative;
+		flex: 1 1 auto;
 		min-width: 0;
+		z-index: 1002;
+	}
+
+	.pane-search .search-input-container {
+		width: 100%;
+		flex: none;
 	}
 
 	/* 建议遮罩是 .pane-search 的子节点（fixed + z-index:999），
@@ -3255,15 +3337,15 @@ validateSearchWords(searchWords) {
 		z-index: 1003;
 	}
 
-	/* 建议下拉挂在输入框下方，不再把结果区往下顶 */
+	/* 建议下拉挂在输入框正下方：left/right 相对 .input-wrap，宽度与输入框严格一致；
+	   既不再把结果区往下顶，也不会像以前那样铺满整行把「查询」键盖住 */
 	.pane-search .suggestions-dropdown {
 		position: absolute;
-		top: calc(100% + 8rpx);
+		top: calc(100% + 10rpx);
 		left: 0;
 		right: 0;
 		margin-top: 0;
-		max-height: 420rpx;
-		border-radius: 12rpx;
+		max-height: none;
 		z-index: 1000;
 	}
 
@@ -3490,21 +3572,21 @@ validateSearchWords(searchWords) {
 		white-space: nowrap;
 	}
 	
+	/* 下拉面板按 iOS「浮层」处理：大圆角 + 细描边 + 双层柔和投影。
+	   旧写法是「贴着输入框的延伸块」（下半圆角、无上边框），看着像被切开的公告条。 */
 	.suggestions-dropdown {
 		position: relative;
-		background-color: #fff;
-		border-radius: 0 0 16rpx 16rpx;
-		box-shadow: 0 8rpx 30rpx rgba(0, 0, 0, 0.15);
+		background-color: rgba(255, 255, 255, 0.98);
+		border-radius: 18rpx;
+		box-shadow: 0 16rpx 48rpx rgba(16, 24, 40, 0.16), 0 2rpx 8rpx rgba(16, 24, 40, 0.06);
 		z-index: 1000;
 		overflow: hidden;
-		border: 1rpx solid #e0e0e0;
-		border-top: none;
-		max-height: 400rpx;
-		margin-top: -1rpx;
+		border: 1rpx solid rgba(60, 60, 67, 0.10);
 	}
 	
+	/* 424rpx 会切掉第 5 行的下半截，看着像渲染坏了；460rpx 刚好放下 5 个标准行 */
 	.suggestions-list {
-		max-height: 400rpx;
+		max-height: 460rpx;
 	}
 	
 	.suggestions-mask {
@@ -3517,40 +3599,68 @@ validateSearchWords(searchWords) {
 		z-index: 999;
 	}
 	
+	/* 行高 88rpx ≈ iOS 标准 44pt 行；分隔线用「左侧内缩」的 inset 样式而不是满行线，
+	   这是 iOS 列表最好认的细节 */
 	.suggestion-item {
+		position: relative;
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding: 24rpx 30rpx;
-		border-bottom: 1rpx solid #f0f0f0;
-		transition: background-color 0.2s ease;
+		gap: 16rpx;
+		min-height: 88rpx;
+		padding: 20rpx 26rpx;
+		box-sizing: border-box;
+		transition: background-color 0.12s ease;
+	}
+	
+	.suggestion-item::after {
+		content: '';
+		position: absolute;
+		left: 26rpx;
+		right: 0;
+		bottom: 0;
+		height: 1rpx;
+		background-color: rgba(60, 60, 67, 0.10);
+		transform: scaleY(0.5);
+	}
+	
+	.suggestion-item:last-child::after {
+		display: none;
 	}
 	
 	.suggestion-item:active {
-		background-color: #f5f5f5;
+		background-color: #f2f2f7;
 	}
 	
 	.suggestion-content {
 		display: flex;
 		align-items: center;
 		flex: 1;
+		min-width: 0;
+		gap: 14rpx;
 	}
 	
 	.suggestion-name {
-		font-size: 28rpx;
-		color: #333;
-		margin-right: 20rpx;
-		font-weight: 500;
+		font-size: 30rpx;
+		color: #1c1c1e;
+		font-weight: 600;
+		letter-spacing: 0.2rpx;
+		margin-right: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	
 	.suggestion-tags {
 		display: flex;
-		gap: 10rpx;
+		gap: 8rpx;
+		flex: none;
 	}
 	
 	.suggestion-tag {
-		font-size: 22rpx;
-		padding: 6rpx 12rpx;
+		font-size: 20rpx;
+		line-height: 1.6;
+		padding: 2rpx 10rpx;
 		border-radius: 6rpx;
 		color: #fff;
 		font-weight: 500;
@@ -3588,27 +3698,52 @@ validateSearchWords(searchWords) {
 		background-color: #409EFF;
 	}
 	
+	/* 右侧「干员数据 / 盒号数据」：iOS 的 secondaryLabel，永远比正文弱一档 */
 	.suggestion-type {
-		font-size: 24rpx;
-		color: #999;
+		flex: none;
+		font-size: 22rpx;
+		color: #8e8e93;
 	}
 	
 	.load-more {
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		padding: 24rpx 30rpx;
-		background-color: #f8f8f8;
+		padding: 22rpx 26rpx;
 	}
 	
 	.load-more:active {
-		background-color: #f0f0f0;
+		background-color: #f2f2f7;
 	}
 	
 	.load-more-text {
 		font-size: 26rpx;
-		color: #409EFF;
+		color: #0a84ff;
 		font-weight: 500;
+	}
+
+	/* 底部「搜索『关键词』」：下拉打开时查询键被收起，这里就是它的替身 */
+	.suggestions-footer {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 22rpx 26rpx;
+		background-color: #f7f7fa;
+		border-top: 1rpx solid rgba(60, 60, 67, 0.08);
+	}
+	
+	.suggestions-footer:active {
+		background-color: #ececf2;
+	}
+	
+	.suggestions-footer-text {
+		max-width: 100%;
+		font-size: 26rpx;
+		color: #0a84ff;
+		font-weight: 500;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	
 	.search-options {
@@ -4009,9 +4144,18 @@ validateSearchWords(searchWords) {
 	.market-price-tags {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 8rpx;
 		margin-top: 8rpx;
+	}	
+	.mp-src-logo {
+		/* 正方形徽标（仿千岛 App 图标）；源图自带圆角，这里不要再裁一次 */
+		width: 32rpx;
+		height: 32rpx;
+		flex-shrink: 0;
+		margin-right: 6rpx;
 	}
+
 	
 	.price-tag {
 		font-size: 20rpx;
@@ -9168,5 +9312,76 @@ validateSearchWords(searchWords) {
 			background: #0a84ff;
 			color: #ffffff;
 		}
+	}
+	/* ========== 建议面板 · 主题适配 ==========
+	   放在样式表最后：主题段的旧规则（border-bottom 之类）不该再影响新面板，
+	   同特异性下后出现的胜出。 */
+	.container.theme-ark .suggestions-dropdown,
+	.container.theme-liquidDark .suggestions-dropdown {
+		background-color: rgba(38, 43, 50, 0.98);
+		border-color: rgba(255, 255, 255, 0.10);
+		box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, 0.52), 0 2rpx 8rpx rgba(0, 0, 0, 0.32);
+	}
+	.container.theme-ark .suggestion-item::after,
+	.container.theme-liquidDark .suggestion-item::after {
+		background-color: rgba(255, 255, 255, 0.10);
+	}
+	.container.theme-ark .suggestion-item:active,
+	.container.theme-liquidDark .suggestion-item:active {
+		background-color: rgba(255, 255, 255, 0.07);
+	}
+	.container.theme-ark .suggestion-name,
+	.container.theme-liquidDark .suggestion-name {
+		color: #e6e8eb;
+	}
+	.container.theme-ark .suggestion-type,
+	.container.theme-liquidDark .suggestion-type {
+		color: #8b939d;
+	}
+	.container.theme-ark .suggestions-footer,
+	.container.theme-liquidDark .suggestions-footer {
+		background-color: rgba(255, 255, 255, 0.04);
+		border-top-color: rgba(255, 255, 255, 0.08);
+	}
+	.container.theme-ark .suggestions-footer-text,
+	.container.theme-liquidDark .suggestions-footer-text,
+	.container.theme-ark .load-more-text,
+	.container.theme-liquidDark .load-more-text {
+		color: #5fb6ef;
+	}
+	.container.theme-ark .load-more:active,
+	.container.theme-liquidDark .load-more:active {
+		background-color: rgba(255, 255, 255, 0.07);
+	}
+
+	.container.theme-jieyuan .suggestions-dropdown {
+		background-color: rgba(255, 252, 246, 0.98);
+		border-color: rgba(226, 88, 132, 0.18);
+		box-shadow: 0 16rpx 48rpx rgba(226, 88, 132, 0.16), 0 2rpx 8rpx rgba(120, 60, 80, 0.08);
+	}
+	.container.theme-jieyuan .suggestion-item::after {
+		background-color: rgba(226, 88, 132, 0.12);
+	}
+	.container.theme-jieyuan .suggestions-footer {
+		background-color: rgba(226, 88, 132, 0.05);
+		border-top-color: rgba(226, 88, 132, 0.12);
+	}
+	.container.theme-jieyuan .suggestions-footer-text,
+	.container.theme-jieyuan .load-more-text {
+		color: #e25884;
+	}
+
+	/* 干员格子里「通行证卡面 ›」入口：只跳单张预览，不参与收藏/套盒跳转 */
+	.char-card-link {
+		display: inline-flex;
+		margin-top: 4rpx;
+	}
+	.char-card-link-t {
+		font-size: 19rpx;
+		line-height: 1.5;
+		color: #4a7fae;
+		background: rgba(74, 127, 174, 0.10);
+		padding: 2rpx 8rpx;
+		border-radius: 4rpx;
 	}
 </style>

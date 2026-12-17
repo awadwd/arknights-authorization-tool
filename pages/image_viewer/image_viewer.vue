@@ -58,7 +58,7 @@
     <!-- 加载中 -->
     <view class="loading-mask" v-if="loading">
       <view class="loading-spinner"></view>
-      <text class="loading-text">图片加载中...</text>
+      <text class="loading-text">{{ loadingHint }}</text>
     </view>
 
     <!-- 加载失败 -->
@@ -103,10 +103,15 @@ export default {
     	// 主题模式
     	themeMode: 'simple',
       imageSrc: '',
+      // 备用图源：主源加载失败时自动切一次
+      imageSrcBak: '',
+      triedBak: false,
       imgWidth: 0,
       imgHeight: 0,
       loading: true,
       loadError: false,
+      loadingHint: '图片加载中...',
+      slowTimer: null,
       showToolBar: true,
       WATERMARK_LINES: ['方舟通行证谷子查询工具', '本图片不可作为产生纠纷时的证据'],
       // 水印行数/列数由容器大小动态计算
@@ -127,11 +132,22 @@ export default {
     if (options.src) {
       this.imageSrc = decodeURIComponent(options.src);
     }
+    if (options.src2) {
+      this.imageSrcBak = decodeURIComponent(options.src2);
+    }
+    // 这张图近 1MB，网络慢时给个说明，别让人以为卡死了
+    this.slowTimer = setTimeout(() => {
+      if (this.loading) this.loadingHint = '图片较大，仍在加载，请稍候…';
+    }, 4000);
     uni.setNavigationBarTitle({ title: '图片预览' });
   },
 
   onReady() {
     this.calculateWatermarkLayout();
+  },
+
+  onUnload() {
+    this.clearSlowTimer();
   },
 
   methods: {
@@ -156,6 +172,7 @@ loadThemeSetting() {
 
     onImgLoad(e) {
       this.loading = false;
+      this.clearSlowTimer();
       this.naturalWidth = e.detail.width;
       this.naturalHeight = e.detail.height;
       // 设置显示尺寸（宽度撑满屏幕）
@@ -172,9 +189,34 @@ loadThemeSetting() {
       }
     },
 
+    onImgError(e) {
+      // 主源挂了先自动换备用源，两个都挂才显示失败页
+      if (this.imageSrcBak && !this.triedBak) {
+        this.triedBak = true;
+        this.imageSrc = this.imageSrcBak;
+        return;
+      }
+      this.loading = false;
+      this.loadError = true;
+      this.clearSlowTimer();
+      this.logError(new Error('image load failed: ' + this.imageSrc), 'image_viewer.onImgError');
+    },
+
+    clearSlowTimer() {
+      if (this.slowTimer) {
+        clearTimeout(this.slowTimer);
+        this.slowTimer = null;
+      }
+    },
+
     retryLoad() {
       this.loading = true;
       this.loadError = false;
+      this.loadingHint = '图片加载中...';
+      this.clearSlowTimer();
+      this.slowTimer = setTimeout(() => {
+        if (this.loading) this.loadingHint = '图片较大，仍在加载，请稍候…';
+      }, 4000);
       // 刷新图片 src 触发重新加载
       const ts = Date.now();
       this.imageSrc = this.imageSrc + (this.imageSrc.includes('?') ? '&' : '?') + '_=' + ts;

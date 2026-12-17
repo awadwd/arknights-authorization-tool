@@ -305,6 +305,34 @@ def replace_icons(res_dir, icons_dir):
     print("replaced icon.png files: %d" % replaced)
 
 
+
+def replace_splash(res_dir, ws):
+    """Offline template ships its own res/drawable/splash.png (HBuilder default
+    logo). Cloud packaging renders the manifest splashscreen into the APK, but
+    offline builds must copy the project's static/splash/* into density dirs."""
+    splash_dir = ws / "static" / "splash"
+    if not splash_dir.is_dir():
+        print("WARN: static/splash not found, keeping template splash")
+        return
+    densities = [("hdpi", "hdpi.png"), ("xhdpi", "xhdpi.png"), ("xxhdpi", "xxhdpi.png")]
+    copied = 0
+    for dens, fname in densities:
+        src = splash_dir / fname
+        if not src.is_file():
+            continue
+        dst_dir = res_dir / ("drawable-" + dens)
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst_dir / "splash.png")
+        copied += 1
+    if copied == 0:
+        print("WARN: static/splash has no density png, keeping template splash")
+        return
+    # Remove the default-density template image so it can never win over ours.
+    default_splash = res_dir / "drawable" / "splash.png"
+    if default_splash.is_file():
+        default_splash.unlink()
+    print("replaced splash.png files: %d" % copied)
+
 def append_gradle_config(gradle_path, meta):
     extra = """
 
@@ -412,6 +440,7 @@ def cmd_prepare(sdk_root, resources_dir, workspace, build_root, env_file):
     patch_manifest(manifest, meta, env_appkey)
     patch_strings(main / "res" / "values", meta["name"])
     replace_icons(main / "res", ws / "build" / "app-icons")
+    replace_splash(main / "res", ws)
     gradle = module / "build.gradle"
     if not gradle.is_file():
         gradle = module / "build.gradle.kts"

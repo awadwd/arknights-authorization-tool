@@ -94,6 +94,7 @@
 <script>
 	import errorLog from "@/utils/errorLog.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
+import { loadBoxes } from "@/utils/boxLoader.js";
 	export default {
 		data() {
 			return {
@@ -204,42 +205,17 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					}
 				},
 
-			// 跳转到反馈问卷
+			// 数据反馈：进站内反馈页，提交后直接落到审核队列（不再跳腾讯问卷）
 			gotoFeedback() {
-				console.log('跳转到反馈问卷');
-				try {
-					// 微信小程序跳转方法
-					if (wx && wx.openEmbeddedMiniProgram) {
-						wx.openEmbeddedMiniProgram({
-							appId: 'wxebadf544ddae62cb',
-							path: 'pages/webview/index?sid=25733968&hash=15bc&navigateBackMiniProgram=true',
-							success: (res) => {
-								console.log('跳转问卷成功:', res);
-							},
-							fail: (err) => {
-								console.error('跳转问卷失败:', err);
-								// 备用方案：显示提示
-								uni.showToast({
-									title: '跳转失败，请稍后重试',
-									icon: 'none'
-								});
-							}
-						});
-					} else {
-						// 如果不是微信环境，显示提示
-						uni.showToast({
-							title: '请在微信小程序中打开此功能',
-							icon: 'none'
-						});
+				const id = this.boxId || (this.boxData && this.boxData.Box_id) || '';
+				const q = id ? ('?boxId=' + encodeURIComponent(id)) : '';
+				uni.navigateTo({
+					url: '/pages/box_feedback_new/box_feedback_new' + q,
+					fail: (e) => {
+						this.logError(e);
+						uni.showToast({ title: '打开失败，请稍后重试', icon: 'none' });
 					}
-				} catch (error) {
-					this.logError(error);
-					console.error('跳转问卷异常:', error);
-					uni.showToast({
-						title: '跳转失败',
-						icon: 'none'
-					});
-				}
+				});
 			},
 			
 			// 图片预览 - 使用微信小程序的previewImage
@@ -393,70 +369,24 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				}
 			},
 			
-			// 从网络加载数据
+			// 从网络加载数据（统一走 boxLoader：本地原始缓存 → 自建接口 → 兜底源）
 			loadDataFromNetwork() {
-				return new Promise((resolve, reject) => {
-					// 获取数据URL
-					const dataUrl = uni.getStorageSync('dataUrl') || 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
-					
-					console.log('从网络加载数据，URL:', dataUrl);
-					
-					uni.request({
-						url: dataUrl,
-						method: 'GET',
-						timeout: 15000,
-						success: (res) => {
-							if (res.statusCode === 200) {
-								let data = res.data;
-								
-								// 处理字符串数据
-								if (typeof data === 'string') {
-									try {
-										data = JSON.parse(data);
-									} catch (e) {
-										this.logError(e);
-										console.error('JSON解析失败:', e);
-										uni.showToast({
-											title: '数据格式错误',
-											icon: 'none'
-										});
-										reject(e);
-										return;
-									}
-								}
-								
-								if (Array.isArray(data)) {
-									console.log('网络数据加载成功，总数:', data.length);
-									this.findBoxInData(data);
-									resolve(data);
-								} else {
-									uni.showToast({
-										title: '数据格式不正确',
-										icon: 'none'
-									});
-									reject(new Error('数据格式不正确'));
-								}
-							} else {
-								uni.showToast({
-									title: `服务器错误: ${res.statusCode}`,
-									icon: 'none'
-								});
-								reject(new Error(`服务器错误: ${res.statusCode}`));
-							}
-						},
-						fail: (err) => {
-							console.error('网络请求失败:', err);
-							uni.showToast({
-								title: '网络请求失败',
-								icon: 'none'
-							});
-							reject(err);
-						}
-					});
+				return loadBoxes().then((loaded) => {
+					if (loaded && Array.isArray(loaded.data) && loaded.data.length) {
+						console.log('网络数据加载成功，来源:', loaded.source, '总数:', loaded.data.length);
+						this.findBoxInData(loaded.data);
+						return loaded.data;
+					}
+					uni.showToast({ title: '数据加载失败，请稍后重试', icon: 'none' });
+					throw new Error('所有数据源均不可用');
+				}).catch((err) => {
+					this.logError(err);
+					console.error('网络请求失败:', err);
+					throw err;
 				});
 			},
 
-			// 获取类型文本 - 修复字符串 "true"/"false" 问题
+						// 获取类型文本 - 修复字符串 "true"/"false" 问题
 			getTypeText(type) {
 				console.log('getTypeText 输入:', type, '类型:', typeof type);
 				

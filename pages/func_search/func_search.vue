@@ -179,7 +179,7 @@ export default {
 				{ name: '通行证列表', path: '/pages/list/list', desc: '查看所有通行证列表', keywords: '列表,全部,list' },
 				{ name: '扫码查盒', path: '/pages/scan_barcode/scan_barcode', desc: '扫描条形码查询盒号', keywords: '扫码,条形码,barcode,scan' },
 				{ name: '模拟抽卡', path: '/packageB/pages/gacha_simulated/gacha_simulated', desc: '模拟抽卡体验', keywords: '抽卡,模拟,gacha,十连' },
-				{ name: '我的展柜', path: '/pages/card_share/card_share', desc: '查看已点亮的通行证', keywords: '展柜,点亮,收藏' },
+				{ name: '我的展柜', path: '/package_card/card_share/card_share', desc: '查看已点亮的通行证', keywords: '展柜,点亮,收藏' },
 				{ name: '数据源设置', path: '/packageA/Setting/Setting?tab=data', desc: '切换数据来源', keywords: '数据源,github,gitcode,设置' },
 				{ name: '主题设置', path: '/packageA/Setting/Setting?tab=theme', desc: '切换界面主题', keywords: '主题,颜色,皮肤,theme' },
 				{ name: '关于', path: '/packageA/aboutus/aboutus', desc: '关于本小程序', keywords: '关于,版本,about' },

@@ -687,13 +687,13 @@ export default {
         },
         () => {
           // #ifdef H5
-          return '/gitcode/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+          return 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
           // #else
-          return 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+          return 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
           // #endif
         },
-        () => 'https://cdn.jsdelivr.net/gh/huangjinzhou1/ArknightsAuthorization_Series_End@main/Box_Id.json',
-        () => 'https://raw.githubusercontent.com/huangjinzhou1/ArknightsAuthorization_Series_End/refs/heads/main/Box_Id.json',
+        () => 'https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data@main/Box_Id.json',
+        () => 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
       ];
       let success = false;
       for (const getUrl of sourceUrls) {

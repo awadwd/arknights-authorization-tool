@@ -470,10 +470,10 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 	};
 	
 	// 固定搜索词数据URL（备用）
-	const FIXED_SEARCH_URL = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/blobs/11e970795ce8a6e94ac5baa0d5d0458c4103c7e2/searchWord.json';
+	const FIXED_SEARCH_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json';
 	
 	// 备用预测数据URL（仅当知晓云查询失败时使用）
-	//const FALLBACK_GUESS_URL = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series_End/blobs/d9ade5c72ca1f9c45a8405cba0c4957fa9887291/guessNew_Box_Id.json';
+	//const FALLBACK_GUESS_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/guessNew_Box_Id.json';
 	
 	export default {
 		data() {

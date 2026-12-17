@@ -2,7 +2,7 @@
   <view class="list-page" :class="'theme-' + themeMode">
     <!-- 说明 -->
     <view class="notice-bar">
-      <text class="notice-text">以下盒号扫码数据不完整（按当前盒号数据自动筛选），建议优先补充多条码以提升识别率</text>
+      <text class="notice-text">以下盒号扫码数据不完整（按当前盒号数据自动筛选）。分「整盒 + 盲抽」两种形态的盒子需要两条码；单领 / 赠品只有一种码属正常，已排除。</text>
     </view>
 
     <!-- 加载中 -->
@@ -132,9 +132,9 @@
 <script>
 import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { loadBoxes } from "@/utils/boxLoader.js";
 
-// 盒号数据源：与「扫码识别」页保持一致
-const BOX_DATA_URL = 'https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json';
+// 盒号整包统一走 boxLoader（本地缓存 → 自建接口 → 兜底），这里不再写死 raw 直链
 
 export default {
   data() {
@@ -154,6 +154,17 @@ export default {
      *   · 0 条  → 完全缺失（无任何条码数据）
      *   · 1 条  → 仅单条码（缺少整盒 / 单抽 / 复刻盒条码）
      *   · >1 条 → 数据完整，不在本页展示
+     *
+     * 「需要两条码」= 物理上分「整盒 / 盲抽」两种商品形态的盒子，所以至少两条。
+     * 注意：**音律联觉（ambience）与联动 SP（cooperation）同样有这两种形态**，
+     * 它们缺第二条码是真的缺，必须继续报出来 —— 不要看到是特殊款就放行。
+     *
+     * 唯一的例外是**单领 / 赠品款**：按单个角色出，本来就只有一种码，有任一即可。
+     * 判定两条任一成立即算：
+     *   · Box_type = special（特别通行认证 / 第一期设定集赠品）
+     *   · 盒内**全部**角色名带 `(愚人节单领)` / `(礼盒/单领购买)` / `(设定集赠品)` 标注
+     *     （混进一个普通干员就还是盲盒，仍按两条码要求）
+     *
      * 分栏规则：Box_id 为纯数字（如 1.0 / 52.0）→ 常规款；文字盒号 → SP / 特别通行认证
      */
     incompleteGroups() {
@@ -172,17 +183,25 @@ export default {
 
         const codes = this.collectBarcodes(box);
         const isRegular = /^\d+(\.\d+)?$/.test(bid);
+        const boxType = String(box.Box_type || box.box_type || '').trim().toLowerCase();
+        // 单领 / 赠品：special 类型，或整盒角色都带单领标注
+        const singleGift = boxType === 'special' || this.isSingleGiftBox(box);
+        // 其余（常规 / 联动 / 音律 / 白名单）都按盲盒要求「整盒 + 盲抽」两条码
+        const needTwoCodes = !singleGift;
         const item = {
           bid: bid,
           bname: box.Box_name || '',
           barcode: codes.length ? codes[0] : '',
           barcodes: codes,
+          singleGift: singleGift,
           sortKey: isRegular ? parseFloat(bid) : 0
         };
 
         if (codes.length === 0) {
+          // 一条都没有：单领 / 赠品也算缺失，确实是空数据
           (isRegular ? groups.missing_regular : groups.missing_sp).push(item);
-        } else if (codes.length === 1) {
+        } else if (codes.length === 1 && needTwoCodes) {
+          // 单领 / 赠品：一种条码属正常，不进「仅单条码」
           (isRegular ? groups.single_regular : groups.single_sp).push(item);
         }
       }
@@ -231,6 +250,26 @@ export default {
       } catch (logErr) {
         console.error('[logError] storage failed:', logErr);
       }
+    },
+    /**
+     * 单领 / 赠品款判定。
+     *
+     * 数据里没有独立字段，靠角色名的括号标注识别：
+     *   霜星(礼盒/单领购买) · 塔露拉(愚人节单领) · 博士(设定集赠品)
+     * 要求盒内**全部**角色都带标注 —— 只要混进一个普通干员，这盒就还是盲盒，
+     * 仍然应该按「整盒 + 单抽」两条码去要求。
+     */
+    isSingleGiftBox(box) {
+      const pat = /[（(][^）)]*(单领|赠品|礼盒)[^）)]*[）)]/;
+      let total = 0;
+      let hit = 0;
+      for (let i = 1; i <= 20; i++) {
+        const ch = box['character' + i];
+        if (!ch || !ch.name) continue;
+        total++;
+        if (pat.test(String(ch.name))) hit++;
+      }
+      return total > 0 && hit === total;
     },
     /**
      * 汇总单个盒子的全部条码：barcodes 数组 + barcode 单值，去重、去空、去空格
@@ -288,20 +327,12 @@ export default {
       });
     },
     downloadFromGitcode() {
-      return new Promise((resolve, reject) => {
-        uni.request({
-          url: BOX_DATA_URL,
-          method: 'GET',
-          timeout: 15000,
-          success: (res) => {
-            if (res && res.statusCode === 200 && Array.isArray(res.data)) {
-              resolve(res.data);
-            } else {
-              resolve(null);
-            }
-          },
-          fail: (err) => reject(err)
-        });
+      // 不再直连 raw / jsDelivr：那两个域在小程序里经常不在 request 合法域名，
+      // 请求发不出去也算失败（we 分析 3.88% 的主力）。统一走 boxLoader。
+      return loadBoxes().then(function (r) {
+        return r && Array.isArray(r.data) && r.data.length ? r.data : null;
+      }).catch(function () {
+        return null;
       });
     },
     goToFeedback(item) {
