@@ -3,6 +3,9 @@ import Foundation
 /// GitHub Releases 上的一条 macOS 发布。
 struct MacRelease {
     let tag: String
+    /// macOS 自己的版本号（从资产名 AkPassport-Mac-<版本>-macOS.zip 解析；
+    /// macOS 的版本体系与 Windows 的 1.50.x 独立，当前为 0.5.x）。
+    let version: String
     let name: String
     let notes: String
     let pageUrl: URL?
@@ -18,7 +21,7 @@ struct MacRelease {
 /// 关闭「接受测试版更新」时跳过 GitHub prerelease，开启后预发布也参与比较。
 enum MacUpdateService {
     static let owner = "awadwd"
-    static let repo = "Arknights-Authorization-Tool"
+    static let repo = "arknights-authorization-tool"
 
     static var currentVersion: String {
         let raw = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -97,7 +100,7 @@ enum MacUpdateService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("AkPassport-Mac/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("ArknightsAuthorization-Mac/\(currentVersion)", forHTTPHeaderField: "User-Agent")
 
         URLSession.shared.dataTask(with: request) { data, response, error in
             if let error {
@@ -125,12 +128,18 @@ enum MacUpdateService {
 
                 let assets = item["assets"] as? [[String: Any]] ?? []
                 var download: URL?
+                var assetVersion = ""
                 for asset in assets {
                     let name = (asset["name"] as? String ?? "").lowercased()
                     guard name.hasSuffix(".zip") || name.hasSuffix(".dmg") else { continue }
                     guard name.contains("mac") else { continue }
                     if let raw = asset["browser_download_url"] as? String, let u = URL(string: raw) {
                         download = u
+                        // 资产名形如 akpassport-mac-0.5.0-macos.zip，取中间那段 macOS 版本号
+                        if let start = name.range(of: "mac-"),
+                           let end = name.range(of: "-macos", range: start.upperBound..<name.endIndex) {
+                            assetVersion = String(name[start.upperBound..<end.lowerBound])
+                        }
                         break
                     }
                 }
@@ -138,19 +147,20 @@ enum MacUpdateService {
 
                 let rel = MacRelease(
                     tag: tag.trimmingCharacters(in: .whitespacesAndNewlines),
+                    version: assetVersion.isEmpty ? tag.trimmingCharacters(in: .whitespacesAndNewlines) : assetVersion,
                     name: (item["name"] as? String) ?? tag,
                     notes: (item["body"] as? String) ?? "",
                     pageUrl: (item["html_url"] as? String).flatMap(URL.init(string:)),
                     downloadUrl: download)
 
                 if let current = best {
-                    if compareVersion(rel.tag, current.tag) > 0 { best = rel }
+                    if compareVersion(rel.version, current.version) > 0 { best = rel }
                 } else {
                     best = rel
                 }
             }
 
-            if let best, compareVersion(best.tag, currentVersion) > 0 {
+            if let best, compareVersion(best.version, currentVersion) > 0 {
                 completion(.success(best))
             } else {
                 completion(.success(nil))

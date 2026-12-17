@@ -375,9 +375,9 @@ final class SettingsViewController: NSViewController {
                 case .success(let rel):
                     if let rel {
                         self.pendingUpdateURL = rel.downloadUrl ?? rel.pageUrl
-                        let title = (rel.name.isEmpty || rel.name == rel.tag) ? "" : "（\(rel.name)）"
+                        let title = (rel.name.isEmpty || rel.name == rel.tag) ? "" : "（\(rel.tag) \(rel.name)）"
                         self.updateLabel.stringValue =
-                            "发现新版本 \(rel.tag)\(title)（当前 \(current)）。"
+                            "发现新版本 macOS \(rel.version)\(title)（当前 \(current)）。"
                             + "点「下载更新」打开下载链接，替换 .app 即可，本地数据保留。"
                         self.checkUpdateButton?.title = "下载更新"
                     } else {

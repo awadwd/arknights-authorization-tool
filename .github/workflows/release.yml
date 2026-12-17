@@ -24,12 +24,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      macos_version: ${{ steps.v.outputs.macos_version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       is_tag: ${{ steps.v.outputs.is_tag }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: 校验版本号（tag 基础版本 = manifest = csproj = Info.plist）
+      - name: 校验版本号（tag 基础版本 = manifest = Windows csproj；macOS 走自己的 0.x 版本）
         id: v
         run: |
           set -euo pipefail
@@ -49,10 +50,12 @@ jobs:
           PY
           )
           if [ -z "$VER" ]; then echo "::error::manifest.json 没读到 versionName"; exit 1; fi
-          if [ "$VER" != "$CSVER" ] || [ "$VER" != "$MACVER" ]; then
-            echo "::error::版本号不一致：manifest=$VER csproj=$CSVER Info.plist=$MACVER。三处必须相同。"
+          if [ "$VER" != "$CSVER" ]; then
+            echo "::error::版本号不一致：manifest=$VER csproj=$CSVER。两处必须相同（打 tag 前一起改）。"
             exit 1
           fi
+          echo "macOS 版本（Info.plist，独立版本号）：$MACVER"
+          echo "macos_version=$MACVER" >> "$GITHUB_OUTPUT"
 
           TAG="${GITHUB_REF_NAME}"
           IS_TAG=false
@@ -201,12 +204,13 @@ jobs:
       - name: 构建 .app（swiftc + ad-hoc 签名）
         run: |
           set -euo pipefail
-          VER="${{ needs.prepare.outputs.version }}"
+          VER="${{ needs.prepare.outputs.macos_version }}"
           bash macos/build.sh
           APP="macos/dist/方舟通行证谷子查询工具.app"
           test -d "$APP"
           test -f "$APP/Contents/Resources/wwwroot/index.html"
           mkdir -p macos/dist/release
+          # 资产名里的版本号是 macOS 自己的版本（Info.plist），macOS 客户端按它判断更新
           ditto -c -k --sequesterRsrc --keepParent "$APP" "macos/dist/release/AkPassport-Mac-${VER}-macOS.zip"
           ls -lh macos/dist/release
 
