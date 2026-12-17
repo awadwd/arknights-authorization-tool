@@ -164,7 +164,7 @@ jobs:
                           z.write(p, p.relative_to(base))
               print(zip_path, round(zip_path.stat().st_size / 1048576, 1), "MB")
 
-          pack(root / f"dist/AkPassport-Win-{ver}-win-x64.zip", src)
+          pack(root / f"dist/Arknights-Authorization-Win-{ver}-win-x64.zip", src)
           # 安装程序的 payload：条目直接在根，不能带顶层目录名
           pack(root / "installer/AkPassportSetup/payload.zip", src)
           (root / "dist/version.txt").write_text(ver, encoding="utf-8")
@@ -180,13 +180,13 @@ jobs:
             -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false \
             -o windows/dist/setup
           # GitHub Release 附件必须用 ASCII 名，中文会被吞掉
-          cp -f windows/dist/setup/AkPassportSetup.exe "windows/dist/AkPassport-Win-$VER-Setup.exe"
+          cp -f windows/dist/setup/AkPassportSetup.exe "windows/dist/Arknights-Authorization-Win-$VER-Setup.exe"
           ls -la windows/dist
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: AkPassport-Win
+          name: Arknights-Authorization-Windows
           path: |
             windows/dist/*.zip
             windows/dist/*-Setup.exe
@@ -211,13 +211,13 @@ jobs:
           test -f "$APP/Contents/Resources/wwwroot/index.html"
           mkdir -p macos/dist/release
           # 资产名里的版本号是 macOS 自己的版本（Info.plist），macOS 客户端按它判断更新
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "macos/dist/release/AkPassport-Mac-${VER}-macOS.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "macos/dist/release/Arknights-Authorization-Mac-${VER}-macOS.zip"
           ls -lh macos/dist/release
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: AkPassport-Mac
+          name: Arknights-Authorization-macOS
           path: macos/dist/release/*.zip
           if-no-files-found: error
 
@@ -338,14 +338,14 @@ jobs:
             exit 1
           fi
           mkdir -p dist-android
-          curl -fL --retry 3 "$URL" -o "dist-android/com.ArknightsAuthorizationSeries${VERSION}.apk"
+          curl -fL --retry 3 "$URL" -o "dist-android/Arknights-Authorization-Android-${VERSION}.apk"
           ls -lh dist-android
 
       - name: 上传产物
         if: steps.gate.outputs.ok == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: AkPassport-Android
+          name: Arknights-Authorization-Android
           path: dist-android/*.apk
           if-no-files-found: error
 

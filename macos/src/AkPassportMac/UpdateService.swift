@@ -3,7 +3,7 @@ import Foundation
 /// GitHub Releases 上的一条 macOS 发布。
 struct MacRelease {
     let tag: String
-    /// macOS 自己的版本号（从资产名 AkPassport-Mac-<版本>-macOS.zip 解析；
+    /// macOS 自己的版本号（从资产名 Arknights-Authorization-Mac-<版本>-macOS.zip 解析；
     /// macOS 的版本体系与 Windows 的 1.50.x 独立，当前为 0.5.x）。
     let version: String
     let name: String
