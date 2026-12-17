@@ -309,17 +309,24 @@ jobs:
           cat /tmp/hx-open.log | tail -20 || true
           sleep 3
 
-          # 登录：偶发启动初期网络抖动，失败重试 3 次
+          # 登录：以退出码为准（成功时可能不打印任何内容），失败重试 3 次并打印输出
           LOGIN_OUT=/tmp/hx-login.log
+          LOGIN_OK=0
           for i in 1 2 3; do
-            ./cli user login --username "$DCLOUD_USERNAME" --password "$DCLOUD_PASSWORD" > "$LOGIN_OUT" 2>&1 || true
-            cat "$LOGIN_OUT"
-            grep -q "user login:OK" "$LOGIN_OUT" && break
+            set +e
+            ./cli user login --username "$DCLOUD_USERNAME" --password "$DCLOUD_PASSWORD" > "$LOGIN_OUT" 2>&1
+            RC=$?
+            set -e
+            echo "--- 第 $i 次登录 exit=$RC ---"
+            cat "$LOGIN_OUT" || true
+            if [ "$RC" -eq 0 ] || grep -q "user login:OK" "$LOGIN_OUT"; then LOGIN_OK=1; break; fi
             echo "登录第 $i 次未成功，5 秒后重试…"
             tail -20 /tmp/hx-open.log || true
             sleep 5
           done
-          if ! grep -q "user login:OK" "$LOGIN_OUT"; then
+          echo "--- user info ---"
+          ./cli user info 2>&1 | head -20 || true
+          if [ "$LOGIN_OK" != "1" ]; then
             echo "::error::HBuilderX 登录失败（见上面输出；若仍是 Network connection failed，检查 libssl1.1 是否装上）"
             exit 1
           fi
