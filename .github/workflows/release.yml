@@ -89,6 +89,9 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
       PYTHONUTF8: "1"
+      # 可选：Authenticode 代码签名证书（不配则跳过签名，仅影响 SmartScreen 信誉提示）
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -149,6 +152,35 @@ jobs:
           cp -f windows/docs/使用说明.txt "$OUT/使用说明.txt" || true
           ls -la "$OUT" | head -20
 
+      - name: 代码签名（主程序与更新器，可选）
+        if: env.WINDOWS_CERT_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          try {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw 'signtool.exe not found' }
+            $targets = @(
+              'windows/dist/AkPassport-Win-win-x64/AkPassport.Win.exe',
+              'windows/dist/AkPassport-Win-win-x64/AkPassport.Updater.exe'
+            )
+            foreach ($t in $targets) {
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $t
+              if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $t" }
+            }
+            foreach ($t in $targets) {
+              $sig = Get-AuthenticodeSignature $t
+              if ($sig.Status -ne 'Valid') { throw "signature invalid: $t ($($sig.Status))" }
+              Write-Host "signed OK: $t"
+            }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+
       - name: 打绿色版 zip + 安装程序 payload
         shell: python
         run: |
@@ -187,6 +219,31 @@ jobs:
           # GitHub Release 附件必须用 ASCII 名，中文会被吞掉
           cp -f windows/dist/setup/AkPassportSetup.exe "windows/dist/Arknights-Authorization-Win-$VER-Setup.exe"
           ls -la windows/dist
+
+      - name: 代码签名（安装程序，可选）
+        if: env.WINDOWS_CERT_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          try {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw 'signtool.exe not found' }
+            $targets = Get-ChildItem 'windows/dist' -Filter '*-Setup.exe' | ForEach-Object { $_.FullName }
+            if (-not $targets) { throw 'Setup exe not found' }
+            foreach ($t in $targets) {
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $t
+              if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $t" }
+              $sig = Get-AuthenticodeSignature $t
+              if ($sig.Status -ne 'Valid') { throw "signature invalid: $t ($($sig.Status))" }
+              Write-Host "signed OK: $([IO.Path]::GetFileName($t))"
+            }
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
 
       - name: 上传安装程序产物
         uses: actions/upload-artifact@v4
