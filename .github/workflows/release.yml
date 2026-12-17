@@ -250,6 +250,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libsecret-1-0 libasound2t64 \
             || sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libsecret-1-0 libasound2
+          # HBuilderX 的 Qt5 链接的是 OpenSSL 1.1（libssl.so.1.1）。
+          # ubuntu-latest（22.04/24.04）默认只有 libssl3，缺少 1.1 时登录/云打包一律报
+          # “Network connection failed, please check network status and system proxy settings”。
+          # 官方 Linux CLI 只测过 Ubuntu 20.04（自带 1.1），这里从 Ubuntu 源补装 libssl1.1。
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libssl.so.1.1 ]; then
+            curl -fL --retry 3 "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.0g-2ubuntu4_amd64.deb" -o /tmp/libssl1.1.deb
+            sudo dpkg -i /tmp/libssl1.1.deb
+          fi
+          ls -la /usr/lib/x86_64-linux-gnu/libssl.so.1.1 /usr/lib/x86_64-linux-gnu/libcrypto.so.1.1
 
       - name: 下载 HBuilderX Linux CLI
         if: steps.gate.outputs.ok == 'true'
@@ -264,6 +273,9 @@ jobs:
           test -n "$CLI"
           echo "HB_DIR=$(dirname "$CLI")" >> "$GITHUB_ENV"
           ls -la "$(dirname "$CLI")" | head
+          # 核对 HBuilderX 运行库是否齐全（Qt5Network 运行期加载 libssl.so.1.1）
+          ldd "$CLI" 2>/dev/null | grep -iE "not found|ssl" || true
+          ldd "$(dirname "$CLI")/HBuilderX" 2>/dev/null | grep -iE "not found|ssl" || true
 
       - name: 云打包 Android（自有证书）
         if: steps.gate.outputs.ok == 'true'
@@ -288,11 +300,30 @@ jobs:
           sleep 2
           cd "$HB_DIR"
           ./cli open > /tmp/hx-open.log 2>&1 &
+          # 等 HBuilderX 主进程真正就绪：先等进程出现，再确认 cli 有响应，最后多留几秒初始化
           for i in $(seq 1 30); do
-            if ./cli ver >/dev/null 2>&1; then break; fi
+            if pgrep -f "HBuilderX" >/dev/null 2>&1 && ./cli ver >/dev/null 2>&1; then break; fi
             sleep 2
           done
-          ./cli user login --username "$DCLOUD_USERNAME" --password "$DCLOUD_PASSWORD"
+          ps -ef | grep -i "[H]BuilderX" | head -5 || true
+          cat /tmp/hx-open.log | tail -20 || true
+          sleep 3
+
+          # 登录：偶发启动初期网络抖动，失败重试 3 次
+          LOGIN_OUT=/tmp/hx-login.log
+          for i in 1 2 3; do
+            ./cli user login --username "$DCLOUD_USERNAME" --password "$DCLOUD_PASSWORD" > "$LOGIN_OUT" 2>&1 || true
+            cat "$LOGIN_OUT"
+            grep -q "user login:OK" "$LOGIN_OUT" && break
+            echo "登录第 $i 次未成功，5 秒后重试…"
+            tail -20 /tmp/hx-open.log || true
+            sleep 5
+          done
+          if ! grep -q "user login:OK" "$LOGIN_OUT"; then
+            echo "::error::HBuilderX 登录失败（见上面输出；若仍是 Network connection failed，检查 libssl1.1 是否装上）"
+            exit 1
+          fi
+
           ./cli project open --path "$GITHUB_WORKSPACE" || true
           ./cli pack --project "$GITHUB_WORKSPACE" --platform android \
             --android.packagename com.ArknightsAuthorizationSeries \
@@ -320,11 +351,12 @@ jobs:
 
   publish:
     needs: [prepare, windows, macos, android]
+    # Android 失败/跳过不阻塞 Win + macOS 的发布（android 未配 Secrets 时结果是 skipped）
     if: >-
+      always() &&
       needs.prepare.outputs.is_tag == 'true' &&
       needs.windows.result == 'success' &&
-      needs.macos.result == 'success' &&
-      needs.android.result == 'success'
+      needs.macos.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: 下载全部构建产物
