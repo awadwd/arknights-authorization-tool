@@ -469,8 +469,9 @@ jobs:
             find "$BUILD_PROJECT" -name '*.apk' | head || true
             exit 1
           fi
-          mkdir -p dist-android
-          OUT="dist-android/Arknights-Authorization-Android-${VERSION}.apk"
+          # cd "$BUILD_PROJECT" 后要把 APK 放到工作区，upload-artifact 只扫 $GITHUB_WORKSPACE
+          mkdir -p "$GITHUB_WORKSPACE/dist-android"
+          OUT="$GITHUB_WORKSPACE/dist-android/Arknights-Authorization-Android-${VERSION}.apk"
           cp "$APK" "$OUT"
           ls -lh "$OUT"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 2>/dev/null | sort -V | tail -1)
