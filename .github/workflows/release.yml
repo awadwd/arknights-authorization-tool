@@ -219,6 +219,12 @@ jobs:
           APP="macos/dist/方舟通行证谷子查询工具.app"
           test -d "$APP"
           test -f "$APP/Contents/Resources/wwwroot/index.html"
+          ARCHS_BUILT="$(lipo -archs "$APP/Contents/MacOS/AkPassportMac")"
+          echo "macOS 二进制架构: $ARCHS_BUILT"
+          case "$ARCHS_BUILT" in
+            *arm64*x86_64*|*x86_64*arm64*) ;;
+            *) echo "::error::macOS 产物不是通用二进制（$ARCHS_BUILT），Intel Mac 无法打开"; exit 1 ;;
+          esac
           mkdir -p macos/dist/release
           # 资产名里的版本号是 macOS 自己的版本（Info.plist），macOS 客户端按它判断更新
           ditto -c -k --sequesterRsrc --keepParent "$APP" "macos/dist/release/Arknights-Authorization-Mac-${VER}-macOS.zip"

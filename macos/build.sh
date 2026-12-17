@@ -9,7 +9,9 @@ ROOT="$PWD"
 # 所以想让用户看到中文，只能把 .app 本身改成中文名。
 APP_NAME="方舟通行证谷子查询工具"
 APP="$ROOT/dist/${APP_NAME}.app"
-ARCH="$(uname -m)"
+# 默认同时编 arm64 + x86_64 并 lipo 成通用二进制：GitHub 的 macos-latest runner 是
+# Apple Silicon，只编宿主架构时 Intel Mac 上会报「这台 Mac 不支持此应用程序」。
+ARCHS="${AK_MACOS_ARCHS:-arm64 x86_64}"
 DEPLOY_TARGET="${DEPLOY_TARGET:-12.0}"
 # H5 产物只在仓库里存一份（windows/src/AkPassport.Win/wwwroot），macos 侧按需同步过来，
 # 不重复提交同一批文件。
@@ -29,11 +31,23 @@ fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 rm -f "$APP/Contents/MacOS/AkPassportMac"
 
-echo "== 编译外壳 (${ARCH}-apple-macos${DEPLOY_TARGET}) =="
-swiftc -swift-version 5 -O \
-	-target "${ARCH}-apple-macos${DEPLOY_TARGET}" \
-	-o "$APP/Contents/MacOS/AkPassportMac" \
-	"$ROOT"/src/AkPassportMac/*.swift
+echo "== 编译外壳 (universal: ${ARCHS} @ macOS${DEPLOY_TARGET}) =="
+SLICES=()
+for ARCH in $ARCHS; do
+	SLICE="$APP/Contents/MacOS/AkPassportMac.${ARCH}"
+	swiftc -swift-version 5 -O \
+		-target "${ARCH}-apple-macos${DEPLOY_TARGET}" \
+		-o "$SLICE" \
+		"$ROOT"/src/AkPassportMac/*.swift
+	SLICES+=("$SLICE")
+done
+if [ "${#SLICES[@]}" -gt 1 ]; then
+	lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/AkPassportMac"
+	rm -f "${SLICES[@]}"
+else
+	mv "${SLICES[0]}" "$APP/Contents/MacOS/AkPassportMac"
+fi
+echo "   architectures: $(lipo -archs "$APP/Contents/MacOS/AkPassportMac")"
 
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
 
