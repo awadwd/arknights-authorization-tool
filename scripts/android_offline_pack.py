@@ -65,8 +65,14 @@ def cmd_extract_sdk(zip_path, dest_dir):
         for info in zf.infolist():
             if info.is_dir():
                 continue
-            rel = safe_rel(decode_zip_name(info))
+            raw_name = decode_zip_name(info)
+            rel = safe_rel(raw_name)
             if rel is None:
+                continue
+            # Skip macOS AppleDouble resource forks bundled in the official zip
+            # (".DS_Store", "__MACOSX/...", "._*"): they mirror the tree with
+            # stub files and would otherwise shadow the real template directory.
+            if "__MACOSX" in rel.parts or rel.name == ".DS_Store" or rel.name.startswith("._"):
                 continue
             out = dest / rel
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +80,7 @@ def cmd_extract_sdk(zip_path, dest_dir):
                 shutil.copyfileobj(src, dst)
             count += 1
     print("extracted %d files -> %s" % (count, dest))
-    integrate = find_dir_named(dest, "HBuilder-Integrate-AS")
+    integrate = find_dir_named(dest, "HBuilder-Integrate-AS", marker="settings.gradle")
     if not integrate:
         die("HBuilder-Integrate-AS not found in SDK zip")
     print("HBuilder-Integrate-AS: %s" % integrate)
@@ -84,13 +90,22 @@ def cmd_extract_sdk(zip_path, dest_dir):
         die("no .aar found in SDK zip, archive looks incomplete")
 
 
-def find_dir_named(root, target):
+def find_dir_named(root, target, marker=""):
     target_l = target.lower()
+    found = []
     for dirpath, dirnames, _ in os.walk(root):
+        if "__MACOSX" in Path(dirpath).parts:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if d != "__MACOSX"]
         for d in dirnames:
             if d.lower() == target_l:
-                return Path(dirpath) / d
-    return None
+                p = Path(dirpath) / d
+                if not marker or (p / marker).is_file():
+                    found.append(p)
+    if marker:
+        return found[0] if found else None
+    return found[0] if found else None
 
 
 def read_app_manifest(ws):
@@ -334,7 +349,7 @@ def cmd_prepare(sdk_root, resources_dir, workspace, build_root, env_file):
     meta["package"] = os.environ.get("AK_PACKAGE", meta["package"]).strip() or meta["package"]
     meta["appid"] = os.environ.get("AK_APPID", meta["appid"]).strip() or meta["appid"]
 
-    template = find_dir_named(sdk_root, "HBuilder-Integrate-AS")
+    template = find_dir_named(sdk_root, "HBuilder-Integrate-AS", marker="settings.gradle")
     if not template:
         die("HBuilder-Integrate-AS not found under %s" % sdk_root)
 
