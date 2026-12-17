@@ -31,6 +31,9 @@ final class SettingsViewController: NSViewController {
     private let dataSourceLabel = NSTextField(labelWithString: "—")
     private let versionLabel = NSTextField(labelWithString: "—")
     private let updateLabel = NSTextField(wrappingLabelWithString: "")
+    private var checkUpdateButton: NSButton?
+    private var pendingUpdateURL: URL?
+    private var updateChecking = false
     private var themeTiles: [ThemeTile] = []
     private var cardViews: [NSView] = []
     private var avatarCard: AvatarSettingsCard?
@@ -312,7 +315,9 @@ final class SettingsViewController: NSViewController {
         let buttons = NSStackView()
         buttons.orientation = .horizontal
         buttons.spacing = 8
-        buttons.addArrangedSubview(button("检查更新") { [weak self] in self?.checkUpdate() })
+        let checkBtn = button("检查更新") { [weak self] in self?.checkUpdate() }
+        checkUpdateButton = checkBtn
+        buttons.addArrangedSubview(checkBtn)
         buttons.addArrangedSubview(button("关于我们") { [weak self] in
             self?.onNavigate?("packageA/aboutus/aboutus")
         })
@@ -346,9 +351,49 @@ final class SettingsViewController: NSViewController {
     }
 
     private func checkUpdate() {
+        // 已经查到更新：这一步是「打开下载页」，不再重复请求
+        if let url = pendingUpdateURL {
+            onOpenURL?(url)
+            return
+        }
+        if updateChecking { return }
+        updateChecking = true
+
         updateLabel.isHidden = false
-        updateLabel.stringValue = "macOS 版目前跟随主仓库源码分发，没有独立的更新通道；请到项目主页的 Releases 查看。"
-        Diag.log("settings: check update")
+        updateLabel.stringValue = "正在连接 GitHub 检查更新…"
+        checkUpdateButton?.isEnabled = false
+        checkUpdateButton?.title = "检查中…"
+
+        MacUpdateService.checkForUpdate(includePrerelease: settings.acceptBeta) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.updateChecking = false
+                self.checkUpdateButton?.isEnabled = true
+
+                let current = MacUpdateService.currentVersion
+                switch result {
+                case .success(let rel):
+                    if let rel {
+                        self.pendingUpdateURL = rel.downloadUrl ?? rel.pageUrl
+                        let title = (rel.name.isEmpty || rel.name == rel.tag) ? "" : "（\(rel.name)）"
+                        self.updateLabel.stringValue =
+                            "发现新版本 \(rel.tag)\(title)（当前 \(current)）。"
+                            + "点「下载更新」打开下载链接，替换 .app 即可，本地数据保留。"
+                        self.checkUpdateButton?.title = "下载更新"
+                    } else {
+                        self.pendingUpdateURL = nil
+                        self.updateLabel.stringValue = "已是最新版本（\(current)）。"
+                        self.checkUpdateButton?.title = "检查更新"
+                    }
+                    Diag.log("settings: check update ok beta=\(self.settings.acceptBeta)")
+                case .failure(let error):
+                    self.pendingUpdateURL = nil
+                    self.updateLabel.stringValue = "检查更新失败：\(error.localizedDescription)"
+                    self.checkUpdateButton?.title = "重试"
+                    Diag.log("settings: check update failed \(error.localizedDescription)")
+                }
+            }
+        }
     }
 
     // MARK: - 回填
@@ -396,6 +441,7 @@ final class SettingsViewController: NSViewController {
         ])
 
         rebuild(windowRows, rows: [
+            ("接受测试版更新", "检查更新时包含 GitHub 预发布（Beta）版本；关闭时只收正式版", settings.acceptBeta, "acceptBetaUpdate"),
             ("首页音乐条", "首页底部显示塞壬唱片迷你播放条（默认关闭，只播纯音乐）", settings.musicBar, "ak_music_bar_enabled"),
             ("显示菜单栏图标", "在系统菜单栏放一个图标，方便随时唤起主窗口", trayEnabled, "@tray"),
         ])
@@ -437,6 +483,12 @@ final class SettingsViewController: NSViewController {
                     self.trayEnabled = value
                     self.onTrayToggle?(value)
                     return
+                }
+                if row.3 == "acceptBetaUpdate" {
+                    self.settings.acceptBeta = value
+                    // 渠道切换后旧的更新结论作废
+                    self.pendingUpdateURL = nil
+                    self.checkUpdateButton?.title = "检查更新"
                 }
                 self.store.setBool(row.3, value)
             }

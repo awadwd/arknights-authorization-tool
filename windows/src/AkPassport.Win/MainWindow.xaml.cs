@@ -465,7 +465,7 @@ public sealed partial class MainWindow : Window
 
 		try
 		{
-			var rel = await UpdateService.GetLatestAsync();
+			var rel = await UpdateService.GetLatestAsync(_prefs.AcceptBetaUpdate);
 			if (rel is null) return;
 			if (!UpdateService.IsNewer(rel.Tag, UpdateService.CurrentVersion)) return;
 			if (string.Equals(_prefs.SkippedVersion, rel.Tag, StringComparison.OrdinalIgnoreCase)) return;

@@ -17,6 +17,9 @@ public sealed class AppPreferences
 	/// <summary>启动后是否自动检查程序更新（只查，不问就下载）。</summary>
 	public bool AutoCheckUpdate { get; set; } = true;
 
+	/// <summary>是否接受测试版（GitHub 预发布）更新。默认关：只收正式版。</summary>
+	public bool AcceptBetaUpdate { get; set; }
+
 	/// <summary>发现新版本后是否直接开始下载（默认关：让用户自己点）。</summary>
 	public bool AutoDownloadUpdate { get; set; }
 

@@ -104,11 +104,16 @@ public static class UpdateService
 
 	// ── 检查 ────────────────────────────────────────────────────────────────
 
-	/// <summary>取仓库里最新一条「带 Windows 包」的发布。没有则返回 null。</summary>
-	public static async Task<ReleaseInfo?> GetLatestAsync(CancellationToken ct = default)
+	/// <summary>
+	/// 取仓库里最新一条「带 Windows 包」的发布。没有则返回 null。
+	/// <paramref name="includePrerelease"/> 对应设置页「接受测试版更新」：
+	/// false 只认正式版，true 时预发布（-beta.N）也参与比较。
+	/// </summary>
+	public static async Task<ReleaseInfo?> GetLatestAsync(
+		bool includePrerelease = false, CancellationToken ct = default)
 	{
 		// 不用 /releases/latest —— 它只返回非 prerelease，beta 阶段永远查不到东西。
-		var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases?per_page=10";
+		var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases?per_page=30";
 
 		using var resp = await Http.GetAsync(url, ct).ConfigureAwait(false);
 
@@ -123,9 +128,15 @@ public static class UpdateService
 
 		if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
 
+		ReleaseInfo? best = null;
+
 		foreach (var rel in doc.RootElement.EnumerateArray())
 		{
 			if (rel.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+
+			// 正式版用户不该收到预发布版本；开启「接受测试版更新」后才纳入候选。
+			if (!includePrerelease
+			    && rel.TryGetProperty("prerelease", out var pre) && pre.GetBoolean()) continue;
 
 			var tag = Str(rel, "tag_name");
 			if (string.IsNullOrWhiteSpace(tag)) continue;
@@ -167,7 +178,7 @@ public static class UpdateService
 			if (DateTimeOffset.TryParse(Str(rel, "published_at"), out var p)) published = p;
 
 			var relName = Str(rel, "name");
-			return new ReleaseInfo(
+			var info = new ReleaseInfo(
 				Tag: tag.Trim(),
 				Name: string.IsNullOrWhiteSpace(relName) ? tag.Trim() : relName!.Trim(),
 				Notes: Str(rel, "body") ?? "",
@@ -178,9 +189,13 @@ public static class UpdateService
 				PortableSize: portableSize,
 				PortableSha256: portableSha,
 				PublishedAt: published);
+
+			// API 默认按创建时间倒序返回，不是按版本号排；并发存在正式版与 beta 时
+			// 必须显式取语义版本最大的那一条，不能盲拿第一条。
+			if (best is null || IsNewer(info.Tag, best.Tag)) best = info;
 		}
 
-		return null;
+		return best;
 	}
 
 	private static string? Str(JsonElement e, string key)

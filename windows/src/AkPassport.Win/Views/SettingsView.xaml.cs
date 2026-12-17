@@ -155,6 +155,15 @@ public sealed partial class SettingsView : UserControl
 			AddToggle(WindowRows, "自动检查更新", "启动后在后台查一次 GitHub Releases，有新版本会提示；不会自动安装",
 				_prefs.AutoCheckUpdate, v => Prefs(p => p.AutoCheckUpdate = v));
 
+			AddToggle(WindowRows, "接受测试版更新", "检查更新时包含 GitHub 预发布（Beta）版本；关闭时只收正式版",
+				_prefs.AcceptBetaUpdate, v =>
+				{
+					Prefs(p => p.AcceptBetaUpdate = v);
+					// 渠道切换后旧的“发现新版本”结论作废，下次检查按新渠道重算
+					_pendingRelease = null;
+					UpdatePanel.Visibility = Visibility.Collapsed;
+				});
+
 			AddToggle(WindowRows, "开机自动启动", "登录 Windows 后直接在托盘运行",
 				StartupService.IsEnabled(), v =>
 				{
@@ -231,7 +240,7 @@ public sealed partial class SettingsView : UserControl
 
 		try
 		{
-			var rel = await UpdateService.GetLatestAsync();
+			var rel = await UpdateService.GetLatestAsync(_prefs.AcceptBetaUpdate);
 
 			if (rel is null)
 			{

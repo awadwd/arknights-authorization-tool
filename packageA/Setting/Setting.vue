@@ -3224,6 +3224,18 @@
 				<text class="section-title">版本更新</text>
 			</view>
 			<view class="section-content">
+				<view class="setting-item">
+					<view class="setting-info">
+						<text class="setting-name">接受测试版更新</text>
+						<text class="setting-desc">检查更新时包含 GitHub 预发布（Beta）版本；关闭时只收正式版</text>
+					</view>
+					<switch
+						:checked="acceptBetaUpdate"
+						@change="onAcceptBetaUpdateChange"
+						class="setting-switch"
+						color="#409EFF"
+					/>
+				</view>
 				<view class="setting-item" @click="onAppUpdateTap">
 					<view class="setting-info">
 						<text class="setting-name">{{ appUpdateTitle }}</text>
@@ -4153,7 +4165,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 	// #ifdef APP-PLUS
 	import { checkForUpdate, downloadUpdate, installPackage, getCurrentVersion,
-		findCachedApk, openReleasePage } from "@/utils/appUpdate.js";
+		findCachedApk, openReleasePage, isAcceptBetaUpdate, setAcceptBetaUpdate } from "@/utils/appUpdate.js";
 	// #endif
 
 	import { pruneStoredGuessData } from "@/utils/guessData.js";
@@ -4571,6 +4583,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 
 			// #ifdef APP-PLUS
 			// App 端更新（Android 直接下载安装；小程序走上面的 mpUpdate）
+			acceptBetaUpdate: false,
 			appCurrentVersion: '',
 			appUpdateInfo: null,
 			appUpdateDownloading: false,
@@ -6188,6 +6201,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 			/** 进设置页时初始化：当前版本 + 24 小时一次的静默检查 */
 			initAppUpdateEntry(force) {
 				this.appCurrentVersion = getCurrentVersion();
+				this.acceptBetaUpdate = isAcceptBetaUpdate();
 				const KEY = 'appUpdateAutoCheckTs';
 				try {
 					const last = Number(uni.getStorageSync(KEY) || 0);
@@ -6201,6 +6215,19 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 					this.appUpdateInfo = r;
 					this.appUpdateDesc = '发现新版本 v' + r.latest + '，点此下载';
 				});
+			},
+
+			onAcceptBetaUpdateChange(e) {
+				const on = !!(e && e.detail && e.detail.value);
+				this.acceptBetaUpdate = on;
+				setAcceptBetaUpdate(on);
+				// 渠道切换后旧结论作废，立刻按新渠道静默重查一次
+				this.appUpdateInfo = null;
+				this.appUpdateReadyPath = '';
+				this.appUpdateError = '';
+				this.appUpdateDesc = '';
+				try { uni.removeStorageSync('appUpdateAutoCheckTs'); } catch (err) {}
+				this.doAppUpdateCheck(true);
 			},
 
 			onAppUpdateTap() {

@@ -18,6 +18,8 @@ struct WebSettings {
     var lastUpdate = ""
     /// 首页底部「塞壬唱片」迷你播放条。默认关闭，与手机端共用 `ak_music_bar_enabled`。
     var musicBar = false
+    /// 是否接受 GitHub 预发布（Beta）更新。与手机端 / Windows 共用 `acceptBetaUpdate`。
+    var acceptBeta = false
 }
 
 // MARK: - 干员头像个性化
@@ -238,7 +240,9 @@ final class SettingsStore {
           lastUpdate: g('localUpdateTime') || '',
           // 手机端存 '1'/'0'，桌面壳按字符串布尔写 'true'/'false'，三种都认
           musicBar: (function(){ var m = g('ak_music_bar_enabled');
-            return m === '1' || m === 1 || m === true || m === 'true'; })()
+            return m === '1' || m === 1 || m === true || m === 'true'; })(),
+          acceptBeta: (function(){ var v = g('acceptBetaUpdate');
+            return v === true || v === 'true' || v === 1 || v === '1'; })()
         });
         }catch(e){ return null; }})()
         """
@@ -262,6 +266,7 @@ final class SettingsStore {
             settings.dataVersion = raw["dataVersion"] as? String ?? ""
             settings.lastUpdate = raw["lastUpdate"] as? String ?? ""
             settings.musicBar = raw["musicBar"] as? Bool ?? false
+            settings.acceptBeta = raw["acceptBeta"] as? Bool ?? false
             completion(settings)
         }
     }

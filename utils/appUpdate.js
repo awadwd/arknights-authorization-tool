@@ -27,6 +27,28 @@ const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=30`
 const RELEASE_PAGE = `https://github.com/${REPO}/releases/latest`;
 const APK_DIR = "_downloads/";
 
+/**
+ * 「接受测试版更新」开关（三端共用同一个 localStorage 键）。
+ * 关闭时只认 GitHub 正式版（非 prerelease）；打开后预发布版本（如 v1.50.56-beta.1）也参与更新比较。
+ * Windows / macOS 原生设置页写同一个键，读取时兼容布尔 / 字符串 / 数字三种形态。
+ */
+export const ACCEPT_BETA_KEY = "acceptBetaUpdate";
+
+export function isAcceptBetaUpdate() {
+	try {
+		const v = uni.getStorageSync(ACCEPT_BETA_KEY);
+		return v === true || v === 1 || v === "1" || v === "true";
+	} catch (e) {
+		return false;
+	}
+}
+
+export function setAcceptBetaUpdate(on) {
+	try {
+		uni.setStorageSync(ACCEPT_BETA_KEY, !!on);
+	} catch (e) {}
+}
+
 /** 加速前缀。与 Windows 壳同一批线路、同一顺序。 */
 const CDN_PREFIXES = [
 	"https://ghfast.top/",
@@ -127,13 +149,16 @@ export function getCurrentVersion() {
 // ---------------------------------------------------------------------------
 
 /**
+ * @param {{acceptBeta?:boolean}} [opts] 不传时读本地开关「接受测试版更新」
  * @returns {Promise<{
  *   ok:boolean, hasUpdate:boolean, current:string, latest:string,
  *   notes:string, url:string, name:string, size:number, pageUrl:string, error?:string
  * }>}
  */
-export function checkForUpdate() {
+export function checkForUpdate(opts) {
 	const current = getCurrentVersion();
+	const acceptBeta =
+		opts && typeof opts.acceptBeta === "boolean" ? opts.acceptBeta : isAcceptBetaUpdate();
 
 	return new Promise((resolve) => {
 		uni.request({
@@ -159,10 +184,12 @@ export function checkForUpdate() {
 					return;
 				}
 
-				// 只认「正式版 + 带 .apk 附件」；Windows 那条 release 会自动排除
+				// 草稿永远不参与；预发布版本只在开启「接受测试版更新」后参与
+				// （Windows 那条 release 没有 .apk 附件，会自然被下面排除）
 				const list = [];
 				res.data.forEach((r) => {
-					if (!r || r.draft || r.prerelease) return;
+					if (!r || r.draft) return;
+					if (r.prerelease && !acceptBeta) return;
 					const assets = Array.isArray(r.assets) ? r.assets : [];
 					const apk = assets.find((a) => /\.apk$/i.test(a.name || ""));
 					if (!apk || !apk.browser_download_url) return;
@@ -182,7 +209,9 @@ export function checkForUpdate() {
 						hasUpdate: false,
 						current,
 						latest: "",
-						error: "没有找到带安装包的正式版本"
+						error: acceptBeta
+							? "没有找到带安装包的可用版本"
+							: "没有找到带安装包的正式版本（可在设置里开启「接受测试版更新」）"
 					});
 					return;
 				}
@@ -700,6 +729,10 @@ export function openReleasePage(url) {
 export function compareVersion() {
 	return 0;
 }
+export function isAcceptBetaUpdate() {
+	return false;
+}
+export function setAcceptBetaUpdate() {}
 export function getCurrentVersion() {
 	return "";
 }
