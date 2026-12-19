@@ -241,6 +241,7 @@
 							>
 								{{ isFavorite(result.boxId) ? '★ 已收藏' : '☆ 收藏' }}
 							</view>
+							<view class="box-fix-btn" @click.stop="goToBoxFeedback(result.boxId)">纠错</view>
 							<text class="box-card-type" :class="getBoxTypeClass(result.boxType)">
 								{{ getBoxTypeText(result.boxType) }}
 							</text>
@@ -336,22 +337,6 @@
 								</view>
 							</view>
 						</view>
-					</view>
-					
-					<!-- 底部按钮 -->
-					<view class="box-card-actions">
-						<button 
-							class="action-btn favorite-btn"
-							@click="openBoxCharactersModal(result.boxId, result.characters)"
-						>
-							收藏
-						</button>
-						<button 
-							class="action-btn feedback-btn"
-							@click="goToBoxFeedback(result.boxId)"
-						>
-							反馈纠错
-						</button>
 					</view>
 						</view>
 
@@ -652,6 +637,7 @@
 						>
 							{{ selectedBox && isFavorite(selectedBox.boxId) ? '★ 已收藏' : '☆ 收藏' }}
 						</view>
+						<view class="box-fix-btn" @click.stop="goToBoxFeedback(selectedBox.boxId)">纠错</view>
 						<text class="box-detail-type-tag" :class="'tag-' + getBoxTypeClass(selectedBox.boxType)">{{ getBoxTypeText(selectedBox.boxType) }}</text>
 					</view>
 					<view class="box-detail-header-right">
@@ -753,20 +739,6 @@
 						</view>
 					</view>
 				</scroll-view>
-				<view class="box-detail-footer">
-					<button 
-						class="action-btn favorite-btn"
-						@click="openBoxCharactersModal(selectedBox.boxId, selectedBox.characters)"
-					>
-						收藏
-					</button>
-					<button 
-						class="action-btn feedback-btn"
-						@click="goToBoxFeedback(selectedBox.boxId)"
-					>
-						反馈纠错
-					</button>
-				</view>
 			</view>
 		</view>
 		<ak-music-bar />
@@ -9571,6 +9543,25 @@ validateSearchWords(searchWords) {
 		color: #fff;
 		background-color: #E6A23C;
 		border-color: #E6A23C;
+	}
+	.box-fix-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 6rpx 16rpx;
+		border-radius: 20rpx;
+		font-size: 22rpx;
+		line-height: 1.4;
+		color: #529b2e;
+		background-color: #f0f9eb;
+		border: 1rpx solid #c2e7b0;
+		white-space: nowrap;
+	}
+	.container.theme-ark .box-fix-btn,
+	.container.theme-liquidDark .box-fix-btn {
+		background-color: rgba(103, 194, 58, 0.14);
+		border-color: rgba(103, 194, 58, 0.35);
+		color: #8fd46b;
 	}
 	.container.theme-ark .box-fav-btn,
 	.container.theme-liquidDark .box-fav-btn {
