@@ -143,9 +143,18 @@
 				<!-- 卡片头部：盒号标题 -->
 				<view class="box-card-header">
 					<text class="box-card-title">盒号 {{ box.Box_id }}</text>
-					<text class="box-card-type" :class="getBoxTypeClass(box.Box_type)">
-						{{ getBoxTypeText(box.Box_type) }}
-					</text>
+					<view class="box-card-header-right">
+						<view
+							class="box-fav-btn"
+							:class="{ favorited: isFavorite(box.Box_id) }"
+							@click.stop="toggleFavorite(box.Box_id)"
+						>
+							{{ isFavorite(box.Box_id) ? '★ 已收藏' : '☆ 收藏' }}
+						</view>
+						<text class="box-card-type" :class="getBoxTypeClass(box.Box_type)">
+							{{ getBoxTypeText(box.Box_type) }}
+						</text>
+					</view>
 				</view>
 				
 				<!-- 官方图片 -->
@@ -4006,4 +4015,41 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		border-radius: 4rpx;
 	}
 
+	/* 卡片头部：整盒收藏按钮（在盒类型标签左侧） */
+	.box-card-header-right {
+		display: flex;
+		align-items: center;
+		gap: 12rpx;
+		flex-shrink: 0;
+	}
+	.box-fav-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 6rpx 16rpx;
+		border-radius: 20rpx;
+		font-size: 22rpx;
+		line-height: 1.4;
+		color: #606266;
+		background-color: #f5f7fa;
+		border: 1rpx solid #e4e7ed;
+		white-space: nowrap;
+	}
+	.box-fav-btn.favorited {
+		color: #fff;
+		background-color: #E6A23C;
+		border-color: #E6A23C;
+	}
+	html.is-win-shell .theme-ark .box-fav-btn,
+	html.is-win-shell .theme-liquidDark .box-fav-btn {
+		background-color: #2b313a;
+		border-color: #3a414b;
+		color: #c7cdd5;
+	}
+	html.is-win-shell .theme-ark .box-fav-btn.favorited,
+	html.is-win-shell .theme-liquidDark .box-fav-btn.favorited {
+		background-color: #E6A23C;
+		border-color: #E6A23C;
+		color: #fff;
+	}
 </style>

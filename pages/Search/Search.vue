@@ -233,9 +233,18 @@
 					<!-- 卡片头部：盒号标题 -->
 					<view class="box-card-header">
 						<text class="box-card-title">{{ result.boxId }}</text>
-						<text class="box-card-type" :class="getBoxTypeClass(result.boxType)">
-							{{ getBoxTypeText(result.boxType) }}
-						</text>
+						<view class="box-card-header-right">
+							<view
+								class="box-fav-btn"
+								:class="{ favorited: isFavorite(result.boxId) }"
+								@click.stop="toggleFavorite(result.boxId)"
+							>
+								{{ isFavorite(result.boxId) ? '★ 已收藏' : '☆ 收藏' }}
+							</view>
+							<text class="box-card-type" :class="getBoxTypeClass(result.boxType)">
+								{{ getBoxTypeText(result.boxType) }}
+							</text>
+						</view>
 					</view>
 					
 					<!-- 官方图片 -->
@@ -636,6 +645,13 @@
 				<view class="box-detail-header">
 					<view class="box-detail-header-left">
 						<text class="box-detail-title">盒号 {{ selectedBox?.boxId }}</text>
+						<view
+							class="box-fav-btn"
+							:class="{ favorited: selectedBox && isFavorite(selectedBox.boxId) }"
+							@click.stop="toggleFavorite(selectedBox.boxId)"
+						>
+							{{ selectedBox && isFavorite(selectedBox.boxId) ? '★ 已收藏' : '☆ 收藏' }}
+						</view>
 						<text class="box-detail-type-tag" :class="'tag-' + getBoxTypeClass(selectedBox.boxType)">{{ getBoxTypeText(selectedBox.boxType) }}</text>
 					</view>
 					<view class="box-detail-header-right">
@@ -9531,4 +9547,41 @@ validateSearchWords(searchWords) {
 	.fav-quick-check { font-size: 24rpx; color: #909399; font-weight: 700; }
 	.fav-quick-chip.on .fav-quick-check { color: #409EFF; }
 	.fav-quick-label { font-size: 24rpx; color: #303133; }
+	/* 卡片头部：整盒收藏按钮（在盒类型标签左侧） */
+	.box-card-header-right {
+		display: flex;
+		align-items: center;
+		gap: 12rpx;
+		flex-shrink: 0;
+	}
+	.box-fav-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 6rpx 16rpx;
+		border-radius: 20rpx;
+		font-size: 22rpx;
+		line-height: 1.4;
+		color: #606266;
+		background-color: #f5f7fa;
+		border: 1rpx solid #e4e7ed;
+		white-space: nowrap;
+	}
+	.box-fav-btn.favorited {
+		color: #fff;
+		background-color: #E6A23C;
+		border-color: #E6A23C;
+	}
+	.container.theme-ark .box-fav-btn,
+	.container.theme-liquidDark .box-fav-btn {
+		background-color: rgba(255, 255, 255, 0.08);
+		border-color: rgba(255, 255, 255, 0.16);
+		color: #c7cdd5;
+	}
+	.container.theme-ark .box-fav-btn.favorited,
+	.container.theme-liquidDark .box-fav-btn.favorited {
+		background-color: #E6A23C;
+		border-color: #E6A23C;
+		color: #fff;
+	}
 </style>
