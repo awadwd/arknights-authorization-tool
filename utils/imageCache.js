@@ -69,7 +69,7 @@ export function banImageHost(url) {
   } catch (e) {
     /* 存不下就算了，下次启动重来 */
   }
-  console.warn('[imageCache] 该域名不在 downloadFile 合法域名，后续直接走直链：' + h);
+  console.warn('[imageCache] 该域名无法用 downloadFile 缓存（不在合法域名/防盗链/404），后续直接走直链：' + h);
 }
 
 // ── 429 / 打不开的图床：整域冷却 ────────────────────────────────────────────
@@ -78,7 +78,7 @@ export function banImageHost(url) {
 // <image> 直链的请求拦不住，但可以「记仇」：同一个图床短时间内连续挂 3 张，
 // 就判定它在限流，接下来 10 分钟里所有这个域的图直接给占位图，不再发请求。
 // 冷却到期自动放行，不写死。
-const COOL_KEY = 'imgHostCool';       // { [host]: { until, n, at } }
+const COOL_KEY = 'imgHostCoolV2';     // { [host]: { until, n, at } }（v2：旧硬盘脏数据作废）
 const COOL_WINDOW = 10 * 60 * 1000;   // 10 分钟窗口内计数
 const COOL_HIT = 3;                   // 连续挂 3 张才判定整域不可用
 const COOL_MS = 10 * 60 * 1000;       // 冷却时长
@@ -247,19 +247,42 @@ function exists(path) {
   });
 }
 
+// 索引里记着 ≠ 文件还在：微信「清理缓存」/安卓系统清理只会删 USER_DATA_PATH 下的文件，
+// storage 里的索引会原样留下。不校验就直接把本地路径交给 <image>，会出现整页头像
+// 「加载失败」白块（iOS 缓存清理少所以看着正常）。这里同步 access 一次，失效就删索引回退远程 URL。
+function localFileOk(path) {
+  const fsm = getFsm();
+  if (!fsm || !path) return false;
+  try {
+    if (typeof fsm.accessSync === 'function') {
+      fsm.accessSync(path);
+      return true;
+    }
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * 同步取本地缓存路径（命中即返回，未命中返回空串）
  * 命中时会累加使用次数，供淘汰策略参考
  */
 export function getLocal(url) {
   if (!url || typeof url !== 'string') return '';
-  if (url.indexOf('http') !== 0 && url.indexOf('wxfile') !== 0 && url.indexOf('http') !== 0) {
+  if (url.indexOf('http') !== 0 && url.indexOf('wxfile') !== 0) {
     // 已经是本地路径
-    if (url.indexOf('/') === 0 || url.indexOf('wxfile') === 0) return url;
+    if (url.indexOf('/') === 0) return url;
   }
   const idx = readIndex();
   const hit = idx[url];
   if (!hit || !hit.p) return '';
+  if (!localFileOk(hit.p)) {
+    // 文件已被清理：删掉失效索引，让调用方回退到远程地址并重新缓存
+    delete idx[url];
+    saveIndex();
+    return '';
+  }
   hit.h = (hit.h || 0) + 1;
   hit.t = Date.now();
   saveIndex();
@@ -302,7 +325,11 @@ export function prefetch(url) {
   if (!isSupported()) return Promise.resolve('');
 
   const idx = readIndex();
-  if (idx[url] && idx[url].p) return Promise.resolve(idx[url].p);
+  if (idx[url] && idx[url].p) {
+    if (localFileOk(idx[url].p)) return Promise.resolve(idx[url].p);
+    delete idx[url];
+    saveIndex();
+  }
 
   return new Promise((resolve) => {
     _queue.push({ url, resolve });
@@ -357,14 +384,21 @@ async function _download(url) {
         } else if (res.statusCode >= 500) {
           coolImageHost(url, 5 * 60 * 1000);
         } else {
-          noteImageFailure(url);
+          // 403（防盗链）/ 404 等：downloadFile 被拒不代表 <image> 直链加载不了，
+          // 只停掉这个域名的后台缓存，别把整域打成冷却占位图（PC 端盒图变感叹号就是这么来的）
+          banImageHost(url);
         }
         resolve('');
       },
       fail: (err) => {
         const msg = (err && (err.errMsg || err.errno)) || '';
-        if (DOMAIN_BLOCKED_RE.test(String(msg))) banImageHost(url);
-        else noteImageFailure(url);
+        if (DOMAIN_BLOCKED_RE.test(String(msg))) {
+          banImageHost(url);
+        } else if (/timeout|timed out|time out/i.test(String(msg))) {
+          // 8 秒超时属于网络抖动/大图慢，不是图床不可用：不计数、不冷却
+        } else {
+          noteImageFailure(url);
+        }
         resolve('');
       }
     });

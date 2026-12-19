@@ -13,6 +13,19 @@
 				<button class="advanced-filter-btn" @click="openAdvancedFilter">筛选</button>
 			</view>
 
+			<!-- 我的收藏筛选：直接放在外面，不藏进高级筛选 -->
+			<view class="fav-quick-row search-fav-row" v-if="!toolbarCollapsed">
+				<text class="fav-quick-title">我的收藏：</text>
+				<view class="fav-quick-chip" :class="{ on: filterFavBox }" @click="toggleFavBoxFilter">
+					<text class="fav-quick-check">{{ filterFavBox ? '✓' : '○' }}</text>
+					<text class="fav-quick-label">仅看收藏盒号</text>
+				</view>
+				<view class="fav-quick-chip" :class="{ on: filterFavChar }" @click="toggleFavCharFilter">
+					<text class="fav-quick-check">{{ filterFavChar ? '✓' : '○' }}</text>
+					<text class="fav-quick-label">仅看收藏干员</text>
+				</view>
+			</view>
+
 			<view class="search-grid">
 				<!-- 左栏：干员 → 盒号 -->
 				<view class="search-pane" v-show="wideLayout || mobilePane === 'character'">
@@ -447,20 +460,6 @@
 								<text class="radio" :class="{ active: filterType === 'false' }">●</text>
 								<text>单领/赠品</text>
 							</label>
-						</view>
-					</view>
-					<!-- 我的收藏 -->
-					<view class="filter-group">
-						<text class="filter-group-title">我的收藏</text>
-						<view class="fav-filter-list">
-							<view class="fav-filter-opt" :class="{ on: filterFavBox }" @click="filterFavBox = !filterFavBox">
-								<text class="fav-filter-check">{{ filterFavBox ? '✓' : '○' }}</text>
-								<text class="fav-filter-label">仅查看我收藏的盒号信息</text>
-							</view>
-							<view class="fav-filter-opt" :class="{ on: filterFavChar }" @click="filterFavChar = !filterFavChar">
-								<text class="fav-filter-check">{{ filterFavChar ? '✓' : '○' }}</text>
-								<text class="fav-filter-label">仅查看我收藏的干员信息</text>
-							</view>
 						</view>
 					</view>
 					<!-- 干员属性筛选（PRTS 维度，默认折叠） -->
@@ -3160,8 +3159,6 @@ validateSearchWords(searchWords) {
 				this.filterDayIndex = 0;
 				this.filterReplicate = '';
 				this.filterType = '';
-				this.filterFavBox = false;
-				this.filterFavChar = false;
 				this.charFacets = emptyFacets();
 			},
 			
@@ -3174,6 +3171,21 @@ validateSearchWords(searchWords) {
 				} else if (this.hasAdvancedFilter) {
 					// 还没搜索过，直接点「确定」不会有结果，明确提示一下
 					uni.showToast({ title: '请先输入关键词搜索', icon: 'none' });
+				}
+			},
+
+			// 主筛选区「我的收藏」快捷开关：已搜索过就立即按新条件重查
+			toggleFavBoxFilter() {
+				this.filterFavBox = !this.filterFavBox;
+				this.afterQuickFavChange();
+			},
+			toggleFavCharFilter() {
+				this.filterFavChar = !this.filterFavChar;
+				this.afterQuickFavChange();
+			},
+			afterQuickFavChange() {
+				if (this.hasSearched && this.searchText && String(this.searchText).trim()) {
+					this.handleSearch();
 				}
 			},
 
@@ -9494,15 +9506,29 @@ validateSearchWords(searchWords) {
 	}
 	.bd-nav-btn.off { color: #c0c4cc; background: rgba(0, 0, 0, 0.04); }
 	.bd-nav-pos { font-size: 22rpx; color: #909399; min-width: 48rpx; text-align: center; }
-	/* 高级筛选：我的收藏 */
-	.fav-filter-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 8rpx; }
-	.fav-filter-opt {
-		display: flex; align-items: center; gap: 12rpx;
-		padding: 16rpx 18rpx; border-radius: 12rpx;
-		background: #f5f7fa; border: 1rpx solid #e4e7ed;
+	/* 主筛选区：我的收藏快捷筛选（移出高级筛选弹窗） */
+	.search-fav-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12rpx;
+		margin-bottom: 18rpx;
 	}
-	.fav-filter-opt.on { background: rgba(64, 158, 255, 0.10); border-color: rgba(64, 158, 255, 0.45); }
-	.fav-filter-check { font-size: 26rpx; color: #909399; font-weight: 700; }
-	.fav-filter-opt.on .fav-filter-check { color: #409EFF; }
-	.fav-filter-label { font-size: 26rpx; color: #303133; }
+	.fav-quick-title { font-size: 24rpx; color: #666; }
+	.fav-quick-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 8rpx;
+		padding: 10rpx 16rpx;
+		border-radius: 10rpx;
+		background-color: #f5f7fa;
+		border: 1rpx solid #e4e7ed;
+	}
+	.fav-quick-chip.on {
+		background-color: rgba(64, 158, 255, 0.10);
+		border-color: rgba(64, 158, 255, 0.45);
+	}
+	.fav-quick-check { font-size: 24rpx; color: #909399; font-weight: 700; }
+	.fav-quick-chip.on .fav-quick-check { color: #409EFF; }
+	.fav-quick-label { font-size: 24rpx; color: #303133; }
 </style>

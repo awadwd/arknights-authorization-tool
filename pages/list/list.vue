@@ -43,7 +43,22 @@
 				</view>
 			</view>
 			
-			<!-- 新增：高级筛选按钮 -->
+			<!-- 我的收藏筛选：直接放在外面主筛选区，不藏进高级筛选 -->
+			<view class="fav-quick-section">
+				<text class="section-title">我的收藏：</text>
+				<view class="fav-quick-row">
+					<view class="fav-quick-chip" :class="{ on: filterFavBox }" @click="toggleFavBoxFilter">
+						<text class="fav-quick-check">{{ filterFavBox ? '✓' : '○' }}</text>
+						<text class="fav-quick-label">仅看收藏盒号</text>
+					</view>
+					<view class="fav-quick-chip" :class="{ on: filterFavChar }" @click="toggleFavCharFilter">
+						<text class="fav-quick-check">{{ filterFavChar ? '✓' : '○' }}</text>
+						<text class="fav-quick-label">仅看收藏干员</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 高级筛选按钮（收窄，不再占满整行） -->
 			<button class="advanced-filter-btn" @click="openAdvancedFilter">高级筛选</button>
 
 			<!-- 宽屏：分页控件并进筛选卡，省掉一整张卡的高度 -->
@@ -390,20 +405,6 @@
 								<text class="radio" :class="{ active: filterType === 'false' }">●</text>
 								<text>单领/赠品</text>
 							</label>
-						</view>
-					</view>
-					<!-- 我的收藏 -->
-					<view class="filter-group">
-						<text class="filter-group-title">我的收藏</text>
-						<view class="fav-filter-list">
-							<view class="fav-filter-opt" :class="{ on: filterFavBox }" @click="filterFavBox = !filterFavBox">
-								<text class="fav-filter-check">{{ filterFavBox ? '✓' : '○' }}</text>
-								<text class="fav-filter-label">仅查看我收藏的盒号信息</text>
-							</view>
-							<view class="fav-filter-opt" :class="{ on: filterFavChar }" @click="filterFavChar = !filterFavChar">
-								<text class="fav-filter-check">{{ filterFavChar ? '✓' : '○' }}</text>
-								<text class="fav-filter-label">仅查看我收藏的干员信息</text>
-							</view>
 						</view>
 					</view>
 					<!-- 干员属性筛选（PRTS 维度，默认折叠） -->
@@ -2135,8 +2136,6 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				this.filterDayIndex = 0;
 				this.filterReplicate = '';
 				this.filterType = '';
-				this.filterFavBox = false;
-				this.filterFavChar = false;
 				this.charFacets = emptyFacets();
 			},
 			
@@ -2144,6 +2143,16 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			applyAdvancedFilter() {
 				this.applyFilterAndSort();
 				this.closeAdvancedFilter();
+			},
+
+			// 主筛选区「我的收藏」快捷开关：点了立即生效
+			toggleFavBoxFilter() {
+				this.filterFavBox = !this.filterFavBox;
+				this.applyFilterAndSort();
+			},
+			toggleFavCharFilter() {
+				this.filterFavChar = !this.filterFavChar;
+				this.applyFilterAndSort();
 			},
 
 
@@ -2363,15 +2372,47 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		white-space: nowrap;
 	}
 	
-	/* 新增：高级筛选按钮 */
+	/* 新增：高级筛选按钮（收窄成小按钮，左对齐，不再撑满整行） */
 	.advanced-filter-btn {
 		background-color: #409EFF;
 		color: #fff;
-		font-size: 26rpx;
+		font-size: 24rpx;
 		border-radius: 10rpx;
-		padding: 15rpx 30rpx;
+		padding: 12rpx 28rpx;
+		line-height: 1.6;
 		white-space: nowrap;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: auto;
+		margin: 20rpx auto 0 0;
 	}
+
+	/* 主筛选区：我的收藏快捷筛选 */
+	.fav-quick-section {
+		margin-top: 20rpx;
+	}
+	.fav-quick-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 14rpx;
+	}
+	.fav-quick-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 8rpx;
+		padding: 12rpx 18rpx;
+		border-radius: 10rpx;
+		background-color: #f5f7fa;
+		border: 1rpx solid #e4e7ed;
+	}
+	.fav-quick-chip.on {
+		background-color: rgba(64, 158, 255, 0.10);
+		border-color: rgba(64, 158, 255, 0.45);
+	}
+	.fav-quick-check { font-size: 24rpx; color: #909399; font-weight: 700; }
+	.fav-quick-chip.on .fav-quick-check { color: #409EFF; }
+	.fav-quick-label { font-size: 24rpx; color: #303133; }
 	
 	.pagination-section {
 		display: flex;
@@ -3166,7 +3207,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		}
 		
 		.advanced-filter-btn {
-			width: 100%;
+			width: auto;
 		}
 		
 		.box-header {
@@ -3954,15 +3995,4 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		border-radius: 4rpx;
 	}
 
-	/* 高级筛选：我的收藏 */
-	.fav-filter-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 8rpx; }
-	.fav-filter-opt {
-		display: flex; align-items: center; gap: 12rpx;
-		padding: 16rpx 18rpx; border-radius: 12rpx;
-		background: #f5f7fa; border: 1rpx solid #e4e7ed;
-	}
-	.fav-filter-opt.on { background: rgba(64, 158, 255, 0.10); border-color: rgba(64, 158, 255, 0.45); }
-	.fav-filter-check { font-size: 26rpx; color: #909399; font-weight: 700; }
-	.fav-filter-opt.on .fav-filter-check { color: #409EFF; }
-	.fav-filter-label { font-size: 26rpx; color: #303133; }
 </style>
