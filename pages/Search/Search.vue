@@ -118,7 +118,7 @@
 								class="box-tag"
 								v-for="(boxId, boxIndex) in result.boxIds" 
 								:key="boxIndex"
-								@click="showBoxDetail(boxId)"
+								@click="showBoxDetail(boxId, result.boxIds)"
 							>
 								<text class="box-tag-text">{{ boxId }}</text>
 								<text class="box-tag-arrow">▶</text>
@@ -126,6 +126,13 @@
 						</view>
 					</view>
 					
+					<!-- 通行证卡面入口：不用先点开盒号，直接看卡面；多盒在预览页左右切换 -->
+					<view class="char-passport-bar" v-if="hasPassportArt(result.characterName)">
+						<view class="char-passport-btn" @click="openPassportPreviewForChar(result)">
+							<text class="char-passport-t">查看通行证卡面 ›</text>
+						</view>
+					</view>
+
 					<!-- 底部操作按钮 -->
 					<view class="character-card-actions">
 						<button 
@@ -302,7 +309,7 @@
 							<view class="character-info-compact">
 								<text class="character-name-compact">{{ character.name }}</text>
 								<text v-if="character.nolyELITE1" class="elite-tag-compact">仅精一</text>
-								<view v-if="supportsPassportPreview(result.boxType)" class="char-card-link" @click.stop="openPassportPreview(character.name, result.boxId)">
+								<view v-if="supportsPassportPreview(result.boxType) && hasPassportArt(character.name)" class="char-card-link" @click.stop="openPassportPreview(character.name, result.boxId)">
 									<text class="char-card-link-t">通行证卡面 ›</text>
 								</view>
 							</view>
@@ -440,6 +447,20 @@
 								<text class="radio" :class="{ active: filterType === 'false' }">●</text>
 								<text>单领/赠品</text>
 							</label>
+						</view>
+					</view>
+					<!-- 我的收藏 -->
+					<view class="filter-group">
+						<text class="filter-group-title">我的收藏</text>
+						<view class="fav-filter-list">
+							<view class="fav-filter-opt" :class="{ on: filterFavBox }" @click="filterFavBox = !filterFavBox">
+								<text class="fav-filter-check">{{ filterFavBox ? '✓' : '○' }}</text>
+								<text class="fav-filter-label">仅查看我收藏的盒号信息</text>
+							</view>
+							<view class="fav-filter-opt" :class="{ on: filterFavChar }" @click="filterFavChar = !filterFavChar">
+								<text class="fav-filter-check">{{ filterFavChar ? '✓' : '○' }}</text>
+								<text class="fav-filter-label">仅查看我收藏的干员信息</text>
+							</view>
 						</view>
 					</view>
 					<!-- 干员属性筛选（PRTS 维度，默认折叠） -->
@@ -618,7 +639,14 @@
 						<text class="box-detail-title">盒号 {{ selectedBox?.boxId }}</text>
 						<text class="box-detail-type-tag" :class="'tag-' + getBoxTypeClass(selectedBox.boxType)">{{ getBoxTypeText(selectedBox.boxType) }}</text>
 					</view>
-					<button class="close-btn" @click="closeBoxDetail">×</button>
+					<view class="box-detail-header-right">
+						<view class="bd-nav" v-if="boxDetailNavIds.length > 1">
+							<text class="bd-nav-btn" :class="{ off: boxDetailNavIdx <= 0 }" @click="boxDetailStep(-1)">‹</text>
+							<text class="bd-nav-pos">{{ boxDetailNavIdx + 1 }}/{{ boxDetailNavIds.length }}</text>
+							<text class="bd-nav-btn" :class="{ off: boxDetailNavIdx >= boxDetailNavIds.length - 1 }" @click="boxDetailStep(1)">›</text>
+						</view>
+						<button class="close-btn" @click="closeBoxDetail">×</button>
+					</view>
 				</view>
 				<scroll-view class="box-detail-body" scroll-y v-if="selectedBox">
 					<!-- 官方图片 -->
@@ -702,7 +730,7 @@
 								<view class="character-info-compact">
 									<text class="character-name-compact">{{ character.name }}</text>
 									<text v-if="character.nolyELITE1" class="elite-tag-compact">仅精一</text>
-									<view v-if="supportsPassportPreview(selectedBox.boxType)" class="char-card-link" @click.stop="openPassportPreview(character.name, selectedBox.boxId)">
+									<view v-if="supportsPassportPreview(selectedBox.boxType) && hasPassportArt(character.name)" class="char-card-link" @click.stop="openPassportPreview(character.name, selectedBox.boxId)">
 										<text class="char-card-link-t">通行证卡面 ›</text>
 									</view>
 								</view>
@@ -768,6 +796,7 @@ import * as boxDataSync from "@/utils/boxDataSync.js";
 import { loadBoxes } from "@/utils/boxLoader.js";
 import { resolveMarketPrice } from "@/utils/marketPrice.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
+import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
 		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json'
@@ -908,6 +937,11 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				filterReplicate: '',                     // ''全部，'true'有复刻，'false'无复刻
 				// 盲抽/单领筛选
 				filterType: '',                           // ''全部，'true'盲抽，'false'单领/赠品
+				// 我的收藏筛选
+				filterFavBox: false,
+				filterFavChar: false,
+				// 盒号详情弹窗内左右切换的盒号列表（从干员结果点盒号进来时 = 该干员的盒号列表）
+				boxDetailNavIds: [],
 			}
 		},
 		computed: {
@@ -949,7 +983,11 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 			// 是否有高级筛选条件
 			hasAdvancedFilter() {
 				return this.filterYear !== '' || this.filterMonth !== '' || this.filterDay !== '' ||
-				       this.filterReplicate !== '' || this.filterType !== '' || hasFacets(this.charFacets);
+				       this.filterReplicate !== '' || this.filterType !== '' || this.filterFavBox || this.filterFavChar || hasFacets(this.charFacets);
+			},
+			boxDetailNavIdx() {
+				const id = this.selectedBox ? this.selectedBox.boxId : '';
+				return this.boxDetailNavIds.indexOf(id);
 			},
 			// 年份选择器显示文本
 			filterYearText() {
@@ -1826,6 +1864,8 @@ validateSearchWords(searchWords) {
 					
 					// 干员属性筛选
 					if (!this.passFacetFilter(box)) return;
+					// 仅看我收藏的盒号
+					if (this.filterFavBox && !this.favoriteBoxIds.includes(box.Box_id)) return;
 					
 					// 遍历盒中的干员
 					for (let i = 1; i <= 10; i++) {
@@ -1851,6 +1891,8 @@ validateSearchWords(searchWords) {
 							}
 							
 							if (characterName) {
+								// 仅看我收藏的干员
+								if (this.filterFavChar && !this.favoriteCharacterNames.includes(characterName)) continue;
 								// 干员属性筛选按「干员」维度生效：不符合的干员直接跳过，而不是整盒保留
 								if (hasFacets(this.charFacets) && !matchCharFacets(this.charFacets, characterName)) continue;
 								const matchResult = this.checkCharacterMatch(characterName, searchTerm);
@@ -1915,6 +1957,8 @@ validateSearchWords(searchWords) {
 					if (!this.passReplicateFilter(box)) return;
 					if (!this.passTypeFilter(box)) return;
 					if (!this.passFacetFilter(box)) return;
+					if (this.filterFavBox && !this.favoriteBoxIds.includes(String(box.Box_id))) return;
+					if (this.filterFavChar && !this.boxHasFavoriteChar(box)) return;
 
 					if (this.matchBoxId(boxId, boxType, cleanSearchTerm)) {
 						exact.push({ box, boxId, boxType });
@@ -2335,12 +2379,44 @@ validateSearchWords(searchWords) {
 		openPassportPreview(name, boxId) {
 			const n = String(name || '').trim();
 			if (!n) return;
+			// 没有立绘素材的干员（ACE / 博士 / 愚人节单领等）跳过，不打开空卡面
+			if (!artExists(n)) { uni.showToast({ title: '该干员暂无有效卡面', icon: 'none' }); return; }
 			const q = ['preview=1', 'char=' + encodeURIComponent(n)];
 			if (boxId) q.push('box=' + encodeURIComponent(String(boxId)));
 			uni.navigateTo({
 				url: '/packageB/pages/gacha_next/gacha_next?' + q.join('&'),
 				fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
 			});
+		},
+		/* 干员查询结果卡片的「查看通行证卡面」：直接看第一盒可预览的，
+		   其它盒在预览页用左右按钮切；未适配的盒（音律联觉/单领等）自动跳过 */
+		openPassportPreviewForChar(result) {
+			const name = String((result && result.characterName) || '').trim();
+			if (!name) return;
+			if (!artExists(name)) { uni.showToast({ title: '该干员暂无有效卡面', icon: 'none' }); return; }
+			const ids = (result && result.boxIds) || [];
+			let first = '';
+			for (let i = 0; i < ids.length; i++) {
+				const b = (this.characterData || []).find(x => String(x.Box_id) === String(ids[i]));
+				if (b && this.supportsPassportPreview(b.Box_type)) { first = ids[i]; break; }
+			}
+			if (!first) {
+				uni.showToast({ title: '所在盒号暂未适配通行证卡面', icon: 'none' });
+				return;
+			}
+			this.openPassportPreview(name, first);
+		},
+		hasPassportArt(name) {
+			return artExists(name);
+		},
+		boxHasFavoriteChar(box) {
+			if (!box) return false;
+			for (let i = 1; i <= 20; i++) {
+				const c = box['character' + i];
+				const nm = typeof c === 'string' ? c : (c && c.name);
+				if (nm && this.favoriteCharacterNames.includes(String(nm).trim())) return true;
+			}
+			return false;
 		},
 
 		/* 哪些盒能出「通行证卡面」入口 —— 只有常规款 / 联动款。
@@ -2393,7 +2469,8 @@ validateSearchWords(searchWords) {
 			});
 		},
 		
-		showBoxDetail(boxId) {
+		showBoxDetail(boxId, navIds) {
+			this.boxDetailNavIds = Array.isArray(navIds) ? navIds.slice() : [];
 			const boxData = this.characterData.find(box => box.Box_id === boxId);
 			if (boxData) {
 				const result = {
@@ -2427,6 +2504,14 @@ validateSearchWords(searchWords) {
 		closeBoxDetail() {
 			this.showBoxDetailModal = false;
 			this.selectedBox = null;
+			this.boxDetailNavIds = [];
+		},
+		boxDetailStep(delta) {
+			const list = this.boxDetailNavIds || [];
+			if (list.length < 2) return;
+			const next = this.boxDetailNavIdx + delta;
+			if (next < 0 || next >= list.length) return;
+			this.showBoxDetail(list[next], list);
 		},
 		
 		// 获取复刻记录列表
@@ -3075,6 +3160,8 @@ validateSearchWords(searchWords) {
 				this.filterDayIndex = 0;
 				this.filterReplicate = '';
 				this.filterType = '';
+				this.filterFavBox = false;
+				this.filterFavChar = false;
 				this.charFacets = emptyFacets();
 			},
 			
@@ -9384,4 +9471,38 @@ validateSearchWords(searchWords) {
 		padding: 2rpx 8rpx;
 		border-radius: 4rpx;
 	}
+
+	/* 干员结果里的通行证卡面入口 */
+	.char-passport-bar { margin-top: 16rpx; }
+	.char-passport-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 14rpx 20rpx;
+		border-radius: 12rpx;
+		background: linear-gradient(135deg, rgba(64, 158, 255, 0.12), rgba(64, 158, 255, 0.06));
+		border: 1rpx solid rgba(64, 158, 255, 0.28);
+	}
+	.char-passport-t { font-size: 26rpx; font-weight: 600; color: #3d8fe6; }
+	/* 盒号详情弹窗：同一干员多盒号左右切换 */
+	.box-detail-header-right { display: flex; align-items: center; gap: 12rpx; flex-shrink: 0; }
+	.bd-nav { display: flex; align-items: center; gap: 8rpx; }
+	.bd-nav-btn {
+		width: 44rpx; height: 44rpx; line-height: 40rpx; text-align: center;
+		font-size: 34rpx; color: #409EFF; border-radius: 10rpx;
+		background: rgba(64, 158, 255, 0.10);
+	}
+	.bd-nav-btn.off { color: #c0c4cc; background: rgba(0, 0, 0, 0.04); }
+	.bd-nav-pos { font-size: 22rpx; color: #909399; min-width: 48rpx; text-align: center; }
+	/* 高级筛选：我的收藏 */
+	.fav-filter-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 8rpx; }
+	.fav-filter-opt {
+		display: flex; align-items: center; gap: 12rpx;
+		padding: 16rpx 18rpx; border-radius: 12rpx;
+		background: #f5f7fa; border: 1rpx solid #e4e7ed;
+	}
+	.fav-filter-opt.on { background: rgba(64, 158, 255, 0.10); border-color: rgba(64, 158, 255, 0.45); }
+	.fav-filter-check { font-size: 26rpx; color: #909399; font-weight: 700; }
+	.fav-filter-opt.on .fav-filter-check { color: #409EFF; }
+	.fav-filter-label { font-size: 26rpx; color: #303133; }
 </style>

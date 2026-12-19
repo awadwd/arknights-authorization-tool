@@ -6,6 +6,14 @@
 				<text class="fb-sub">提交后会进入作者的后台审核队列，重要问题会第一时间看到</text>
 			</view>
 
+			<view class="pr-notice">
+				<text class="pr-notice-title">推荐有能力的博士直接提 PR</text>
+				<text class="pr-notice-desc">可直接前往 GitHub 仓库提交 Pull Request，最快受理、最优先处理；有效 PR 会出现在「关于我们」的开源贡献名单内。</text>
+				<view class="pr-notice-btn" @click="copyDataRepoLink">
+					<text class="pr-notice-btn-t">{{ copiedRepo ? '已复制仓库链接' : '点我复制数据仓库链接' }}</text>
+				</view>
+			</view>
+
 			<view class="fb-item">
 				<text class="fb-label">反馈类型</text>
 				<picker :value="typeIndex" :range="types" @change="onTypeChange">
@@ -53,7 +61,8 @@
 				typeIndex: 0,
 				desc: "",
 				contact: "",
-				submitting: false
+				submitting: false,
+				copiedRepo: false
 			};
 		},
 		computed: {
@@ -62,6 +71,19 @@
 			}
 		},
 		methods: {
+			copyDataRepoLink() {
+				uni.setClipboardData({
+					data: "https://github.com/awadwd/arknights-authorization-data",
+					success: () => {
+						this.copiedRepo = true;
+						uni.showToast({ title: "数据仓库链接已复制", icon: "none" });
+						setTimeout(() => { this.copiedRepo = false; }, 2500);
+					},
+					fail: () => {
+						uni.showToast({ title: "复制失败，请手动搜索仓库名", icon: "none" });
+					}
+				});
+			},
 			onTypeChange(e) {
 				this.typeIndex = Number(e.detail.value) || 0;
 			},
@@ -216,5 +238,39 @@
 		font-size: 20rpx;
 		color: #b0b8c4;
 		line-height: 1.6;
+	}
+
+	.pr-notice {
+		margin: 4rpx 0 26rpx;
+		padding: 22rpx 24rpx;
+		border-radius: 18rpx;
+		background: rgba(64, 158, 255, .08);
+		border: 1px solid rgba(64, 158, 255, .26);
+	}
+	.pr-notice-title {
+		display: block;
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #1f6feb;
+		line-height: 1.5;
+	}
+	.pr-notice-desc {
+		display: block;
+		margin-top: 6rpx;
+		font-size: 24rpx;
+		line-height: 1.65;
+		color: #4a5568;
+	}
+	.pr-notice-btn {
+		margin-top: 16rpx;
+		padding: 14rpx 0;
+		text-align: center;
+		border-radius: 999rpx;
+		background: #1f6feb;
+	}
+	.pr-notice-btn-t {
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #ffffff;
 	}
 </style>

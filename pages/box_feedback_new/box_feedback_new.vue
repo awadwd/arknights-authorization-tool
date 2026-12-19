@@ -6,6 +6,17 @@
 			<text class="page-title">数据反馈</text>
 		</view>
 
+		<!-- 推荐：有能力的博士可直接提 PR -->
+		<view class="pr-notice">
+			<view class="pr-notice-main">
+				<text class="pr-notice-title">推荐有能力的博士直接提 PR</text>
+				<text class="pr-notice-desc">可直接前往 GitHub 仓库提交 Pull Request，最快受理、最优先处理；有效 PR 会出现在「关于我们」的开源贡献名单内。</text>
+			</view>
+			<view class="pr-notice-btn" @tap="copyDataRepoLink">
+				<text class="pr-notice-btn-t">{{ copiedRepo ? '已复制仓库链接' : '点我复制数据仓库链接' }}</text>
+			</view>
+		</view>
+
 		<!-- 当前盒子：确认改的是哪一盒，并把「现在是什么样」摆在眼前 -->
 		<view class="box-card" v-if="boxId">
 			<view class="box-card-top">
@@ -515,6 +526,7 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 				noticeLeft: 5,
 				noticeTimer: null,
 				copied: false,
+				copiedRepo: false,
 				privacyAgreed: false,
 				showPrivacyModal: false,
 				typeIndex: 0,
@@ -1386,6 +1398,22 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 				this.noticeAgree = !this.noticeAgree;
 			},
 
+			copyDataRepoLink() {
+				const url = 'https://github.com/awadwd/arknights-authorization-data';
+				uni.setClipboardData({
+					data: url,
+					success: () => {
+						this.copiedRepo = true;
+						uni.showToast({ title: '数据仓库链接已复制', icon: 'none' });
+						setTimeout(() => { this.copiedRepo = false; }, 2500);
+					},
+					fail: () => {
+						this.logError(new Error('clipboard denied'), 'copyDataRepoLink');
+						uni.showToast({ title: '复制失败，请手动搜索仓库名', icon: 'none' });
+					}
+				});
+			},
+
 			copyChannel() {
 				const done = () => {
 					this.copied = true;
@@ -1824,4 +1852,54 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 }
 .privacy-btn.confirm .btn-text {
 	color: #fff;
-}</style>
+}
+	/* 推荐提 PR 提示 */
+	.pr-notice {
+		background: rgba(64, 158, 255, .10);
+		border: 1px solid rgba(64, 158, 255, .30);
+		border-radius: 16rpx;
+		padding: 22rpx 24rpx;
+		margin-bottom: 24rpx;
+	}
+	.pr-notice-title {
+		display: block;
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #1f6feb;
+		line-height: 1.5;
+	}
+	.pr-notice-desc {
+		display: block;
+		margin-top: 6rpx;
+		font-size: 24rpx;
+		line-height: 1.65;
+		color: #4a5568;
+	}
+	.pr-notice-btn {
+		margin-top: 16rpx;
+		padding: 14rpx 0;
+		text-align: center;
+		border-radius: 999rpx;
+		background: #1f6feb;
+	}
+	.pr-notice-btn-t {
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #ffffff;
+	}
+	.theme-ark .pr-notice,
+	.theme-liquidDark .pr-notice {
+		background: rgba(122, 179, 255, .12);
+		border-color: rgba(122, 179, 255, .32);
+	}
+	.theme-ark .pr-notice-title,
+	.theme-liquidDark .pr-notice-title { color: #7ab3ff; }
+	.theme-ark .pr-notice-desc,
+	.theme-liquidDark .pr-notice-desc { color: #c8ccd4; }
+	.theme-jieyuan .pr-notice {
+		background: rgba(226, 88, 132, .07);
+		border-color: rgba(226, 88, 132, .25);
+	}
+	.theme-jieyuan .pr-notice-title { color: #c0406e; }
+	.theme-jieyuan .pr-notice-btn { background: #e25884; }
+</style>

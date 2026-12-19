@@ -2284,3 +2284,85 @@
 .gn.gn-wide .cv-report,
 .gn.gn-wide .pv-seg-i,
 .gn.gn-wide .pv-go { cursor: pointer; }
+
+/* 预览模式：多盒号左右切换 */
+.pv-box-pos {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #cfd5e2;
+  text-align: center;
+}
+.pv-nav {
+  position: fixed;
+  top: 50%;
+  margin-top: -26px;
+  width: 52px;
+  height: 52px;
+  line-height: 48px;
+  text-align: center;
+  font-size: 38px;
+  font-weight: 300;
+  color: #fff;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .24);
+  z-index: 10030;
+  box-sizing: border-box;
+  user-select: none;
+}
+.pv-nav.prev { left: 10px; }
+.pv-nav.next { right: 10px; }
+.pv-nav.off { opacity: .22; }
+
+/* 舞台右上角：本盒一览（7 行 × 2 列） */
+.slot-table {
+  position: absolute;
+  right: 10px;
+  z-index: 55;
+  width: 170px;
+  padding: 6px 6px 7px;
+  border-radius: 10px;
+  background: rgba(12, 14, 18, .78);
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  color: #e9ecf2;
+  box-sizing: border-box;
+}
+.slot-table.folded { width: auto; min-width: 150px; }
+.st-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 2px 4px;
+  cursor: pointer;
+}
+.st-title { font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.st-count { font-size: 10px; color: #9aa3b2; flex: 1; text-align: right; }
+.st-toggle { font-size: 10px; color: #ffd95a; }
+.st-grid { display: flex; flex-direction: column; gap: 3px; }
+.st-row { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.st-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .06);
+  transition: opacity .25s ease, filter .25s ease;
+}
+.st-name {
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f2f4f8;
+}
+.st-e { font-size: 8px; line-height: 1.2; color: rgba(255, 255, 255, .5); }
+.st-cell.done { opacity: .32; filter: grayscale(1); }
+.st-cell.done .st-name { text-decoration: line-through; }
+.st-cell.empty { visibility: hidden; }

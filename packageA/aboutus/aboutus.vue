@@ -212,6 +212,22 @@
 			<text class="copyright-text">方舟通行证谷子查询工具</text>
 			<text class="copyright-text">本工具为玩家自制，与官方无关</text>
 		</view>
+		<!-- QQ 交流频道弹窗 -->
+		<view class="qq-modal-mask" v-if="showQQModal" @tap="closeQQModal" @touchmove.stop.prevent>
+			<view class="qq-modal" @tap.stop>
+				<view class="qq-modal-head">
+					<text class="qq-modal-title">QQ 交流频道</text>
+					<text class="qq-modal-x" @tap="closeQQModal">✕</text>
+				</view>
+				<image class="qq-modal-img" :src="qqChannelImage" mode="widthFix" @tap="previewQQChannel"></image>
+				<view class="qq-modal-code" @tap="copyQQChannel">
+					<text class="qq-code-label">神秘企鹅频道代码：</text>
+					<text class="qq-code-val">pd46148437</text>
+					<text class="qq-code-btn">{{ qqCopied ? '已复制' : '点我复制' }}</text>
+				</view>
+				<text class="qq-modal-tip">长按保存图片 并前往神秘企鹅软件识别加入</text>
+			</view>
+		</view>
 		<ak-music-bar />
 	</view>
 </template>
@@ -268,7 +284,11 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 				],
 				githubUpdatedAt: '',
 				githubLoadFailed: false,
-				githubSectionOpen: false
+				githubSectionOpen: false,
+				// QQ 交流频道弹窗
+				showQQModal: false,
+				qqCopied: false,
+				qqChannelImage: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png'
 			}
 		},
 		computed: {
@@ -537,31 +557,51 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			},
 			
 			gotofeedbackQQgroup() {
-				 // #ifdef MP-WEIXIN
-				    uni.previewImage({
-				        urls: ['https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png'], // 直接使用静态图片
-				        current: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/image%2Fb612d42fed38d243f66dfe93aec6c0e2.png', // 当前预览的图片，与urls中一致
-				        success: () => {
-				            console.log('图片预览成功');
-				        },
-				        fail: (err) => {
-				            console.error('图片预览失败:', err);
-				            uni.showToast({
-				                title: '图片预览失败',
-				                icon: 'none'
-				            });
-				        }
-				    });
-				    // #endif
-					
-					// #ifdef APP-PLUS
-					plus.runtime.openURL('https://pd.qq.com/s/3rv2ash1h?b=9');
-					// #endif
-					
-					// #ifdef H5
-					window.open('https://pd.qq.com/s/3rv2ash1h?b=9');
-					// #endif
-				
+				this.qqCopied = false;
+				this.showQQModal = true;
+			},
+			closeQQModal() {
+				this.showQQModal = false;
+			},
+			previewQQChannel() {
+				const url = this.qqChannelImage;
+				// #ifdef MP-WEIXIN
+				// 微信内用 wx.previewImage 打开原图，可长按保存/识别
+				wx.previewImage({
+					urls: [url],
+					current: url,
+					fail: () => {
+						uni.showToast({ title: '图片预览失败', icon: 'none' });
+					}
+				});
+				// #endif
+				// #ifndef MP-WEIXIN
+				uni.previewImage({
+					urls: [url],
+					current: url,
+					fail: () => {
+						// #ifdef APP-PLUS
+						plus.runtime.openURL(url);
+						// #endif
+						// #ifdef H5
+						window.open(url);
+						// #endif
+					}
+				});
+				// #endif
+			},
+			copyQQChannel() {
+				uni.setClipboardData({
+					data: 'pd46148437',
+					success: () => {
+						this.qqCopied = true;
+						uni.showToast({ title: '频道代码已复制', icon: 'none' });
+						setTimeout(() => { this.qqCopied = false; }, 2500);
+					},
+					fail: () => {
+						uni.showToast({ title: '复制失败，请长按手动复制', icon: 'none' });
+					}
+				});
 			},
 			
 			gotogithubmainrepo() {
@@ -1067,4 +1107,106 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 	.container.theme-jieyuan .section-toggle { color: #399383; }
 	.container.theme-jieyuan .copyright-text { color: #888; }
 	.container.theme-jieyuan .developer-name { color: #e25884; }
+
+	/* ========== QQ 交流频道弹窗 ========== */
+	.qq-modal-mask {
+		position: fixed;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(0, 0, 0, 0.62);
+		z-index: 9999;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 40rpx;
+		box-sizing: border-box;
+	}
+	.qq-modal {
+		width: 100%;
+		max-width: 640rpx;
+		background: #ffffff;
+		border-radius: 24rpx;
+		padding: 28rpx;
+		box-sizing: border-box;
+	}
+	.qq-modal-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 20rpx;
+	}
+	.qq-modal-title {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #222222;
+	}
+	.qq-modal-x {
+		font-size: 30rpx;
+		color: #999999;
+		padding: 4rpx 12rpx;
+	}
+	.qq-modal-img {
+		width: 100%;
+		display: block;
+		border-radius: 16rpx;
+		background: #f2f2f2;
+	}
+	.qq-modal-code {
+		margin-top: 22rpx;
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		padding: 18rpx 20rpx;
+		border-radius: 16rpx;
+		background: rgba(64, 158, 255, 0.10);
+	}
+	.qq-code-label {
+		font-size: 26rpx;
+		color: #444444;
+	}
+	.qq-code-val {
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #1677ff;
+		letter-spacing: 1rpx;
+		margin-right: 16rpx;
+	}
+	.qq-code-btn {
+		margin-left: auto;
+		font-size: 24rpx;
+		font-weight: 600;
+		color: #ffffff;
+		background: #1677ff;
+		border-radius: 999rpx;
+		padding: 8rpx 20rpx;
+	}
+	.qq-modal-tip {
+		display: block;
+		margin-top: 14rpx;
+		text-align: center;
+		font-size: 22rpx;
+		color: #98a2b3;
+		line-height: 1.6;
+	}
+	/* 弹窗主题适配 */
+	.container.theme-ark .qq-modal,
+	.container.theme-liquidDark .qq-modal { background: #1b1d1e; }
+	.container.theme-ark .qq-modal-title,
+	.container.theme-liquidDark .qq-modal-title { color: #ecebe6; }
+	.container.theme-liquidDark .qq-modal { background: #191d27; }
+	.container.theme-ark .qq-code-label,
+	.container.theme-liquidDark .qq-code-label { color: #c9c8c3; }
+	.container.theme-ark .qq-code-val,
+	.container.theme-liquidDark .qq-code-val { color: #7ab3ff; }
+	.container.theme-ark .qq-code-btn,
+	.container.theme-liquidDark .qq-code-btn { color: #131415; background: #7ab3ff; }
+	.container.theme-ak .qq-modal { background: #fdfdfb; }
+	.container.theme-ak .qq-modal-title { color: #1b1d1f; }
+	.container.theme-liquid .qq-modal { background: #f7f9fc; }
+	.container.theme-jieyuan .qq-modal { background: #fffdf7; border: 1rpx solid rgba(226, 88, 132, 0.18); }
+	.container.theme-jieyuan .qq-modal-title { color: #333333; }
+	.container.theme-jieyuan .qq-code-val { color: #e25884; }
+	.container.theme-jieyuan .qq-code-btn { background: #e25884; }
 </style>

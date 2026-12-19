@@ -233,6 +233,30 @@
         <view class="hud-btn hud-sfx" :class="{ off: !sfxOn }" @click="toggleSfx">♪</view>
       </view>
 
+      <!-- 盒内一览：7 行 × 2 列，翻面动画完成后把抽走的角色划线置灰；可折叠 -->
+      <view class="slot-table" :class="{ folded: !slotTableOpen }" :style="{ top: (sbh + 52) + 'px' }">
+        <view class="st-head" @click.stop="slotTableOpen = !slotTableOpen">
+          <text class="st-title">本盒一览</text>
+          <text class="st-count">{{ takenCount }}/{{ total }}</text>
+          <text class="st-toggle">{{ slotTableOpen ? '收起 ▲' : '展开 ▼' }}</text>
+        </view>
+        <view class="st-grid" v-if="slotTableOpen">
+          <view class="st-row" v-for="(row, ri) in slotTableRows" :key="'sr' + ri">
+            <view
+              class="st-cell"
+              v-for="(cell, ci) in row"
+              :key="'sc' + ci"
+              :class="{ done: cell.done, empty: cell.empty }"
+            >
+              <template v-if="!cell.empty">
+                <text class="st-name">{{ cell.name }}</text>
+                <text class="st-e">{{ cell.e === 2 ? '精二' : '精一' }}</text>
+              </template>
+            </view>
+          </view>
+        </view>
+      </view>
+
       <view class="deck">
 
         <!-- 层 1：白色礼盒（盒顶撕拉封条 → 撕开后摊平成平面） -->
@@ -523,6 +547,7 @@
               <text class="pv-seg-i" :class="{ on: viewCard.elite === 1 }" @click="setPreviewElite(1)">精一</text>
               <text class="pv-seg-i" :class="{ on: viewCard.elite === 2 }" @click="setPreviewElite(2)">精二</text>
             </view>
+            <text class="pv-box-pos" v-if="previewTargets.length > 1">盒号 {{ previewBoxId }}（{{ previewIdx + 1 }}/{{ previewTargets.length }}）· 左右按钮切换盒号</text>
             <text class="pv-note">卡面为本地模拟渲染，与官方实物存在差距，仅供参考，以实物为准</text>
             <view class="pv-go" @click="goDrawFromPreview">
               <text class="pv-go-t">去 抽 一 发</text>
@@ -536,6 +561,19 @@
           </view>
         </view>
         <text class="cv-tip">{{ previewOn ? '点空白处返回' : '点空白处关闭' }}</text>
+        <!-- 预览模式：同一位干员的多个盒号左右切换（未适配/无有效卡面的盒已在列表里跳过） -->
+        <view
+          v-if="previewOn && previewTargets.length > 1"
+          class="pv-nav prev"
+          :class="{ off: previewIdx <= 0 }"
+          @click.stop="previewPrev"
+        >‹</view>
+        <view
+          v-if="previewOn && previewTargets.length > 1"
+          class="pv-nav next"
+          :class="{ off: previewIdx >= previewTargets.length - 1 }"
+          @click.stop="previewNext"
+        >›</view>
       </view>
       <text class="cv-close" @click="closeCard">✕</text>
     </view>
@@ -688,6 +726,7 @@ export default {
       slotState: null,      // { order:[14], taken:[14], opened } —— order 是洗匀后的结果
       slotKey: '',          // 这份盒内打乱结果存在哪个 storage key
       pickedSlot: -1,
+      slotTableOpen: true,  // 舞台右上角「本盒一览」是否展开
       boxLeftMap: {},       // 每个盒号还剩几抽（抽空一盒就少一盒）
 
       card: { name: '', elite: 1, art: '', code: '', boxId: '', price: null, nameEn: '', style: null },
@@ -858,6 +897,34 @@ export default {
       for (let i = 0; i < this.poolLen; i++) if (st.taken[i]) n++;
       return n;
     },
+    /* 舞台右上角一览：固定 7 行 × 2 列（左列前一半、右列后一半，和盒内排布一致）。
+       已抽走 = 翻面动画完成（phase 变成 flipped）后才划线置灰；
+       正在抽、还没翻面的那一格不算。 */
+    slotTableRows() {
+      const n = this.poolLen;
+      const half = Math.ceil(n / 2);
+      const st = this.slotState;
+      const rows = [];
+      for (let r = 0; r < 7; r++) {
+        const row = [];
+        for (let col = 0; col < 2; col++) {
+          const i = col === 0 ? r : r + half;
+          if (i >= n) { row.push({ i: -1, name: '', e: 0, done: false, empty: true }); continue; }
+          const hit = this.slotChar(i);
+          const taken = !!(st && st.taken && st.taken[i]);
+          const done = taken && (this.pickedSlot !== i || this.phase === 'flipped');
+          row.push({
+            i,
+            name: hit ? hit.char.name : '',
+            e: hit ? (hit.e || 1) : 1,
+            done,
+            empty: !hit
+          });
+        }
+        rows.push(row);
+      }
+      return rows;
+    },
     caseCols() {
       const half = Math.ceil(this.poolLen / 2);
       return [this.slots.slice(0, half), this.slots.slice(half)];
@@ -958,6 +1025,23 @@ export default {
       if (this.giftIdx < 0) return null;
       return this.giftPool[this.giftIdx] || null;
     },
+    /* 预览模式：同一位干员可预览的盒号（只收常规/联动、且真有立绘的；
+       音律联觉/白名单/单领等未适配或无立绘的自动跳过） */
+    previewTargets() {
+      const name = this.previewName;
+      if (!this.previewOn || !name) return [];
+      const hasArt = !!(this.artOf(name, 1) || this.artOf(name, 2));
+      if (!hasArt) return [];
+      const out = [];
+      this.boxes.forEach(b => {
+        if (b.type !== 'normal' && b.type !== 'cooperation') return;
+        if (b.chars.some(c => c.name === name)) out.push(b.id);
+      });
+      return out;
+    },
+    previewIdx() {
+      return this.previewTargets.indexOf(this.previewBoxId);
+    },
     /* 预览的这一位有没有真正的精二立绘（没有就别给「精二」切换，否则两张一模一样） */
     previewE2Art() {
       const pair = artMap[this.previewName] || [];
@@ -1021,6 +1105,7 @@ export default {
        只画这一张，不洗牌、不进牌桌、不写抽卡记录。 */
     if (String(opt.preview || '') === '1' && this.applyPreviewQuery(opt)) {
       this.loadData(true);
+      this.ensurePreviewBox();
       this.syncPrices();
       this.preCfg = preload.getConfig();
       this.preState = preload.getState();
@@ -1555,13 +1640,14 @@ export default {
       const char = hit.char;
       const boxId = hit.boxId;
 
-      // 这一抽从盒里消失，桌上就少一格
+      // 这一抽从盒里消失，桌上就少一格。
+      // 注意：先只在内存里标记，等翻面完成（tapCard）才落盘 ——
+      // 用户选了格子却直接关闭（没翻面）时，抽到的结果不能凭空消失，
+      // 关闭时 rollbackPendingSlot() 会把这一格还回盒里，可再次抽。
       const taken = st.taken.slice();
       taken[i] = true;
       this.slotState = { order: st.order.slice(), taken, opened: true };
       this.pickedSlot = i;
-      this.persistSlots();
-      this.refreshLeft();
       this.phase = 'picking';
       this.hint = '';
       this.prepareCard(char, boxId, hit.e);
@@ -1570,6 +1656,8 @@ export default {
 
       // 那一格抬起来 → 盒子淡出 → 这包被抽到台面中央
       setTimeout(() => {
+        // 用户在 280ms 内点了关闭：回滚后不要再把舞台状态改回抽卡中
+        if (this.scene !== 'stage' || this.pickedSlot !== i) return;
         this.caseOpen = true;
         this.pouchIn = true;
         this.cardIn = true;
@@ -1691,6 +1779,9 @@ export default {
         sfx.reveal(elite);
         if (elite) { this.flash = true; setTimeout(() => { this.flash = false; }, 620); }
         this.pushHistory();
+        // 翻面动画完成 = 这一抽真正取走，才写入存储并刷新剩余数
+        this.persistSlots();
+        this.refreshLeft();
         return;
       }
       if (this.phase === 'flipped') this.again();
@@ -1735,8 +1826,27 @@ export default {
     },
 
     closeStage() {
+      // 选了格子还没翻面就关闭：把这一格还回盒里，结果不丢、可以重新抽
+      if (this.pickedSlot >= 0 && this.phase !== 'flipped') this.rollbackPendingSlot();
       this.scene = 'home';
       this.resetStage();
+    },
+
+    /* 撤销「已选但未翻面」的那一格：还原内存与存档，盒子保持原样 */
+    rollbackPendingSlot() {
+      const st = this.slotState;
+      const i = this.pickedSlot;
+      if (!st || i < 0 || !st.taken || !st.taken[i]) return;
+      const taken = st.taken.slice();
+      taken[i] = false;
+      this.slotState = {
+        order: st.order.slice(),
+        taken,
+        opened: !!st.opened
+      };
+      try { this.persistSlots(); } catch (e) {}
+      this.pickedSlot = -1;
+      this.refreshLeft();
     },
 
     resetStage() {
@@ -1980,6 +2090,23 @@ export default {
     setPreviewElite(n) {
       if (n === 2 && !this.previewE2Art) return;
       this.previewElite = n === 2 ? 2 : 1;
+    },
+
+    /* 预览盒号必须落在可预览列表里（传进来的盒号未适配时自动落到第一个） */
+    ensurePreviewBox() {
+      const list = this.previewTargets;
+      if (!list.length) return;
+      if (list.indexOf(this.previewBoxId) < 0) this.previewBoxId = list[0];
+    },
+    previewPrev() {
+      const list = this.previewTargets;
+      const i = list.indexOf(this.previewBoxId);
+      if (i > 0) this.previewBoxId = list[i - 1];
+    },
+    previewNext() {
+      const list = this.previewTargets;
+      const i = list.indexOf(this.previewBoxId);
+      if (i >= 0 && i < list.length - 1) this.previewBoxId = list[i + 1];
     },
 
     /* 预览页底部的「去抽一发」：退出预览，回到同一盒的正常抽卡流程 */

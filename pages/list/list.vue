@@ -218,7 +218,7 @@
 						<view class="character-info-compact">
 							<text class="character-name-compact">{{ character.name }}</text>
 							<text v-if="character.nolyELITE1" class="elite-tag-compact">仅精一</text>
-							<view v-if="supportsPassportPreview(box.Box_type)" class="char-card-link" @click.stop="openPassportPreview(character.name, box.Box_id)">
+							<view v-if="supportsPassportPreview(box.Box_type) && hasPassportArt(character.name)" class="char-card-link" @click.stop="openPassportPreview(character.name, box.Box_id)">
 								<text class="char-card-link-t">通行证卡面 ›</text>
 							</view>
 						<!-- 市价信息（仅开启时显示，灰色紧凑） -->
@@ -392,6 +392,20 @@
 							</label>
 						</view>
 					</view>
+					<!-- 我的收藏 -->
+					<view class="filter-group">
+						<text class="filter-group-title">我的收藏</text>
+						<view class="fav-filter-list">
+							<view class="fav-filter-opt" :class="{ on: filterFavBox }" @click="filterFavBox = !filterFavBox">
+								<text class="fav-filter-check">{{ filterFavBox ? '✓' : '○' }}</text>
+								<text class="fav-filter-label">仅查看我收藏的盒号信息</text>
+							</view>
+							<view class="fav-filter-opt" :class="{ on: filterFavChar }" @click="filterFavChar = !filterFavChar">
+								<text class="fav-filter-check">{{ filterFavChar ? '✓' : '○' }}</text>
+								<text class="fav-filter-label">仅查看我收藏的干员信息</text>
+							</view>
+						</view>
+					</view>
 					<!-- 干员属性筛选（PRTS 维度，默认折叠） -->
 					<view class="filter-group">
 						<view class="facet-toggle" @click="toggleFacetPanel">
@@ -452,6 +466,7 @@ import { loadBoxes } from "@/utils/boxLoader.js";
 import { resolveMarketPrice } from "@/utils/marketPrice.js";
 	import avatarMixin from "@/utils/avatarMixin.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
+import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 	import { boxCtx, emptyFacets, FACET_GROUPS, optionsOf, optionLabel, matchCharFacets, hasFacets } from "@/utils/avatarPref.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
@@ -544,6 +559,9 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				filterReplicate: '',                     // ''全部，'true'有复刻，'false'无复刻
 				// 盲抽/单领筛选
 				filterType: '',                           // ''全部，'true'盲抽，'false'单领/赠品
+				// 我的收藏筛选
+				filterFavBox: false,
+				filterFavChar: false,
 				expandedBoxes: {},
 			}
 		},
@@ -569,7 +587,7 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			// 是否有高级筛选条件
 			hasAdvancedFilter() {
 				return this.filterYear !== '' || this.filterMonth !== '' || this.filterDay !== '' ||
-				       this.filterReplicate !== '' || this.filterType !== '' || hasFacets(this.charFacets);
+				       this.filterReplicate !== '' || this.filterType !== '' || this.filterFavBox || this.filterFavChar || hasFacets(this.charFacets);
 			},
 			// 年份选择器显示文本
 			filterYearText() {
@@ -762,6 +780,8 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			    openPassportPreview(name, boxId) {
 			    	const n = String(name || '').trim();
 			    	if (!n) return;
+			    	// 没有立绘素材的干员跳过，不打开空卡面
+			    	if (!artExists(n)) { uni.showToast({ title: '该干员暂无有效卡面', icon: 'none' }); return; }
 			    	const q = ['preview=1', 'char=' + encodeURIComponent(n)];
 			    	if (boxId) q.push('box=' + encodeURIComponent(String(boxId)));
 			    	uni.navigateTo({
@@ -772,6 +792,9 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 			    /* 哪些盒能出「通行证卡面」入口 —— 只有常规款 / 联动款。
 			       白名单凭证 / 特别通行认证是一人一卡，音律联觉是纯中文盒号 + 另一套票芯，
 			       都没有精一精二这套版式。类型字段缺失时按 getBoxTypeText() 的兜底当常规款。 */
+			    hasPassportArt(name) {
+			    	return artExists(name);
+			    },
 			    supportsPassportPreview(boxType) {
 			    	const t = String(boxType || '').trim().toLowerCase();
 			    	if (!t) return true;
@@ -1687,6 +1710,21 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 					});
 				}
 				
+				// 我的收藏：仅看收藏的盒号 / 仅看含收藏干员的盒号
+				if (this.filterFavBox) {
+					filtered = filtered.filter(box => this.favoriteBoxIds.includes(String(box.Box_id || '')));
+				}
+				if (this.filterFavChar) {
+					filtered = filtered.filter(box => {
+						for (let i = 1; i <= 20; i++) {
+							const c = box['character' + i];
+							const nm = typeof c === 'string' ? c : (c && c.name);
+							if (nm && this.favoriteCharacterNames.includes(String(nm).trim())) return true;
+						}
+						return false;
+					});
+				}
+				
 				// 干员属性筛选：盒内至少有一位干员满足全部所选属性
 				if (hasFacets(this.charFacets)) {
 					filtered = filtered.filter(box => {
@@ -2097,6 +2135,8 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 				this.filterDayIndex = 0;
 				this.filterReplicate = '';
 				this.filterType = '';
+				this.filterFavBox = false;
+				this.filterFavChar = false;
 				this.charFacets = emptyFacets();
 			},
 			
@@ -3913,4 +3953,16 @@ import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 		padding: 2rpx 8rpx;
 		border-radius: 4rpx;
 	}
+
+	/* 高级筛选：我的收藏 */
+	.fav-filter-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 8rpx; }
+	.fav-filter-opt {
+		display: flex; align-items: center; gap: 12rpx;
+		padding: 16rpx 18rpx; border-radius: 12rpx;
+		background: #f5f7fa; border: 1rpx solid #e4e7ed;
+	}
+	.fav-filter-opt.on { background: rgba(64, 158, 255, 0.10); border-color: rgba(64, 158, 255, 0.45); }
+	.fav-filter-check { font-size: 26rpx; color: #909399; font-weight: 700; }
+	.fav-filter-opt.on .fav-filter-check { color: #409EFF; }
+	.fav-filter-label { font-size: 26rpx; color: #303133; }
 </style>
