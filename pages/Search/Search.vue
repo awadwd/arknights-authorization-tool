@@ -115,7 +115,25 @@
 							></image>
 						</view>
 						<view class="character-info-main">
-							<text class="character-name-main">{{ result.name || result.characterName }}</text>
+							<view class="character-name-row">
+								<text class="character-name-main">{{ result.name || result.characterName }}</text>
+								<view class="character-name-actions">
+									<view
+										v-if="hasPassportArt(result.characterName)"
+										class="char-passport-btn"
+										@click.stop="openPassportPreviewForChar(result)"
+									>
+										<text class="char-passport-t">查看卡面</text>
+									</view>
+									<view
+										class="char-fav-btn"
+										:class="{ favorited: isFavoriteCharacter(result.characterName) }"
+										@click.stop="toggleFavoriteCharacter(result.characterName)"
+									>
+										{{ isFavoriteCharacter(result.characterName) ? '★ 已收藏' : '☆ 收藏' }}
+									</view>
+								</view>
+							</view>
 							<text v-if="result.nolyELITE1" class="elite-tag">仅精一</text>
 							<text class="match-type" v-if="result.matchType && result.matchType !== 'chinese'">
 								通过{{ getMatchTypeText(result.matchType) }}匹配
@@ -138,25 +156,7 @@
 							</view>
 						</view>
 					</view>
-					
-					<!-- 通行证卡面入口：不用先点开盒号，直接看卡面；多盒在预览页左右切换 -->
-					<view class="char-passport-bar" v-if="hasPassportArt(result.characterName)">
-						<view class="char-passport-btn" @click="openPassportPreviewForChar(result)">
-							<text class="char-passport-t">查看通行证卡面 ›</text>
-						</view>
-					</view>
-
-					<!-- 底部操作按钮 -->
-					<view class="character-card-actions">
-						<button 
-							class="action-btn favorite-btn"
-							:class="isFavoriteCharacter(result.characterName) ? 'favorited' : ''"
-							@click="toggleFavoriteCharacter(result.characterName)"
-						>
-							{{ isFavoriteCharacter(result.characterName) ? '已收藏' : '收藏' }}
-						</button>
-					</view>
-						</view>
+											</view>
 
 						<view class="pane-state" v-if="charSearched && charResults.length === 0">
 							<image class="empty-icon" src="/static/empty-icon.png"></image>
@@ -9519,6 +9519,42 @@ validateSearchWords(searchWords) {
 	.fav-quick-check { font-size: 24rpx; color: #909399; font-weight: 700; }
 	.fav-quick-chip.on .fav-quick-check { color: #409EFF; }
 	.fav-quick-label { font-size: 24rpx; color: #303133; }
+	/* 干员查询卡片：收藏按钮放在干员名字一行靠右 */
+	.character-name-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12rpx;
+		margin-bottom: 8rpx;
+	}
+	.character-name-row .character-name-main {
+		flex: 1;
+		min-width: 0;
+		margin-bottom: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.character-info-main { min-width: 0; }
+	.character-name-actions {
+		display: flex;
+		align-items: center;
+		gap: 8rpx;
+		flex-shrink: 0;
+	}
+	.character-name-row .char-passport-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 6rpx 14rpx;
+		border-radius: 20rpx;
+		white-space: nowrap;
+	}
+	.character-name-row .char-passport-t {
+		font-size: 22rpx;
+		line-height: 1.4;
+		font-weight: 600;
+	}
 	/* 卡片头部：整盒收藏按钮（在盒类型标签左侧） */
 	.box-card-header-right {
 		display: flex;
@@ -9526,7 +9562,8 @@ validateSearchWords(searchWords) {
 		gap: 12rpx;
 		flex-shrink: 0;
 	}
-	.box-fav-btn {
+	.box-fav-btn,
+	.char-fav-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -9539,7 +9576,8 @@ validateSearchWords(searchWords) {
 		border: 1rpx solid #e4e7ed;
 		white-space: nowrap;
 	}
-	.box-fav-btn.favorited {
+	.box-fav-btn.favorited,
+	.char-fav-btn.favorited {
 		color: #fff;
 		background-color: #E6A23C;
 		border-color: #E6A23C;
@@ -9564,13 +9602,17 @@ validateSearchWords(searchWords) {
 		color: #8fd46b;
 	}
 	.container.theme-ark .box-fav-btn,
-	.container.theme-liquidDark .box-fav-btn {
+	.container.theme-liquidDark .box-fav-btn,
+	.container.theme-ark .char-fav-btn,
+	.container.theme-liquidDark .char-fav-btn {
 		background-color: rgba(255, 255, 255, 0.08);
 		border-color: rgba(255, 255, 255, 0.16);
 		color: #c7cdd5;
 	}
 	.container.theme-ark .box-fav-btn.favorited,
-	.container.theme-liquidDark .box-fav-btn.favorited {
+	.container.theme-liquidDark .box-fav-btn.favorited,
+	.container.theme-ark .char-fav-btn.favorited,
+	.container.theme-liquidDark .char-fav-btn.favorited {
 		background-color: #E6A23C;
 		border-color: #E6A23C;
 		color: #fff;
