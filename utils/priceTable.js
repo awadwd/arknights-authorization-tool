@@ -81,7 +81,7 @@ function fetchOfficialBoxes(timeout) {
 		uni.request({
 			url: SELF_HOSTED_BASE + "/api/box-data/records?all=1",
 			method: "GET",
-			timeout: timeout || 8000,
+			timeout: timeout || 25000,
 			success: r => {
 				if (r.statusCode !== 200) return resolve(null);
 				let d = r.data;
@@ -130,7 +130,7 @@ async function _doRefresh() {
 
 	// ② 确实没有缓存才联网（8 秒超时，失败就退回本地参考价）
 	if (!boxes) {
-		const off = await fetchOfficialBoxes(8000);
+		const off = await fetchOfficialBoxes(25000);
 		if (!off || !off.boxes.length) return false;
 		boxes = off.boxes;
 		ver = off.version || "";

@@ -233,7 +233,7 @@
         <view class="hud-btn hud-sfx" :class="{ off: !sfxOn }" @click="toggleSfx">♪</view>
       </view>
 
-      <!-- 盒内一览：7 行 × 2 列，翻面动画完成后把抽走的角色划线置灰；可折叠 -->
+      <!-- 盒内一览：固定位置（按盒内干员顺序，不按洗牌顺序），翻面完成后把抽走的划线置灰；可折叠 -->
       <view class="slot-table" :class="{ folded: !slotTableOpen }" :style="{ top: (sbh + 52) + 'px' }">
         <view class="st-head" @click.stop="slotTableOpen = !slotTableOpen">
           <text class="st-title">本盒一览</text>
@@ -897,30 +897,50 @@ export default {
       for (let i = 0; i < this.poolLen; i++) if (st.taken[i]) n++;
       return n;
     },
-    /* 舞台右上角一览：固定 7 行 × 2 列（左列前一半、右列后一半，和盒内排布一致）。
+    /* 本盒一览的条目：固定位置，不展示洗牌后的顺序。
+       按 list 页里盒内干员的顺序（盒内 chars 顺序）排，同一干员精一在左、精二在右；
+       每格仍带原始格号 i，用来判断这一款是否已被抽走。 */
+    slotTableEntries() {
+      const st = this.slotState;
+      const box = this.curBox;
+      if (!st || !Array.isArray(st.order) || !box) return [];
+      const boxOrder = {};
+      this.poolBoxes.forEach((b, idx) => { boxOrder[b.id] = idx; });
+      const list = [];
+      for (let i = 0; i < st.order.length; i++) {
+        const hit = this.slotChar(i);
+        if (!hit) continue;   // 老存档留下的空位，不占表格
+        const o = st.order[i];
+        let c = -1;
+        let e = 0;
+        if (o && typeof o === 'object') { c = typeof o.c === 'number' ? o.c : -1; e = o.e || 0; }
+        else if (typeof o === 'number') { c = o; e = 0; }
+        list.push({
+          i,
+          name: hit.char.name,
+          e: e || 1,
+          c,
+          sortBox: boxOrder[hit.boxId] == null ? 9999 : boxOrder[hit.boxId]
+        });
+      }
+      list.sort((a, b) => (a.sortBox - b.sortBox) || (a.c - b.c) || (a.e - b.e) || (a.i - b.i));
+      return list;
+    },
+    /* 舞台右上角一览：按固定位置两列排布（每行 2 格）。
        已抽走 = 翻面动画完成（phase 变成 flipped）后才划线置灰；
        正在抽、还没翻面的那一格不算。 */
     slotTableRows() {
-      const n = this.poolLen;
-      const half = Math.ceil(n / 2);
       const st = this.slotState;
+      const cells = this.slotTableEntries.map((en) => {
+        const taken = !!(st && st.taken && st.taken[en.i]);
+        const done = taken && (this.pickedSlot !== en.i || this.phase === 'flipped');
+        return { i: en.i, name: en.name, e: en.e, done, empty: false };
+      });
       const rows = [];
-      for (let r = 0; r < 7; r++) {
-        const row = [];
-        for (let col = 0; col < 2; col++) {
-          const i = col === 0 ? r : r + half;
-          if (i >= n) { row.push({ i: -1, name: '', e: 0, done: false, empty: true }); continue; }
-          const hit = this.slotChar(i);
-          const taken = !!(st && st.taken && st.taken[i]);
-          const done = taken && (this.pickedSlot !== i || this.phase === 'flipped');
-          row.push({
-            i,
-            name: hit ? hit.char.name : '',
-            e: hit ? (hit.e || 1) : 1,
-            done,
-            empty: !hit
-          });
-        }
+      for (let r = 0; r < cells.length; r += 2) {
+        const row = [cells[r]];
+        if (r + 1 < cells.length) row.push(cells[r + 1]);
+        else row.push({ i: -1, name: '', e: 0, done: false, empty: true });
         rows.push(row);
       }
       return rows;

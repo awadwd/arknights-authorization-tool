@@ -3043,7 +3043,7 @@ validateSearchWords(searchWords) {
 					uni.request({
 						url: url,
 						method: 'GET',
-						timeout: 10000,
+						timeout: 30000,
 						success: (res) => {
 							if (res.statusCode === 200) {
 								let data = res.data;

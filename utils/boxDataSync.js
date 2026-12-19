@@ -482,7 +482,7 @@ async function _run(opts) {
 
 	// 1) 版本探针 + 市价核对时间（两个都很小，并行取）
 	const pair = await Promise.all([
-		requestJson(MANIFEST_URL + "?light=1", 4500),
+		requestJson(MANIFEST_URL + "?light=1", 10000),
 		fetchPriceMeta()
 	]);
 	const light = pair[0];
@@ -520,7 +520,7 @@ async function _run(opts) {
 	}
 
 	// 2) 指纹清单
-	const man = await requestJson(MANIFEST_URL, 8000);
+	const man = await requestJson(MANIFEST_URL, 15000);
 	if (!man || !man.ok || !Array.isArray(man.items)) {
 		log("指纹清单不可用，降级完整包");
 		return null;
@@ -575,7 +575,7 @@ async function _run(opts) {
 	for (let i = 0; i < changedIds.length; i += BATCH) {
 		const batch = changedIds.slice(i, i + BATCH);
 		const url = RECORDS_URL + "?ids=" + encodeURIComponent(batch.join(","));
-		const rec = await requestJson(url, 12000);
+		const rec = await requestJson(url, 20000);
 		if (!rec || !rec.ok || !rec.records || typeof rec.records !== "object") {
 			log("差异记录拉取失败，降级完整包", batch.length);
 			return null;

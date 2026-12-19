@@ -103,13 +103,13 @@ function reqJson(url, timeout) {
 
 /** records?all=1 → 数组（保持服务端下发顺序，即 Box_Id.json 原始顺序） */
 async function fromApi() {
-	const d = await reqJson(RECORDS_ALL, 15000);
+	const d = await reqJson(RECORDS_ALL, 25000);
 	if (!d || !d.ok || !d.records || typeof d.records !== "object") return null;
 	const keys = Object.keys(d.records);
 	if (!keys.length) return null;
 	const arr = [];
 	for (let i = 0; i < keys.length; i++) arr.push(d.records[keys[i]]);
-	return arr;
+	return { data: arr, version: String(d.version || "") };
 }
 
 /** 兜底：jsDelivr → raw，任一成功即返回 */

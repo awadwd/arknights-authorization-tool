@@ -82,7 +82,6 @@ const COOL_KEY = 'imgHostCoolV2';     // { [host]: { until, n, at } }（v2：旧
 const COOL_WINDOW = 10 * 60 * 1000;   // 10 分钟窗口内计数
 const COOL_HIT = 3;                   // 连续挂 3 张才判定整域不可用
 const COOL_MS = 10 * 60 * 1000;       // 冷却时长
-const PLACEHOLDER = '/static/empty-icon.png';
 
 let _cool = null;
 
@@ -135,6 +134,30 @@ export function noteImageFailure(url) {
   saveCool();
 }
 
+/** 作废某个图片地址的本地缓存（索引 + 本地文件），下次直接回退远程地址 */
+export function forgetLocal(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const url = toDisplayUrl(rawUrl);
+  const idx = readIndex();
+  const hit = idx[url];
+  if (!hit) return false;
+  if (hit.p) {
+    try {
+      const fsm = getFsm();
+      if (fsm && typeof fsm.unlink === 'function') fsm.unlink({ filePath: hit.p, fail: () => {} });
+    } catch (e) {}
+  }
+  delete idx[url];
+  saveIndex();
+  return true;
+}
+
+/** <image> 加载失败时调用：先作废这张图的本地缓存（损坏文件不能一直挡着远程图），再记一次失败 */
+export function reportImageError(url) {
+  forgetLocal(url);
+  noteImageFailure(url);
+}
+
 /** 主动给某个图床降温（例如 downloadFile 直接回了 429） */
 export function coolImageHost(url, ms) {
   const h = hostOf(url);
@@ -184,6 +207,22 @@ function hashUrl(str) {
     h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
   }
   return ('00000000' + h.toString(16)).slice(-8);
+}
+
+// B 站图床（i0/i1/i2.hdslb.com）原图动辄几 MB（当前盒图平均 1.37MB、最大 19.4MB），
+// 列表/详情展示只需要 800 宽：追加 @800w.jpg 让 CDN 缩成百 KB 级（实测 1MB → 193KB）。
+// 已有 @ 后缀（如 @1182w_2324h.avif，部分机型解不了 avif）一律替换成 @800w.jpg。
+// 大图预览 uni.previewImage 用原始 URL，不经过这里。
+export function toDisplayUrl(url) {
+  if (!url || typeof url !== 'string') return url || '';
+  if (!/^https?:\/\/([a-z0-9-]+\.)*hdslb\.com\//i.test(url)) return url;
+  const qIdx = url.search(/[?#]/);
+  const base = qIdx >= 0 ? url.slice(0, qIdx) : url;
+  const tail = qIdx >= 0 ? url.slice(qIdx) : '';
+  const atIdx = base.lastIndexOf('@');
+  const clean = atIdx > base.lastIndexOf('/') ? base.slice(0, atIdx) : base;
+  if (!/\.(jpe?g|png|webp|gif)$/i.test(clean)) return url;
+  return clean + '@800w.jpg' + tail;
 }
 
 function extOf(url) {
@@ -250,10 +289,18 @@ function exists(path) {
 // 索引里记着 ≠ 文件还在：微信「清理缓存」/安卓系统清理只会删 USER_DATA_PATH 下的文件，
 // storage 里的索引会原样留下。不校验就直接把本地路径交给 <image>，会出现整页头像
 // 「加载失败」白块（iOS 缓存清理少所以看着正常）。这里同步 access 一次，失效就删索引回退远程 URL。
-function localFileOk(path) {
+function localFileOk(path, expectSize) {
   const fsm = getFsm();
   if (!fsm || !path) return false;
   try {
+    if (typeof fsm.statSync === 'function') {
+      const st = fsm.statSync(path);
+      const size = (st && st.size) || 0;
+      // 0 字节 / 与索引记录大小不一致 = 写了一半或被系统清理截断，不能交给 <image>
+      if (size <= 0) return false;
+      if (expectSize && size !== expectSize) return false;
+      return true;
+    }
     if (typeof fsm.accessSync === 'function') {
       fsm.accessSync(path);
       return true;
@@ -268,16 +315,17 @@ function localFileOk(path) {
  * 同步取本地缓存路径（命中即返回，未命中返回空串）
  * 命中时会累加使用次数，供淘汰策略参考
  */
-export function getLocal(url) {
-  if (!url || typeof url !== 'string') return '';
-  if (url.indexOf('http') !== 0 && url.indexOf('wxfile') !== 0) {
+export function getLocal(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  if (rawUrl.indexOf('http') !== 0 && rawUrl.indexOf('wxfile') !== 0) {
     // 已经是本地路径
-    if (url.indexOf('/') === 0) return url;
+    if (rawUrl.indexOf('/') === 0) return rawUrl;
   }
+  const url = toDisplayUrl(rawUrl);
   const idx = readIndex();
   const hit = idx[url];
   if (!hit || !hit.p) return '';
-  if (!localFileOk(hit.p)) {
+  if (!localFileOk(hit.p, hit.s)) {
     // 文件已被清理：删掉失效索引，让调用方回退到远程地址并重新缓存
     delete idx[url];
     saveIndex();
@@ -294,13 +342,14 @@ export function getLocal(url) {
  * @param {string} url 远程图片地址
  * @returns {string} 可直接用于 <image src> 的地址
  */
-export function resolve(url) {
-  if (!url) return '';
+export function resolve(rawUrl) {
+  if (!rawUrl) return '';
+  const url = toDisplayUrl(rawUrl);
   const local = getLocal(url);
   if (local) return local;
-  // 图床在冷却（429 / 连续失败）：先给占位图，别再往火里添柴
-  if (isImageHostCooling(url)) return PLACEHOLDER;
-  prefetch(url);
+  // 图床在冷却：只停掉后台 downloadFile 缓存，绝不能把 <image> 的 src 换成占位图。
+  // 以前这里返回 empty-icon.png，冷却一触发整页盒图就全变成感叹号（点开大图走原始 URL 却正常）。
+  if (!isImageHostCooling(url)) prefetch(url);
   return url;
 }
 
@@ -320,13 +369,15 @@ export function resolveMap(urls) {
  * 预取单张图到本地缓存
  * @returns {Promise<string>} 本地路径，失败返回空串
  */
-export function prefetch(url) {
-  if (!url || typeof url !== 'string' || url.indexOf('http') !== 0) return Promise.resolve('');
+export function prefetch(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return Promise.resolve('');
+  const url = toDisplayUrl(rawUrl);
+  if (url.indexOf('http') !== 0) return Promise.resolve('');
   if (!isSupported()) return Promise.resolve('');
 
   const idx = readIndex();
   if (idx[url] && idx[url].p) {
-    if (localFileOk(idx[url].p)) return Promise.resolve(idx[url].p);
+    if (localFileOk(idx[url].p, idx[url].s)) return Promise.resolve(idx[url].p);
     delete idx[url];
     saveIndex();
   }

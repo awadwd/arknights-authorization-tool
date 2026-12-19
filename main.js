@@ -24,15 +24,17 @@ const imageCacheMixin = {
   methods: {
     imgSrc(url) {
       if (!url || typeof url !== 'string') return url || ''
-      const local = imageCache.getLocal(url)
+      // B 站盒图统一用 @800w.jpg 缩放版展示（原图最大 19MB）；预览仍用原始 URL
+      const display = imageCache.toDisplayUrl(url)
+      const local = imageCache.getLocal(display)
       if (local) return local
-      if (url.indexOf('http') === 0) {
-        const p = imageCache.prefetch(url)
+      if (display.indexOf('http') === 0) {
+        const p = imageCache.prefetch(display)
         if (p && typeof p.then === 'function') {
           p.then((path) => { if (path) _scheduleImgUpdate(this) }).catch(() => {})
         }
       }
-      return url
+      return display
     }
   }
 }

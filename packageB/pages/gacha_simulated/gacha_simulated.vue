@@ -1106,7 +1106,7 @@ export default {
         if (!url) continue;
         try {
           const res = await new Promise((resolve, reject) => {
-            uni.request({ url, method: 'GET', timeout: 15000,
+            uni.request({ url, method: 'GET', timeout: 30000,
               success: r => resolve(r),
               fail: e => reject(e)
             });

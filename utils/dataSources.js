@@ -412,7 +412,7 @@ export async function probeSource(src, state) {
 	if (src.kind === "api") {
 		// 自建接口：light 探针只有版本号，200 字节
 		try {
-			const d = await getJson(apiBase() + "/api/box-data/manifest?light=1", 5000);
+			const d = await getJson(apiBase() + "/api/box-data/manifest?light=1", 10000);
 			if (d && d.ok && d.version) {
 				out.ok = true;
 				out.etag = "api:" + d.version;
@@ -512,7 +512,7 @@ export function apiBase() {
 export async function fetchBoxData(src) {
 	if (!src) throw new Error("unknown source");
 	if (src.kind === "api") {
-		const d = await getJson(apiBase() + "/api/box-data/records?all=1", 20000);
+		const d = await getJson(apiBase() + "/api/box-data/records?all=1", 30000);
 		if (d && d.records && typeof d.records === "object") {
 			const arr = Object.keys(d.records).map((k) => d.records[k]);
 			if (arr.length) {

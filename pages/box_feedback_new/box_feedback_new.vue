@@ -772,7 +772,7 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 				uni.request({
 					url: SELF_HOSTED_BASE + '/api/box-data/records?ids=' + encodeURIComponent(boxId),
 					method: 'GET',
-					timeout: 8000,
+					timeout: 20000,
 					success: (res) => {
 						let d = res.data;
 						if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }

@@ -55,11 +55,10 @@
 						<text class="fav-quick-check">{{ filterFavChar ? '✓' : '○' }}</text>
 						<text class="fav-quick-label">仅看收藏干员</text>
 					</view>
+					<!-- 高级筛选按钮：跟收藏开关同一行靠右，不再单独占一行 -->
+					<button class="advanced-filter-btn" @click="openAdvancedFilter">高级筛选</button>
 				</view>
 			</view>
-
-			<!-- 高级筛选按钮（收窄，不再占满整行） -->
-			<button class="advanced-filter-btn" @click="openAdvancedFilter">高级筛选</button>
 
 			<!-- 宽屏：分页控件并进筛选卡，省掉一整张卡的高度 -->
 			<view class="pagination-section pagination-inline" v-if="isWide && !toolbarCollapsed">
@@ -214,7 +213,7 @@
 								class="character-avatar-compact" 
 								:src="imgSrc(pAvatar(character))" 
 								mode="aspectFit"
-								@error="onAvatarError(box.Box_id, charIndex)"
+								@error="onAvatarError(box.Box_id, charIndex, pAvatar(character))"
 							></image>
 							<image 
 								v-if="character.hotcharacter" 
@@ -509,6 +508,8 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				dataUrl: '',
 				defaultAvatar: '/static/default-avatar.png',
 				avatarCache: {},
+				// 加载失败的图片地址：跳过本地缓存直接走远程原图（损坏的本地缓存不能一直挡着）
+				imgBypass: {},
 				filterIndex: 0,
 				filterOptions: ['全部盒类型', '常规款', '白名单凭证', '特别通行认证', '联动款', '音律联觉通行证'],
 				filterMap: {
@@ -717,16 +718,18 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			// 盒图与干员头像基本不变，缓存后不再重复走网络
 			imgSrc(url) {
 				try {
+					if (url && this.imgBypass && this.imgBypass[url]) return imageCache.toDisplayUrl(url);
 					return imageCache.resolve(url);
 				} catch (e) {
 					return url || "";
 				}
 			},
-			// 盒图挂了 → 记一笔。同一图床 10 分钟内累计 3 张就会整域冷却 10 分钟，
-			// 被限流（429）的图床不再一张张往火里添柴，也不会把卡片刷成一片红叉。
+			// 盒图挂了 → 作废这张图的本地缓存并临时改走远程原图；
+			// 仍记一次图床失败（只影响后台缓存下载，不再把图换成占位感叹号）。
 			onBoxImageError(url) {
 				try {
-					imageCache.noteImageFailure(url);
+					imageCache.reportImageError(url);
+					if (url && !this.imgBypass[url]) this.$set(this.imgBypass, url, true);
 				} catch (e) {}
 			},
 			logError(e, ctx) {
@@ -1428,7 +1431,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 					uni.request({
 						url: url,
 						method: 'GET',
-						timeout: 10000,
+						timeout: 30000,
 						success: (res) => {
 							if (res.statusCode === 200) {
 								let data = res.data;
@@ -1626,9 +1629,15 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				this.$set(this.avatarCache, cacheKey, true);
 			},
 			
-			// 头像加载失败处理
-			onAvatarError(boxId, charIndex) {
+			// 头像加载失败处理：本地缓存损坏就作废这张图并改走远程原图
+			onAvatarError(boxId, charIndex, url) {
 				console.error(`头像加载失败: 盒${boxId}干员${charIndex}`);
+				if (url) {
+					try {
+						imageCache.reportImageError(url);
+						if (!this.imgBypass[url]) this.$set(this.imgBypass, url, true);
+					} catch (e) {}
+				}
 				const cacheKey = `${boxId}_${charIndex}`;
 				this.$set(this.avatarCache, cacheKey, false);
 			},
@@ -2385,7 +2394,9 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		align-items: center;
 		justify-content: center;
 		width: auto;
-		margin: 20rpx auto 0 0;
+		margin: 0 0 0 auto;
+		flex-shrink: 0;
+		align-self: center;
 	}
 
 	/* 主筛选区：我的收藏快捷筛选 */
