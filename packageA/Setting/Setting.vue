@@ -4216,7 +4216,8 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 	// #ifdef APP-PLUS
 	import { checkForUpdate, downloadUpdate, installPackage, getCurrentVersion,
-		findCachedApk, openReleasePage, isAcceptBetaUpdate, setAcceptBetaUpdate } from "@/utils/appUpdate.js";
+		findCachedApk, openReleasePage, isAcceptBetaUpdate, setAcceptBetaUpdate,
+		canRequestPackageInstalls, openInstallPermissionSettings } from "@/utils/appUpdate.js";
 	// #endif
 
 	import { pruneStoredGuessData } from "@/utils/guessData.js";
@@ -4637,6 +4638,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 			appUpdateSource: '',
 			appUpdateError: '',
 			appUpdateReadyPath: '',
+			appUpdateWaitPermission: false,
 			appUpdateHandle: null,
 			// #endif
 
@@ -5775,6 +5777,17 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 		onShow() {
+			// #ifdef APP-PLUS
+			// 从系统「安装未知应用」授权页回来：权限开了就自动继续安装，不用再点一次
+			if (this.appUpdateWaitPermission) {
+				this.appUpdateWaitPermission = false;
+				if (canRequestPackageInstalls()) {
+					setTimeout(() => this.installAppUpdate(), 250);
+				} else {
+					uni.showToast({ title: '尚未开启「安装未知应用」权限', icon: 'none', duration: 2500 });
+				}
+			}
+			// #endif
 			// 音乐条可能刚在别的页面被 × 关掉了，回到设置页开关要同步成"关"
 			try {
 				const v = uni.getStorageSync('ak_music_bar_enabled');
@@ -6380,11 +6393,35 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 			askInstallAppUpdate(info) {
 				uni.showModal({
 					title: '安装 v' + info.latest,
-					content: '下载完成。系统可能要求「允许安装未知应用」，请在弹窗中允许。',
+					content: '下载完成，将调起系统安装器。如系统提示「允许来自此来源的应用」，请点允许。',
 					confirmText: '立即安装',
 					cancelText: '稍后',
 					success: (res) => {
 						if (res.confirm) this.installAppUpdate();
+					}
+				});
+			},
+
+			// 没拿到「安装未知应用」权限时的引导：直跳系统授权页，回来自动继续装
+			askInstallPermission() {
+				uni.showModal({
+					title: '需要安装权限',
+					content: '系统需要你允许本应用「安装未知应用」才能完成更新。点「去开启」进入系统设置页，打开开关后返回应用会自动继续安装。',
+					confirmText: '去开启',
+					cancelText: '暂不',
+					success: (r) => {
+						if (!r.confirm) return;
+						this.appUpdateWaitPermission = true;
+						const opened = openInstallPermissionSettings();
+						if (!opened) {
+							this.appUpdateWaitPermission = false;
+							uni.showModal({
+								title: '无法打开设置页',
+								content: '请手动到 系统设置 → 应用 → 特殊权限 → 安装未知应用 中允许本应用，然后回到这里再点一次安装。',
+								showCancel: false,
+								confirmText: '知道了'
+							});
+						}
 					}
 				});
 			},
@@ -6404,6 +6441,12 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 					});
 					return;
 				}
+				// #ifdef APP-PLUS
+				if (!canRequestPackageInstalls()) {
+					this.askInstallPermission();
+					return;
+				}
+				// #endif
 				uni.showLoading({ title: '正在打开安装器…', mask: true });
 				installPackage(path)
 					.then(() => {
@@ -6411,14 +6454,20 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 					})
 					.catch((e) => {
 						uni.hideLoading();
+						if (e && e.code === 'NEED_PERMISSION') {
+							this.askInstallPermission();
+							return;
+						}
 						const msg = (e && e.message) || '安装失败';
+						try { this.logError(e, 'installAppUpdate'); } catch (err) {}
 						uni.showModal({
 							title: '无法调起安装器',
-							content: msg + '。请在「设置 → 应用 → 特殊权限」允许安装未知应用，或直接去网页下载。',
-							confirmText: '网页下载',
-							cancelText: '知道了',
+							content: msg + '。可点「重试」再试一次，或到网页重新下载安装包。',
+							confirmText: '重试',
+							cancelText: '网页下载',
 							success: (r2) => {
-								if (r2.confirm) this.openAppReleasePage();
+								if (r2.confirm) this.installAppUpdate();
+								else this.openAppReleasePage();
 							}
 						});
 					});

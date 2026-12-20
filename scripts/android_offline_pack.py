@@ -415,6 +415,26 @@ def cmd_prepare(sdk_root, resources_dir, workspace, build_root, env_file):
     main = module / "src" / "main"
     print("module: %s" % module)
 
+    # 补齐 plus.runtime.install 安装 APK 必需的模块：HBuilder-Integrate-AS 模板的 libs 里
+    # 没有 install-apk-release.aar（SDK/libs 下才有，HBuilder-HelloUniApp 带）。缺了它，
+    # SDK 里 io.dcloud.p.s 的 APK 分支在 Class.forName("io.dcloud.feature.pack.FileUtils")
+    # 处拿到 null，直接走失败分支且错误信息为空，plus.runtime.install 永远回调失败
+    # （前端只看到「安装器调用失败」，跟权限、路径形态都无关）。
+    try:
+        import_dst = module / "libs" / "install-apk-release.aar"
+        if not import_dst.is_file():
+            found = [x for x in sdk_root.rglob("install-apk-release.aar")
+                     if "__MACOSX" not in x.parts and not x.name.startswith("._")]
+            if not found:
+                die("install-apk-release.aar not found under SDK: %s" % sdk_root)
+            import_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(found[0], import_dst)
+            print("added install-apk-release.aar -> %s (from %s)" % (import_dst, found[0]))
+        else:
+            print("install-apk-release.aar already in libs")
+    except Exception as e:
+        die("failed to add install-apk-release.aar: %s" % e)
+
     # 1) app resources -> assets/apps/<appid>/www
     apps_dir = main / "assets" / "apps"
     if apps_dir.exists():

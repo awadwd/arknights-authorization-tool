@@ -656,6 +656,86 @@ export function downloadUpdate(info, cb) {
 // ---------------------------------------------------------------------------
 
 /**
+ * 是否已允许本应用「安装未知应用」（Android 8+ 的 REQUEST_INSTALL_PACKAGES 特殊权限）。
+ * 低版本系统或取不到 PackageManager 时返回 true，交给系统安装器自己把关。
+ */
+export function canRequestPackageInstalls() {
+	try {
+		if (typeof plus === "undefined" || plus.os.name !== "Android") return true;
+		const main = plus.android.runtimeMainActivity();
+		if (!main) return true;
+		let pm = null;
+		try {
+			pm = plus.android.invoke(main, "getPackageManager");
+		} catch (e) {}
+		if (!pm) {
+			try {
+				plus.android.importClass("android.content.pm.PackageManager");
+				pm = main.getPackageManager();
+			} catch (e) {}
+		}
+		if (!pm) return true;
+		let ok;
+		try {
+			ok = plus.android.invoke(pm, "canRequestPackageInstalls");
+		} catch (e) {}
+		if (ok === undefined || ok === null) {
+			try {
+				if (typeof pm.canRequestPackageInstalls === "function") ok = pm.canRequestPackageInstalls();
+			} catch (e) {}
+		}
+		return ok === undefined || ok === null ? true : !!ok;
+	} catch (e) {
+		return true;
+	}
+}
+
+/**
+ * 打开系统的「安装未知应用」授权页（带本应用包名直达）。
+ * 部分 ROM 对带包名的 intent 支持不全，逐个回退到应用详情页 / 总列表 / 设置首页。
+ * @returns {boolean} 是否成功发起跳转
+ */
+export function openInstallPermissionSettings() {
+	try {
+		if (typeof plus === "undefined" || plus.os.name !== "Android") return false;
+		const main = plus.android.runtimeMainActivity();
+		if (!main) return false;
+		const Intent = plus.android.importClass("android.content.Intent");
+		const Uri = plus.android.importClass("android.net.Uri");
+		let pkg = "";
+		try {
+			pkg = main.getPackageName();
+		} catch (e) {}
+		if (!pkg) {
+			try {
+				pkg = plus.android.invoke(main, "getPackageName");
+			} catch (e) {}
+		}
+		const list = [];
+		if (pkg) {
+			list.push(["android.settings.MANAGE_UNKNOWN_APP_SOURCES", "package:" + pkg]);
+			list.push(["android.settings.APPLICATION_DETAILS_SETTINGS", "package:" + pkg]);
+		}
+		list.push(["android.settings.MANAGE_UNKNOWN_APP_SOURCES", ""]);
+		list.push(["android.settings.SETTINGS", ""]);
+		for (let i = 0; i < list.length; i++) {
+			try {
+				const it = new Intent(list[i][0]);
+				if (list[i][1]) it.setData(Uri.parse(list[i][1]));
+				it.addFlags(268435456); // FLAG_ACTIVITY_NEW_TASK
+				try {
+					main.startActivity(it);
+				} catch (e) {
+					plus.android.invoke(main, "startActivity", it);
+				}
+				return true;
+			} catch (e) {}
+		}
+	} catch (e) {}
+	return false;
+}
+
+/**
  * 调起系统安装器。Android 8+ 首次会要求「允许安装未知应用」。
  * @returns {Promise<void>}
  */
@@ -671,6 +751,15 @@ export function installPackage(filePath) {
 			const raw = String(filePath || "").trim();
 			if (!/\.apk$/i.test(raw)) {
 				reject(new Error("安装包路径异常（不是 .apk），请删除后重新下载"));
+				return;
+			}
+
+			// Android 8+ 必须先拿到「安装未知应用」权限：没授权时 plus.runtime.install 只会
+			// 安静地失败（回调里常常没有 message），这里提前识别出来让页面引导去系统设置授权。
+			if (!canRequestPackageInstalls()) {
+				const pe = new Error("需要「安装未知应用」权限");
+				pe.code = "NEED_PERMISSION";
+				reject(pe);
 				return;
 			}
 
@@ -723,9 +812,30 @@ export function installPackage(filePath) {
 			cands.slice().forEach((c) => push(c.p, true));
 
 			let idx = 0;
+			let lastDetail = "";
+			// 原生失败回调可能只带 code（没有 message / errMsg），别把错误信息丢掉，供弹窗和日志展示
+			const fmtErr = (e) => {
+				if (!e) return "";
+				if (typeof e === "string") return e;
+				const parts = [];
+				if (e.code != null && e.code !== "" && String(e.code) !== "0") parts.push("code " + e.code);
+				const msg0 = e.message || e.errMsg || "";
+				if (msg0 && String(msg0) !== "null") parts.push(String(msg0));
+				if (!parts.length) {
+					try {
+						const js = JSON.stringify(e);
+						if (js && js !== "{}" && js !== "null") parts.push(js);
+					} catch (err) {}
+				}
+				return parts.join(" / ");
+			};
 			const tryNext = (lastErr) => {
+				if (lastErr) {
+					const d = fmtErr(lastErr);
+					if (d) lastDetail = d;
+				}
 				if (idx >= cands.length) {
-					reject(new Error((lastErr && (lastErr.message || lastErr.errMsg)) || "安装器调用失败"));
+					reject(new Error(lastDetail || "安装器调用失败"));
 					return;
 				}
 				const cur = cands[idx++];
@@ -810,4 +920,10 @@ export function installPackage() {
 }
 export function autoCheckOnLaunch() {}
 export function openReleasePage() {}
+export function canRequestPackageInstalls() {
+	return true;
+}
+export function openInstallPermissionSettings() {
+	return false;
+}
 // #endif
