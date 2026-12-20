@@ -22,6 +22,8 @@
 
 // #ifdef APP-PLUS
 
+import { BUILD_VERSION } from "./buildVersion.js";
+
 const REPO = "awadwd/Arknights-Authorization-Tool";
 const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
 const RELEASE_PAGE = `https://github.com/${REPO}/releases/latest`;
@@ -86,6 +88,37 @@ function cmpMain(a, b) {
 	return 0;
 }
 
+/**
+ * 比较单个预发布分段（beta5 / beta10 / rc.1 里的其中一段）。
+ * 按「数字 / 非数字」切成小块逐块比：beta9 < beta10（纯字典序会把 beta10 排到
+ * beta9 前面，beta 版本号一旦上两位数就会选错最新测试版）。
+ * 与 Windows UpdateService.ComparePre、macOS MacUpdateService.comparePre 同语义。
+ */
+function cmpPreSegment(a, b) {
+	const x = String(a).match(/\d+|\D+/g) || [];
+	const y = String(b).match(/\d+|\D+/g) || [];
+	const len = Math.max(x.length, y.length);
+	for (let i = 0; i < len; i++) {
+		if (i >= x.length) return -1;
+		if (i >= y.length) return 1;
+		const s1 = x[i];
+		const s2 = y[i];
+		const num1 = /^\d+$/.test(s1);
+		const num2 = /^\d+$/.test(s2);
+		if (num1 && num2) {
+			const t1 = s1.replace(/^0+(?=\d)/, "");
+			const t2 = s2.replace(/^0+(?=\d)/, "");
+			if (t1.length !== t2.length) return t1.length > t2.length ? 1 : -1;
+			if (t1 !== t2) return t1 > t2 ? 1 : -1;
+		} else if (num1 !== num2) {
+			return num1 ? -1 : 1; // 数字段 < 字母段
+		} else if (s1.toLowerCase() !== s2.toLowerCase()) {
+			return s1.toLowerCase() > s2.toLowerCase() ? 1 : -1;
+		}
+	}
+	return 0;
+}
+
 function cmpPre(a, b) {
 	// 没有 prerelease 的版本更新：1.0.0 > 1.0.0-beta
 	if (a === null && b === null) return 0;
@@ -98,17 +131,8 @@ function cmpPre(a, b) {
 	for (let i = 0; i < len; i++) {
 		if (i >= x.length) return -1;
 		if (i >= y.length) return 1;
-		const n1 = parseInt(x[i], 10);
-		const n2 = parseInt(y[i], 10);
-		const isNum1 = !isNaN(n1) && /^\d+$/.test(x[i]);
-		const isNum2 = !isNaN(n2) && /^\d+$/.test(y[i]);
-		if (isNum1 && isNum2) {
-			if (n1 !== n2) return n1 > n2 ? 1 : -1;
-		} else if (isNum1 !== isNum2) {
-			return isNum1 ? -1 : 1; // 数字段 < 字符串段
-		} else if (x[i] !== y[i]) {
-			return x[i] > y[i] ? 1 : -1;
-		}
+		const c = cmpPreSegment(x[i], y[i]);
+		if (c !== 0) return c;
 	}
 	return 0;
 }
@@ -136,9 +160,18 @@ function isSchemeMigration(current, latest) {
 	return c[0] === 1 && c[1] === 9 && l[0] === 1 && l[1] === 50;
 }
 
-/** 当前安装包的 versionName，例如 1.50.46 */
+/**
+ * 当前安装包的版本，正常是 1.50.59 这种；预发布包是完整的 1.50.59-beta5。
+ *
+ * 为什么不能只读 plus.runtime.version：按发布约定 manifest 的 versionName 只写
+ * 基础版本（1.50.59），所有同基础版本的 beta 包在 plus.runtime.version 里都长一样，
+ * 比严格 SemVer 时 `1.50.59-beta5 < 1.50.59`，beta1 用户会永远被判成「已是最新」。
+ * 发布工作流构建前会把本次 tag 的完整版本写进 utils/buildVersion.js，这里优先用它。
+ */
 export function getCurrentVersion() {
 	try {
+		const build = String(BUILD_VERSION || "").trim().replace(/^[vV]/, "");
+		if (/^\d+\.\d+/.test(build)) return build;
 		if (plus && plus.runtime && plus.runtime.version) return plus.runtime.version;
 	} catch (e) {}
 	return "未知";
@@ -499,7 +532,9 @@ export function downloadUpdate(info, cb) {
 						setTimeout(startOne, 400);
 						return;
 					}
-					done(toLocal(finalRel));
+					// 绝对路径转换失败时退回相对路径（_downloads/...）：installPackage 两种都认，
+					// 别让空路径把安装入口变成点了没反应
+					done(toLocal(finalRel) || finalRel);
 				});
 			} else if (d.state === 5) {
 				advanced = true;
@@ -642,30 +677,50 @@ export function installPackage(filePath) {
 			// ★ plus.runtime.install 对路径形态很挑：传裸绝对路径（/storage/...，
 			//   plus.io.convertLocalFileSystemURL 的返回值）它解析不到，会掉进 wgt
 			//   分支报 -1202「WGT安装包中manifest.json文件不存在」。
-			//   可靠形态只有两种：plus 相对路径（_downloads/...）和 file:// 绝对路径。
-			//   按可靠性排出候选序列，失败自动试下一个，最后用 force:true 兜底
-			//   （force 只跳过版本比对，apk 安装本来就由系统包安装器做版本校验）。
+			//   可靠形态是 plus 相对路径（_downloads/...）和 file:// 绝对路径。
+			//   Android 11+ 分区存储下，下载目录的绝对路径还常被系统安装器拦掉，
+			//   所以把「绝对路径还原成 _downloads/... 相对路径」也加进候选序列，
+			//   逐个尝试、失败自动换下一种形态；最后再用 force:true 全部兜底
+			//   （force 跳过 plus 层的版本比对，交给系统安装器把关 ——
+			//   同基础版本的 beta 包 versionCode / versionName 都一样，没有它会被判同版本）。
 			const cands = [];
 			const push = (p, force) => {
 				if (p && !cands.some((c) => c.p === p && c.force === force)) cands.push({ p, force });
 			};
-			if (/^file:\/\//i.test(raw)) {
-				push(raw, false);
-				push(raw.replace(/^file:\/\//i, ""), false);
+			const isFileUri = /^file:\/\//i.test(raw);
+			let abs = "";
+			if (isFileUri) {
+				const stripped = raw.replace(/^file:\/\/+/i, "/");
+				if (/^\/.+/.test(stripped)) abs = stripped;
 			} else if (/^\/.+/.test(raw)) {
-				// 裸绝对路径：file:// 形态优先（DCloud 论坛/CSDN 验证过的可靠形态）
-				push("file://" + raw, false);
-				push(raw, false);
-			} else {
+				abs = raw;
+			}
+			if (abs) {
+				if (isFileUri) push(raw, false);
+				push("file://" + abs, false);
+				push(abs, false);
+				const i = abs.lastIndexOf("_downloads/");
+				if (i >= 0) push(abs.slice(i), false);
+			} else if (!isFileUri && !/^\/+/.test(raw)) {
 				// plus 相对路径（_downloads/... 等）：官方文档示例的形态
 				push(raw, false);
 				try {
-					const abs = plus.io.convertLocalFileSystemURL(raw);
-					if (abs) push("file://" + abs, false);
+					const conv = plus.io.convertLocalFileSystemURL(raw);
+					if (conv) {
+						if (/^file:\/\//i.test(conv)) push(conv, false);
+						else if (/^\/.+/.test(conv)) {
+							push("file://" + conv, false);
+							push(conv, false);
+							const i = conv.lastIndexOf("_downloads/");
+							if (i >= 0) push(conv.slice(i), false);
+						}
+					}
 				} catch (e) {}
+			} else {
+				push(raw, false);
 			}
-			// 兜底：force:true（跳过 plus 层的版本比对，交给系统安装器把关）
-			cands.forEach((c) => push(c.p, true));
+			// 兜底：所有形态再过一遍 force:true
+			cands.slice().forEach((c) => push(c.p, true));
 
 			let idx = 0;
 			const tryNext = (lastErr) => {
@@ -674,12 +729,17 @@ export function installPackage(filePath) {
 					return;
 				}
 				const cur = cands[idx++];
-				plus.runtime.install(
-					cur.p,
-					{ force: cur.force },
-					() => resolve(),
-					(e) => tryNext(e)
-				);
+				try {
+					plus.runtime.install(
+						cur.p,
+						{ force: cur.force },
+						() => resolve(),
+						(e) => tryNext(e)
+					);
+				} catch (e) {
+					// 同步抛错（例如参数形态被原生层拒绝）时接着试下一种形态，别直接判死刑
+					tryNext(e);
+				}
 			};
 			tryNext(null);
 		} catch (e) {

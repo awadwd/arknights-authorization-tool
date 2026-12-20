@@ -26,6 +26,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       version_code: ${{ steps.v.outputs.version_code }}
+      full_version: ${{ steps.v.outputs.full_version }}
       macos_version: ${{ steps.v.outputs.macos_version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       is_tag: ${{ steps.v.outputs.is_tag }}
@@ -74,13 +75,22 @@ jobs:
             fi
             if [[ "$TAG" == *-* ]]; then PRE=true; fi
           fi
+          # 完整版本 = tag 去掉前导 v（如 1.50.59-beta5）；非 tag 触发时退回基础版本。
+          # 各端构建时把它写进产物：manifest 的 versionName 按约定只写基础版本，
+          # 同基础版本的 beta 包光看 versionName 分不出 beta1 / beta5。
+          if [ "$IS_TAG" = true ]; then
+            FULLVER="${TAG#v}"
+          else
+            FULLVER="$VER"
+          fi
           {
             echo "version=$VER"
             echo "version_code=$VCODE"
+            echo "full_version=$FULLVER"
             echo "prerelease=$PRE"
             echo "is_tag=$IS_TAG"
           } >> "$GITHUB_OUTPUT"
-          echo "版本：$VER  预发布：$PRE  tag：$IS_TAG"
+          echo "版本：$VER  完整版本：$FULLVER  预发布：$PRE  tag：$IS_TAG"
 
   windows:
     needs: prepare
@@ -132,7 +142,10 @@ jobs:
           PROJ=windows/src/AkPassport.Win/AkPassport.Win.csproj
           OUT=windows/dist/AkPassport-Win-win-x64
           # 不能用 PublishSingleFile：单文件模式会把 Assets 与 wwwroot 两份 Content 丢掉
+          # 预发布 tag 把完整版本（1.50.59-beta5）传进程序集，InformationalVersion 会带上后缀；
+          # 正式版 tag 的完整版本就是 1.50.59，与 csproj <Version> 一致
           dotnet publish "$PROJ" -c Release -r win-x64 --self-contained true -p:Platform=x64 \
+            -p:Version="${{ needs.prepare.outputs.full_version }}" \
             -p:WindowsAppSDKSelfContained=true \
             -p:DebugType=None -p:DebugSymbols=false \
             -o "$OUT"
@@ -272,10 +285,23 @@ jobs:
         run: |
           set -euo pipefail
           VER="${{ needs.prepare.outputs.macos_version }}"
-          bash macos/build.sh
+          FULLVER="${{ needs.prepare.outputs.full_version }}"
+          # 预发布 tag（1.50.59-beta5）→ macOS 完整版本 0.5.1-beta5：写进包内 Info.plist，
+          # 资产名也用完整版本，macOS 客户端才知道自己在哪个 beta 上
+          MACFULL="$VER"
+          if [[ "$FULLVER" == *-* ]]; then
+            MACFULL="${VER}-${FULLVER#*-}"
+          fi
+          echo "macOS 完整版本: $MACFULL"
+          AK_MACOS_VERSION="$MACFULL" bash macos/build.sh
           APP="macos/dist/方舟通行证谷子查询工具.app"
           test -d "$APP"
           test -f "$APP/Contents/Resources/wwwroot/index.html"
+          ACTUAL_MACVER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          if [ "$ACTUAL_MACVER" != "$MACFULL" ]; then
+            echo "::error::macOS 包内版本号不符（期望 $MACFULL，实际 $ACTUAL_MACVER）"
+            exit 1
+          fi
           ARCHS_BUILT="$(lipo -archs "$APP/Contents/MacOS/AkPassportMac")"
           echo "macOS 二进制架构: $ARCHS_BUILT"
           case "$ARCHS_BUILT" in
@@ -283,8 +309,8 @@ jobs:
             *) echo "::error::macOS 产物不是通用二进制（$ARCHS_BUILT），Intel Mac 无法打开"; exit 1 ;;
           esac
           mkdir -p macos/dist/release
-          # 资产名里的版本号是 macOS 自己的版本（Info.plist），macOS 客户端按它判断更新
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "macos/dist/release/Arknights-Authorization-Mac-${VER}-macOS.zip"
+          # 资产名里的版本号是 macOS 自己的完整版本，macOS 客户端按它判断更新
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "macos/dist/release/Arknights-Authorization-Mac-${MACFULL}-macOS.zip"
           ls -lh macos/dist/release
 
       - name: 上传产物
@@ -305,6 +331,16 @@ jobs:
       built: ${{ steps.gate.outputs.ok }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: 注入构建版本号（同基础版本的 beta 也能识别）
+        run: |
+          set -euo pipefail
+          FULL="${{ needs.prepare.outputs.full_version }}"
+          {
+            echo '// 由 .github/workflows/release.yml 构建前自动覆盖，勿手改'
+            echo "export const BUILD_VERSION = \"${FULL}\";"
+          } > utils/buildVersion.js
+          cat utils/buildVersion.js
 
       - name: 检查离线打包配置
         id: gate
@@ -569,6 +605,16 @@ jobs:
       built: ${{ steps.gate.outputs.ok }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: 注入构建版本号（同基础版本的 beta 也能识别）
+        run: |
+          set -euo pipefail
+          FULL="${{ needs.prepare.outputs.full_version }}"
+          {
+            echo '// 由 .github/workflows/release.yml 构建前自动覆盖，勿手改'
+            echo "export const BUILD_VERSION = \"${FULL}\";"
+          } > utils/buildVersion.js
+          cat utils/buildVersion.js
 
       - name: 检查云打包凭据
         id: gate

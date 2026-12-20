@@ -50,6 +50,12 @@ fi
 echo "   architectures: $(lipo -archs "$APP/Contents/MacOS/AkPassportMac")"
 
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
+# 发布工作流传入完整版本（如 0.5.1-beta5）：在 ad-hoc 签名之前写进包内 Info.plist，
+# 否则签名后再改会破坏签名。没传就保持仓库里的正式版本号。
+if [ -n "${AK_MACOS_VERSION:-}" ]; then
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${AK_MACOS_VERSION}" "$APP/Contents/Info.plist"
+	echo "== 包内版本号：${AK_MACOS_VERSION} =="
+fi
 
 echo "== 同步 H5 产物 =="
 mkdir -p "$APP/Contents/Resources/wwwroot"

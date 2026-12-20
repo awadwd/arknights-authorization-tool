@@ -57,19 +57,54 @@ enum MacUpdateService {
         for i in 0..<count {
             if i >= x.count { return -1 }
             if i >= y.count { return 1 }
-            let n1 = Int(x[i])
-            let n2 = Int(y[i])
-            let isNum1 = n1 != nil && x[i].allSatisfy { $0.isNumber }
-            let isNum2 = n2 != nil && y[i].allSatisfy { $0.isNumber }
-            if isNum1 && isNum2 {
-                if n1! != n2! { return n1! > n2! ? 1 : -1 }
-            } else if isNum1 != isNum2 {
-                return isNum1 ? -1 : 1   // 数字段 < 字符串段
-            } else if x[i] != y[i] {
-                return x[i] > y[i] ? 1 : -1
+            let c = comparePreSegment(x[i], y[i])
+            if c != 0 { return c }
+        }
+        return 0
+    }
+
+    /// 单个预发布分段比较：按「数字 / 非数字」切块逐块比，beta9 < beta10。
+    /// 与 JS compareVersion、Windows UpdateService.ComparePre 同语义。
+    private static func comparePreSegment(_ a: String, _ b: String) -> Int {
+        let x = preTokens(a)
+        let y = preTokens(b)
+        let count = max(x.count, y.count)
+        for i in 0..<count {
+            if i >= x.count { return -1 }
+            if i >= y.count { return 1 }
+            let s1 = x[i], s2 = y[i]
+            let num1 = s1.first?.isNumber == true
+            let num2 = s2.first?.isNumber == true
+            if num1 && num2 {
+                let t1 = String(s1.drop(while: { $0 == "0" }))
+                let t2 = String(s2.drop(while: { $0 == "0" }))
+                if t1.count != t2.count { return t1.count > t2.count ? 1 : -1 }
+                if t1 != t2 { return t1 > t2 ? 1 : -1 }
+            } else if num1 != num2 {
+                return num1 ? -1 : 1   // 数字段 < 字母段
+            } else {
+                let l1 = s1.lowercased(), l2 = s2.lowercased()
+                if l1 != l2 { return l1 > l2 ? 1 : -1 }
             }
         }
         return 0
+    }
+
+    private static func preTokens(_ s: String) -> [String] {
+        var out: [String] = []
+        var cur = ""
+        var curDigit: Bool?
+        for ch in s {
+            let d = ch.isNumber
+            if let cd = curDigit, cd != d {
+                out.append(cur)
+                cur = ""
+            }
+            curDigit = d
+            cur.append(ch)
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
     }
 
     /// a > b 返回 1，相等 0，a < b 返回 -1。

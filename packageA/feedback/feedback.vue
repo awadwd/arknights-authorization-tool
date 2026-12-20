@@ -2,7 +2,12 @@
 	<view class="fb-page">
 		<view class="fb-card">
 			<view class="fb-head">
-				<text class="fb-title">问题反馈</text>
+				<view class="fb-head-row">
+					<text class="fb-title">问题反馈</text>
+					<view class="fb-tickets-entry" @click="showMyTickets = true">
+						<text class="fb-tickets-entry-t">我的反馈工单 ›</text>
+					</view>
+				</view>
 				<text class="fb-sub">提交后会进入作者的后台审核队列，重要问题会第一时间看到</text>
 			</view>
 
@@ -48,6 +53,9 @@
 			<text class="fb-tip">数据纠错（盒号信息、条码、价格）请到对应盒子的「数据反馈」提交，那里能直接生成修改单。</text>
 			<text class="fb-note">提交会记录 IP 归属地与设备信息，仅用于拦截恶意刷单，不用于其他用途。</text>
 		</view>
+
+		<!-- 我的反馈工单：查看审核进展 / 撤回审核中的工单 -->
+		<ak-feedback-tickets v-if="showMyTickets" theme="simple" @close="showMyTickets = false" />
 	</view>
 </template>
 
@@ -62,7 +70,8 @@
 				desc: "",
 				contact: "",
 				submitting: false,
-				copiedRepo: false
+				copiedRepo: false,
+				showMyTickets: false
 			};
 		},
 		computed: {
@@ -99,7 +108,7 @@
 				if (r.ok) {
 					uni.showModal({
 						title: "已收到",
-						content: "感谢反馈！作者会尽快处理，必要时会通过你留的联系方式回访。",
+						content: "感谢反馈！作者会尽快处理，必要时会通过你留的联系方式回访。进度可在「我的反馈工单」查看，审核中可撤回。",
 						showCancel: false,
 						confirmText: "知道了",
 						success: () => uni.navigateBack()
@@ -129,6 +138,28 @@
 
 	.fb-head {
 		margin-bottom: 26rpx;
+	}
+
+	.fb-head-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.fb-tickets-entry {
+		flex-shrink: 0;
+		margin-left: 16rpx;
+		padding: 10rpx 22rpx;
+		border-radius: 999rpx;
+		background: #f2f8ff;
+		border: 1px solid rgba(64, 158, 255, 0.35);
+	}
+
+	.fb-tickets-entry-t {
+		font-size: 24rpx;
+		font-weight: 600;
+		color: #1f6feb;
+		line-height: 1.4;
 	}
 
 	.fb-title {

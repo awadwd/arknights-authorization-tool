@@ -6391,7 +6391,19 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 			installAppUpdate() {
 				const path = this.appUpdateReadyPath;
-				if (!path) return;
+				if (!path) {
+					// 路径丢了（下载回调拿到空路径等）：按版本再找一次缓存包，别点了没反应
+					const info = this.appUpdateInfo || {};
+					findCachedApk(info.latest, info.size).then((p) => {
+						if (!p) {
+							uni.showToast({ title: '安装包路径丢失，请重新下载', icon: 'none' });
+							return;
+						}
+						this.appUpdateReadyPath = p;
+						this.installAppUpdate();
+					});
+					return;
+				}
 				uni.showLoading({ title: '正在打开安装器…', mask: true });
 				installPackage(path)
 					.then(() => {

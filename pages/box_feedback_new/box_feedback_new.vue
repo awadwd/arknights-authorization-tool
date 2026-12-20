@@ -4,6 +4,10 @@
 		<!-- 头部信息 -->
 		<view class="header">
 			<text class="page-title">数据反馈</text>
+			<view class="my-tickets-entry" @tap="openMyTickets">
+				<text class="my-tickets-entry-t">我的反馈工单</text>
+				<text class="my-tickets-entry-arrow">›</text>
+			</view>
 		</view>
 
 		<!-- 推荐：有能力的博士可直接提 PR -->
@@ -425,9 +429,13 @@
 				<text class="success-icon">✓</text>
 				<text class="success-title">提交成功</text>
 				<text class="success-text">感谢您的反馈，我们会尽快处理</text>
+				<text class="success-tickets" @tap="openTicketsFromSuccess">查看我的反馈工单 ›</text>
 				<button class="success-btn" @tap="closeSuccess">好的</button>
 			</view>
 		</view>
+
+		<!-- 我的反馈工单：查看审核进展 / 撤回审核中的工单 -->
+		<ak-feedback-tickets v-if="showMyTickets" :theme="themeMode" @close="showMyTickets = false" />
 
 		<!-- 隐私政策模态框 -->
 		<view class="modal-overlay" v-if="showPrivacyModal" @tap="closePrivacyPolicy">
@@ -520,6 +528,7 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 				boxId: '',
 				submitting: false,
 				showSuccess: false,
+				showMyTickets: false,
 				// 首次提交告知弹窗
 				showNotice: false,
 				noticeAgree: false,
@@ -1442,6 +1451,15 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 			closeSuccess() {
 				this.showSuccess = false;
 				uni.navigateBack();
+			},
+
+			openMyTickets() {
+				this.showMyTickets = true;
+			},
+
+			openTicketsFromSuccess() {
+				this.showSuccess = false;
+				this.showMyTickets = true;
 			}
 		}
 	}
@@ -1449,8 +1467,13 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 
 <style>
 	.container { padding: 30rpx; min-height: 100vh; background-color: #f5f5f5; }
-	.header { margin-bottom: 30rpx; }
+	.header { margin-bottom: 30rpx; display: flex; align-items: center; justify-content: space-between; }
 	.page-title { font-size: 40rpx; font-weight: bold; color: #333; display: block; margin-bottom: 10rpx; }
+	.header .page-title { margin-bottom: 0; }
+	/* 头部右侧：我的反馈工单入口 */
+	.my-tickets-entry { display: flex; align-items: center; flex-shrink: 0; margin-left: 16rpx; padding: 10rpx 22rpx; border-radius: 999rpx; background: #ffffff; border: 1rpx solid rgba(64, 158, 255, 0.35); }
+	.my-tickets-entry-t { font-size: 24rpx; font-weight: 600; color: #409EFF; line-height: 1.4; }
+	.my-tickets-entry-arrow { font-size: 28rpx; color: #409EFF; margin-left: 6rpx; line-height: 1; }
 	.box-id { font-size: 28rpx; color: #409EFF; font-weight: 500; }
 	.notice-section { display: flex; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16rpx; padding: 30rpx; margin-bottom: 30rpx; box-shadow: 0 4rpx 20rpx rgba(102, 126, 234, 0.3); }
 	.notice-icon { font-size: 48rpx; margin-right: 20rpx; }
@@ -1532,6 +1555,7 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 	.success-title { font-size: 36rpx; font-weight: bold; color: #333; margin-bottom: 15rpx; }
 	.success-text { font-size: 28rpx; color: #666; margin-bottom: 40rpx; text-align: center; }
 	.success-btn { background-color: #409EFF; color: #fff; font-size: 28rpx; padding: 20rpx 60rpx; border-radius: 40rpx; border: none; }
+	.success-tickets { display: block; padding: 8rpx 0; margin-top: -18rpx; margin-bottom: 28rpx; font-size: 26rpx; font-weight: 600; color: #409EFF; }
 
 	/* 首次提交告知弹窗 */
 	.notice-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(12, 16, 24, 0.62); display: flex; align-items: center; justify-content: center; z-index: 10001; }
@@ -1902,4 +1926,19 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 	}
 	.theme-jieyuan .pr-notice-title { color: #c0406e; }
 	.theme-jieyuan .pr-notice-btn { background: #e25884; }
+
+	/* 我的反馈工单入口：跟随主题着色 */
+	.theme-ak .my-tickets-entry { background: #fdfdfb; border-color: rgba(246, 84, 14, 0.35); border-radius: 8rpx; }
+	.theme-ak .my-tickets-entry-t,
+	.theme-ak .my-tickets-entry-arrow { color: #f6540e; }
+	.theme-ark .my-tickets-entry,
+	.theme-liquidDark .my-tickets-entry { background: rgba(255, 106, 38, 0.12); border-color: rgba(255, 106, 38, 0.35); }
+	.theme-ark .my-tickets-entry-t,
+	.theme-ark .my-tickets-entry-arrow,
+	.theme-liquidDark .my-tickets-entry-t,
+	.theme-liquidDark .my-tickets-entry-arrow { color: #ff8a52; }
+	.theme-jieyuan .my-tickets-entry { background: #fffaf7; border-color: rgba(226, 88, 132, 0.35); }
+	.theme-jieyuan .my-tickets-entry-t,
+	.theme-jieyuan .my-tickets-entry-arrow { color: #e25884; }
+	.theme-liquid .my-tickets-entry { background: rgba(255, 255, 255, 0.72); border-color: rgba(64, 158, 255, 0.35); }
 </style>

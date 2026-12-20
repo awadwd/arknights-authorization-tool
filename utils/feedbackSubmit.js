@@ -9,13 +9,16 @@
 // 只服务「数据/功能」类反馈；活动、广告、商务合作这些仍然走腾讯问卷。
 
 import { SELF_HOSTED_BASE } from "./boxDataSync.js";
+import { rememberTicket } from "./feedbackTickets.js";
 
 const ENDPOINT = SELF_HOSTED_BASE + "/api/feedback";
 
 /**
  * 提交一条反馈。
  * @param {{type:string, boxId?:string, modifyData?:object, description?:string, contact?:string}} payload
- * @returns {Promise<{ok:boolean, error?:string, id?:number}>}
+ * 提交成功时会把服务端返回的 { id, trackToken } 凭据记到本机，供「我的反馈工单」
+ * 查询进度与撤回。trackToken 只在这次响应里出现，服务端只存它的哈希。
+ * @returns {Promise<{ok:boolean, error?:string, id?:number, trackToken?:string}>}
  */
 export function submitFeedback(payload) {
 	const body = Object.assign(
@@ -39,7 +42,11 @@ export function submitFeedback(payload) {
 					}
 				}
 				if (res.statusCode === 200 && d && d.success) {
-					resolve({ ok: true, id: d.id });
+					const trackToken = typeof d.trackToken === "string" ? d.trackToken : "";
+					if (d.id != null && trackToken) {
+						rememberTicket({ id: d.id, token: trackToken, type: body.type, boxId: body.boxId, createTime: new Date().toISOString() });
+					}
+					resolve({ ok: true, id: d.id, trackToken: trackToken });
 				} else {
 					resolve({ ok: false, error: (d && d.error) || "提交失败" });
 				}

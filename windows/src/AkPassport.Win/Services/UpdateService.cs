@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -435,7 +436,10 @@ public static class UpdateService
 		return (new Version(v.Major, v.Minor, Math.Max(v.Build, 0)), pre);
 	}
 
-	/// <summary>比较预发布后缀（beta.3 / rc.1）：数字段按数值，字母段按序数。</summary>
+	/// <summary>
+	/// 比较预发布后缀（beta5 / beta.3 / rc.1）。按「数字 / 非数字」切块逐块比，
+	/// beta9 &lt; beta10（纯字典序会把 beta10 排到 beta9 前面）；与 JS compareVersion 同语义。
+	/// </summary>
 	private static int ComparePre(string a, string b)
 	{
 		var pa = a.Split('.');
@@ -445,17 +449,44 @@ public static class UpdateService
 		{
 			if (i >= pa.Length) return -1;
 			if (i >= pb.Length) return 1;
+			var cmp = ComparePreSegment(pa[i], pb[i]);
+			if (cmp != 0) return cmp;
+		}
 
-			var na = int.TryParse(pa[i], out var x);
-			var nb = int.TryParse(pb[i], out var y);
+		return 0;
+	}
 
-			int cmp;
-			if (na && nb) cmp = x.CompareTo(y);
-			else if (na) cmp = -1;
-			else if (nb) cmp = 1;
-			else cmp = string.Compare(pa[i], pb[i], StringComparison.OrdinalIgnoreCase);
+	private static int ComparePreSegment(string a, string b)
+	{
+		var x = Regex.Matches(a, @"\d+|\D+");
+		var y = Regex.Matches(b, @"\d+|\D+");
+		for (var i = 0; i < Math.Max(x.Count, y.Count); i++)
+		{
+			if (i >= x.Count) return -1;
+			if (i >= y.Count) return 1;
 
-			if (cmp != 0) return cmp > 0 ? 1 : -1;
+			var s1 = x[i].Value;
+			var s2 = y[i].Value;
+			var num1 = char.IsDigit(s1[0]);
+			var num2 = char.IsDigit(s2[0]);
+			if (num1 && num2)
+			{
+				// 数字段按数值比较；用去前导零后「长度 + 字典序」避免 int 溢出
+				var t1 = s1.TrimStart('0');
+				var t2 = s2.TrimStart('0');
+				if (t1.Length != t2.Length) return t1.Length > t2.Length ? 1 : -1;
+				var d = string.CompareOrdinal(t1, t2);
+				if (d != 0) return d > 0 ? 1 : -1;
+			}
+			else if (num1 != num2)
+			{
+				return num1 ? -1 : 1; // 数字段 < 字母段
+			}
+			else
+			{
+				var d = string.Compare(s1, s2, StringComparison.OrdinalIgnoreCase);
+				if (d != 0) return d > 0 ? 1 : -1;
+			}
 		}
 
 		return 0;
