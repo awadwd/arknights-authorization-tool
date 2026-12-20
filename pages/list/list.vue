@@ -505,6 +505,9 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				// 翻页短锁：快速连点「下一页」时只认第一下，
 				// 避免新页渲染 + 图片撑高期间手指落在卡片的收藏/大图区域（锁定期间列表 pointer-events:none）
 				pageSwitchLock: false,
+				// 最近一次翻页的时间戳：列表内所有点击热点在翻页后 600ms 内一律忽略
+				// （回顶 + 新页图片 widthFix 撑高会换掉手指底下的内容，快速连点会点到纠错/收藏/大图）
+				lastPageSwitchAt: 0,
 				dataStatusMessage: '',
 				cloudUpdateTime: '',
 				localUpdateTime: '',
@@ -744,8 +747,14 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				}
 			},
 
+			// 翻页后的误触窗口（600ms）：此期间列表内点击热点一律忽略
+			isPageSwitchGuarded() {
+				return Date.now() - (this.lastPageSwitchAt || 0) < 600;
+			},
+
 			// 切换官方大图展开/收起
 			toggleImageExpand(boxId) {
+				if (this.isPageSwitchGuarded()) return;
 				this.$set(this.expandedBoxes, boxId, !this.expandedBoxes[boxId]);
 			},
 
@@ -776,9 +785,11 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			        return dateStr;
 			    },
 			    previewBoxImage(imageUrl) {
+			        if (this.isPageSwitchGuarded()) return;
 			        uni.previewImage({ urls: [imageUrl], current: imageUrl });
 			    },
 			    goToBoxFeedback(boxId) {
+			    	if (this.isPageSwitchGuarded()) return;
 			    	uni.navigateTo({
 			    		url: `/pages/box_feedback_new/box_feedback_new?boxId=${encodeURIComponent(boxId)}`
 			    	});
@@ -786,6 +797,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			    // 干员格子里点「通行证卡面」→ 跳 Next 版单张预览
 			    // 只带名字 + 盒号：预览不算抽卡次数，也不进抽卡流程
 			    openPassportPreview(name, boxId) {
+			    	if (this.isPageSwitchGuarded()) return;
 			    	const n = String(name || '').trim();
 			    	if (!n) return;
 			    	// 没有立绘素材的干员跳过，不打开空卡面
@@ -1909,6 +1921,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			
 			// 切换盒号收藏状态
 			toggleFavorite(boxId) {
+				if (this.isPageSwitchGuarded()) return;
 				try {
 					const index = this.favoriteBoxIds.indexOf(boxId);
 					if (index > -1) {
@@ -1947,6 +1960,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			
 			// 切换干员收藏状态
 			toggleFavoriteCharacter(characterName) {
+				if (this.isPageSwitchGuarded()) return;
 				try {
 					const index = this.favoriteCharacterNames.indexOf(characterName);
 					if (index > -1) {
@@ -2045,9 +2059,10 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				if (target === this.currentPage) return;
 
 				this.pageSwitchLock = true;
+				this.lastPageSwitchAt = Date.now();
 				this.currentPage = target;
 				// 兜底解锁：即使 nextTick 那步抛异常，列表也不会永久点不动
-				setTimeout(() => { this.pageSwitchLock = false; }, 300);
+				setTimeout(() => { this.pageSwitchLock = false; }, 600);
 				// 回到顶部，抹掉两页高度差带来的滚动锚定漂移
 				this.$nextTick(() => {
 					try {
