@@ -1,5 +1,11 @@
 <template>
 	<view :class="['container', 'theme-' + themeMode]">
+		<!-- 下架预告：收藏功能已可由列表/查询工具的收藏筛选代替 -->
+		<view class="deprecation-notice">
+			<text class="deprecation-badge">公告</text>
+			<text class="deprecation-text">当前该功能已可被 列表工具、查询工具的仅看收藏盒号、仅看收藏干员的筛选功能代替，建议直接使用它们，我的收藏页将于后续版本下架单独页面</text>
+		</view>
+
 		<!-- 市价状态提示区域 -->
 		<view class="market-price-status-section" v-if="hasMarketPriceData">
 			<text class="mp-close-btn" @click="dismissMarketPriceTip">✕</text>
@@ -899,6 +905,39 @@
 		min-height: 100vh;
 	}
 
+	/* 下架预告公告 */
+	.deprecation-notice {
+		display: flex;
+		align-items: flex-start;
+		gap: 14rpx;
+		background-color: #fff7e6;
+		border: 1rpx solid #ffd591;
+		border-left: 8rpx solid #fa8c16;
+		border-radius: 16rpx;
+		padding: 20rpx 24rpx;
+		margin-bottom: 20rpx;
+	}
+
+	.deprecation-badge {
+		flex-shrink: 0;
+		font-size: 22rpx;
+		font-weight: 600;
+		color: #fff;
+		background-color: #fa8c16;
+		border-radius: 8rpx;
+		padding: 4rpx 12rpx;
+		line-height: 1.5;
+		margin-top: 2rpx;
+	}
+
+	.deprecation-text {
+		flex: 1;
+		font-size: 26rpx;
+		color: #ad4e00;
+		line-height: 1.6;
+		word-break: break-word;
+	}
+
 	/* 市价状态提示区域样式 */
 	.market-price-status-section {
 		display: flex;
@@ -1601,6 +1640,13 @@
 		background: rgba(255, 255, 255, 0.9);
 		border: 1rpx solid rgba(226, 88, 132, 0.15);
 	}
+	.container.theme-jieyuan .deprecation-notice {
+		background: rgba(255, 249, 235, 0.95);
+		border: 1rpx solid rgba(226, 88, 132, 0.2);
+		border-left: 8rpx solid #e25884;
+	}
+	.container.theme-jieyuan .deprecation-badge { background-color: #e25884; }
+	.container.theme-jieyuan .deprecation-text { color: #8a4b5c; }
 	.container.theme-jieyuan .mp-status-text { color: #399383; }
 	.container.theme-jieyuan .mp-settings-btn { color: #e25884; }
 	.container.theme-jieyuan .tab-item { color: #888; }
