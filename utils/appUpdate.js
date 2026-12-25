@@ -24,7 +24,7 @@
 
 import { BUILD_VERSION } from "./buildVersion.js";
 
-const REPO = "awadwd/Arknights-Authorization-Tool";
+const REPO = "awadwd/arknights-authorization-tool";
 const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
 const RELEASE_PAGE = `https://github.com/${REPO}/releases/latest`;
 const APK_DIR = "_downloads/";

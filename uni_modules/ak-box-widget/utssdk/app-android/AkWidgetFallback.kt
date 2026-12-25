@@ -33,7 +33,7 @@ private class AkRow(
 internal object AkWidgetFallback {
 
     private val URLS = arrayOf(
-        "https://cdn.jsdelivr.net/gh/awadwd/ArknightsAuthorization_Series-mirror@main/Box_Id.json",
+        "https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data@main/Box_Id.json",
         "https://raw.gitcode.com/huangjinzhou1/ArknightsAuthorization_Series/raw/main/Box_Id.json"
     )
 

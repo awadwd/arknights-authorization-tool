@@ -36,11 +36,11 @@ const SECTIONS = [
 		license: 'MIT（仅代码）',
 		tone: 'own',
 		paras: [
-			'本项目源码公开在 GitHub（awadwd/Arknights-Authorization-Tool），除第三方素材与游戏数据外，程序代码以 MIT 协议分享：可自由使用、修改、分发，保留版权声明即可。',
+			'本项目源码公开在 GitHub（awadwd/arknights-authorization-tool），除第三方素材与游戏数据外，程序代码以 MIT 协议分享：可自由使用、修改、分发，保留版权声明即可。',
 			'盒号数据、卡面配色等整理成果跟随代码一并以 MIT 提供，但其中涉及的干员名、立绘、标识仍归原权利人，不在本项目的授权范围内。',
 			'禁止将本工具或其衍生版本用于商业售卖、代查收费、代印接单等盈利场景。'
 		],
-		url: 'https://github.com/awadwd/Arknights-Authorization-Tool'
+		url: 'https://github.com/awadwd/arknights-authorization-tool'
 	},
 	{
 		name: 'AKMT Vector Studio / arknights-merch-generator',

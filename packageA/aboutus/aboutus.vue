@@ -268,16 +268,16 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 				// GitHub 开源贡献数据
 				githubRepos: [
 					{
-						full: 'awadwd/Arknights-Authorization-Tool',
-						name: 'Arknights-Authorization-Tool',
+						full: 'awadwd/arknights-authorization-tool',
+						name: 'arknights-authorization-tool',
 						desc: '谷子查询工具主程序仓库',
-						url: 'https://github.com/awadwd/Arknights-Authorization-Tool',
+						url: 'https://github.com/awadwd/arknights-authorization-tool',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					},
 					{
 						full: 'awadwd/arknights-authorization-data',
-						name: 'Series-mirror',
-						desc: '数据仓库（Series 镜像）',
+						name: 'arknights-authorization-data',
+						desc: '数据仓库（盒号 / 干员 / 市价 / 版本数据）',
 						url: 'https://github.com/awadwd/arknights-authorization-data',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					}
@@ -605,7 +605,7 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			},
 			
 			gotogithubmainrepo() {
-				openLink("https://github.com/awadwd/Arknights-Authorization-Tool");
+				openLink("https://github.com/awadwd/arknights-authorization-tool");
 			},
 			
 			gotogithubdatabaserepo() {

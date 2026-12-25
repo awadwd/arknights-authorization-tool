@@ -456,7 +456,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 		},
 		github: {
 			name: 'GitHub源',
-			characterUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthenticationAssistant/refs/heads/main/resource/Box_Id.json',
+			characterUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
 			warning: '仅支持基础角色数据，可能无法显示分盒信息、市价、头像及热度标记'
 		},
 		local: {
