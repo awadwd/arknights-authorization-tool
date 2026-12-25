@@ -79,30 +79,44 @@
 						<text class="wb-card-tag" v-if="p.badge">{{ p.badge }}</text>
 						<text class="wb-card-title">{{ p.cardTitle }}</text>
 					</view>
-					<text class="wb-card-desc" v-if="p.desc">{{ p.desc }}</text>
+					<text class="wb-card-desc" :class="{ 'is-open': isExpanded(p) }" v-if="p.desc">{{ p.desc }}</text>
 					<view class="wb-card-meta">
 						<text class="wb-card-date">{{ p.dateText }}</text>
 						<text class="wb-card-count" :class="{ hot: p.hot }" v-if="p.countdown">{{ p.countdown }}</text>
 					</view>
-					<!-- 配图直接展开：单图大图，多图一行三张全展示 -->
-					<view class="wb-card-cover" v-if="p.pics && p.pics.length === 1">
-						<image class="wb-cover-img" :src="p.pics[0]" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
-					</view>
-					<view class="wb-card-grid" v-else-if="p.pics && p.pics.length > 1">
-						<view
-							class="wb-card-picbox"
-							v-for="(u, ui) in p.pics"
-							:key="ui"
-							@click.stop="previewPic(p, ui)"
-						>
-							<image class="wb-card-pic" :src="u" mode="aspectFill" lazy-load></image>
+					<!-- 收起状态只放一张图（首图 + 共 N 张） -->
+					<view class="wb-card-cover" v-if="!isExpanded(p) && p.cover">
+						<image class="wb-cover-img" :src="p.cover" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
+						<view class="wb-cover-more" v-if="p.pics.length > 1" @click.stop="toggleExpand(p)">
+							<text class="wb-cover-more-text">共 {{ p.pics.length }} 张</text>
 						</view>
 					</view>
+					<!-- 展开状态：单图大图，多图一行三张全部展示 -->
+					<block v-else-if="isExpanded(p) && p.pics && p.pics.length">
+						<view class="wb-card-cover" v-if="p.pics.length === 1">
+							<image class="wb-cover-img" :src="p.pics[0]" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
+						</view>
+						<view class="wb-card-grid" v-else>
+							<view
+								class="wb-card-picbox"
+								v-for="(u, ui) in p.pics"
+								:key="ui"
+								@click.stop="previewPic(p, ui)"
+							>
+								<image class="wb-card-pic" :src="u" mode="aspectFill" lazy-load></image>
+							</view>
+						</view>
+					</block>
 					<view class="wb-card-foot">
 						<view class="wb-copy" @click.stop="copyLink(p)">
 							<text class="wb-copy-text">复制链接</text>
 						</view>
-						<text class="wb-more">看详情 ›</text>
+						<view class="wb-foot-right">
+							<view class="wb-toggle" @click.stop="toggleExpand(p)">
+								<text class="wb-toggle-text">{{ isExpanded(p) ? '收起' : '展开' }}</text>
+							</view>
+							<text class="wb-more" @click.stop="openDetail(p)">看详情 ›</text>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -216,6 +230,8 @@ export default {
 			appliedKeyword: "",
 			timeRange: "all",
 			timeMenuOpen: false,
+			// 卡片默认收起，点「展开」看完整正文与全部配图
+			expandedMap: {},
 			nowTick: Date.now(),
 			rangeOptions: [
 				{ value: "all", label: "全部时间" },
@@ -255,9 +271,9 @@ export default {
 			this.filtered.forEach((p) => {
 				const idx = h[0] <= h[1] ? 0 : 1;
 				cols[idx].push(p);
-				const textH = Math.min((p.desc || "").length, 420) * 1.15;
-				const n = (p.pics || []).length;
-				const imgH = n <= 1 ? (n ? 190 : 0) : Math.ceil(n / 3) * 78;
+				// 按默认收起状态估算（4 行正文 + 首图），展开后卡片自行撑高
+				const textH = Math.min((p.desc || "").length, 110) * 1.15;
+				const imgH = p.cover ? 190 : 0;
 				h[idx] += 96 + textH + imgH;
 			});
 			return cols;
@@ -338,6 +354,16 @@ export default {
 			this.timeRange = "all";
 			this.keyword = "";
 			this.appliedKeyword = "";
+		},
+		isExpanded(p) {
+			return !!(p && p.mid && this.expandedMap[p.mid]);
+		},
+		toggleExpand(p) {
+			if (!p || !p.mid) return;
+			const next = Object.assign({}, this.expandedMap);
+			if (next[p.mid]) delete next[p.mid];
+			else next[p.mid] = true;
+			this.expandedMap = next;
 		},
 		openDetail(p) {
 			if (!p || !p.mid) return;
@@ -744,13 +770,20 @@ export default {
 	word-break: break-word;
 }
 .wb-card-desc {
-	display: block;
+	display: -webkit-box;
 	margin-top: 10rpx;
 	font-size: 24rpx;
 	line-height: 1.6;
 	color: var(--wb-sub);
+	-webkit-line-clamp: 4;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 	white-space: pre-wrap;
 	word-break: break-word;
+}
+.wb-card-desc.is-open {
+	display: block;
+	overflow: visible;
 }
 .wb-card-meta {
 	display: flex;
@@ -773,6 +806,7 @@ export default {
 	color: var(--wb-accent);
 }
 .wb-card-cover {
+	position: relative;
 	margin-top: 16rpx;
 	border-radius: 14rpx;
 	overflow: hidden;
@@ -781,6 +815,19 @@ export default {
 .wb-cover-img {
 	display: block;
 	width: 100%;
+}
+.wb-cover-more {
+	position: absolute;
+	right: 12rpx;
+	bottom: 12rpx;
+	padding: 4rpx 16rpx;
+	border-radius: 999rpx;
+	background: rgba(0, 0, 0, 0.55);
+}
+.wb-cover-more-text {
+	font-size: 20rpx;
+	color: #ffffff;
+	line-height: 1.4;
 }
 .wb-card-grid {
 	display: flex;
@@ -822,6 +869,21 @@ export default {
 .wb-copy-text {
 	font-size: 21rpx;
 	color: var(--wb-chip-fg);
+}
+.wb-foot-right {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+.wb-toggle {
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
+	background: var(--wb-chip);
+}
+.wb-toggle-text {
+	font-size: 21rpx;
+	color: var(--wb-chip-fg);
+	font-weight: 600;
 }
 .wb-more {
 	font-size: 23rpx;

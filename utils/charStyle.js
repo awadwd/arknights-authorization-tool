@@ -29,6 +29,7 @@ const K_PRELOAD = 'gachaPreloadEnabled';
 const FRESH_MS = 6 * 60 * 60 * 1000;
 
 let _doc = null;        // 内存里的这份
+let _splitCache = {};   // splitEnName 的缓存（doc 更新时清空）
 let _inflight = null;   // 并发去重
 
 function readStorage(key, fallback) {
@@ -108,6 +109,7 @@ function mergeDoc(base, add) {
 export function currentDoc() {
 	if (_doc) return _doc;
 	_doc = mergeDoc(BUNDLED, readCachedDoc());
+	_splitCache = {};
 	return _doc;
 }
 
@@ -133,6 +135,7 @@ export async function loadCharStyle(opts) {
 			const body = res && res.data;
 			if (res && res.statusCode === 200 && valid(body)) {
 				_doc = mergeDoc(BUNDLED, body);
+				_splitCache = {};
 				writeStorage(K_DOC, JSON.stringify(body));
 				writeStorage(K_AT, Date.now());
 				return body;
@@ -427,4 +430,34 @@ export function windowFade(win) {
 		+ c(0.58) + ' 85%, '
 		+ c(0.82) + ' 94%, '
 		+ c(0.95) + ' 100%)';
+}
+
+/**
+ * 长英文名拆成「主名 + 后缀」：
+ *   "Lappland the Decadenza" 在数据里另有普通款 "Lappland" → 主名 LAPPLAND / 后缀 THE DECADENZA；
+ *   "Skadi the Corrupting Heart" → SKADI + THE CORRUPTING HEART。
+ * 做法：在当前干员样式表里找一个「以空格结尾的英文名前缀」且尽量长的已收录名字当主名，
+ * 这样异格/SP 干员自动对回同系列普通款；找不到就原样当主名、无后缀。
+ * 卡面排版用：主名按普通款一样的标准字号，后缀小一号排第二行（不再整段一起缩成极小字）。
+ */
+export function splitEnName(name) {
+	const full = String(name || '').trim().toUpperCase();
+	if (!full) return { main: '', sub: '' };
+	if (_splitCache[full]) return _splitCache[full];
+	let best = '';
+	const doc = currentDoc();
+	const chars = doc && doc.chars;
+	if (chars) {
+		for (const k in chars) {
+			const row = chars[k];
+			const e = Array.isArray(row) && row[0] ? String(row[0]).trim().toUpperCase() : '';
+			if (!e || e.length <= best.length || e.length >= full.length) continue;
+			if (full.indexOf(e + ' ') === 0) best = e;
+		}
+	}
+	const out = best
+		? { main: best, sub: full.slice(best.length).trim() }
+		: { main: full, sub: '' };
+	_splitCache[full] = out;
+	return out;
 }

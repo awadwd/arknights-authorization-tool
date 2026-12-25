@@ -180,9 +180,12 @@
                     <text class="f-pin">{{ giftFace.codeText }}</text>
                     <image class="f-deco" src="/static/gacha/deco_e1.png" mode="aspectFill" />
                     <image class="f-class" :src="giftFace.classSrc" mode="aspectFit" />
-                    <text class="f-name" :class="giftFace.nameCls" :style="giftFace.nameStyle">{{ giftFace.name }}</text>
-                    <text class="f-code">{{ giftFace.codeText }}</text>
-                    <text class="f-tag">STAFF</text>
+                    <view class="f-name" :class="[giftFace.nameCls, { 'has-sub': !!giftFace.nameSub }]" :style="giftFace.nameStyle">
+                      <text class="f-name-main">{{ giftFace.nameMain }}</text>
+                      <text v-if="giftFace.nameSub" class="f-name-sub" :style="giftFace.nameSubStyle">{{ giftFace.nameSub }}</text>
+                    </view>
+                    <text class="f-code" :class="{ 'push-down': !!giftFace.nameSub }">{{ giftFace.codeText }}</text>
+                    <text class="f-tag" :class="{ 'push-down': !!giftFace.nameSub }">STAFF</text>
                     <text class="f-role">{{ giftFace.role }}</text>
                     <view class="f-sleeve"></view>
                     <view class="f-wm">
@@ -394,9 +397,12 @@
                 <text class="f-pin">{{ stageFace.codeText }}</text>
                 <image class="f-deco" src="/static/gacha/deco_e1.png" mode="aspectFill" />
                 <image class="f-class" :src="stageFace.classSrc" mode="aspectFit" />
-                <text class="f-name" :class="stageFace.nameCls" :style="stageFace.nameStyle">{{ stageFace.name }}</text>
-                <text class="f-code">{{ stageFace.codeText }}</text>
-                <text class="f-tag">STAFF</text>
+                <view class="f-name" :class="[stageFace.nameCls, { 'has-sub': !!stageFace.nameSub }]" :style="stageFace.nameStyle">
+                  <text class="f-name-main">{{ stageFace.nameMain }}</text>
+                  <text v-if="stageFace.nameSub" class="f-name-sub" :style="stageFace.nameSubStyle">{{ stageFace.nameSub }}</text>
+                </view>
+                <text class="f-code" :class="{ 'push-down': !!stageFace.nameSub }">{{ stageFace.codeText }}</text>
+                <text class="f-tag" :class="{ 'push-down': !!stageFace.nameSub }">STAFF</text>
                 <text class="f-role">{{ stageFace.role }}</text>
                 <view class="f-sleeve"></view>
                 <view class="f-wm">
@@ -516,9 +522,12 @@
                 <text class="f-pin">{{ viewFace.codeText }}</text>
                 <image class="f-deco" src="/static/gacha/deco_e1.png" mode="aspectFill" />
                 <image class="f-class" :src="viewFace.classSrc" mode="aspectFit" />
-                <text class="f-name" :class="viewFace.nameCls" :style="viewFace.nameStyle">{{ viewFace.name }}</text>
-                <text class="f-code">{{ viewFace.codeText }}</text>
-                <text class="f-tag">STAFF</text>
+                <view class="f-name" :class="[viewFace.nameCls, { 'has-sub': !!viewFace.nameSub }]" :style="viewFace.nameStyle">
+                  <text class="f-name-main">{{ viewFace.nameMain }}</text>
+                  <text v-if="viewFace.nameSub" class="f-name-sub" :style="viewFace.nameSubStyle">{{ viewFace.nameSub }}</text>
+                </view>
+                <text class="f-code" :class="{ 'push-down': !!viewFace.nameSub }">{{ viewFace.codeText }}</text>
+                <text class="f-tag" :class="{ 'push-down': !!viewFace.nameSub }">STAFF</text>
                 <text class="f-role">{{ viewFace.role }}</text>
                 <view class="f-sleeve"></view>
                 <view class="f-wm">
@@ -547,7 +556,16 @@
               <text class="pv-seg-i" :class="{ on: viewCard.elite === 1 }" @click="setPreviewElite(1)">精一</text>
               <text class="pv-seg-i" :class="{ on: viewCard.elite === 2 }" @click="setPreviewElite(2)">精二</text>
             </view>
-            <text class="pv-box-pos" v-if="previewTargets.length > 1">盒号 {{ previewBoxId }}（{{ previewIdx + 1 }}/{{ previewTargets.length }}）· 左右按钮切换盒号</text>
+            <text class="pv-box-pos" v-if="previewTargets.length > 1">盒号 {{ previewBoxId }} · {{ previewName }}（{{ previewIdx + 1 }}/{{ previewTargets.length }}）· 左右按钮切换干员</text>
+            <view class="pv-roster" v-if="previewTargets.length > 1">
+              <view
+                v-for="n in previewTargets"
+                :key="n"
+                class="pv-chip"
+                :class="{ on: n === previewName }"
+                @click.stop="pickPreviewChar(n)"
+              ><text class="pv-chip-t">{{ n }}</text></view>
+            </view>
             <text class="pv-note">卡面为本地模拟渲染，与官方实物存在差距，仅供参考，以实物为准</text>
             <view class="pv-go" @click="goDrawFromPreview">
               <text class="pv-go-t">去 抽 一 发</text>
@@ -561,7 +579,7 @@
           </view>
         </view>
         <text class="cv-tip">{{ previewOn ? '点空白处返回' : '点空白处关闭' }}</text>
-        <!-- 预览模式：同一位干员的多个盒号左右切换（未适配/无有效卡面的盒已在列表里跳过） -->
+        <!-- 预览模式：同一盒内的干员左右切换（未适配/无有效卡面的干员已在列表里跳过） -->
         <view
           v-if="previewOn && previewTargets.length > 1"
           class="pv-nav prev"
@@ -588,7 +606,7 @@ import * as sfx from '@/utils/gachaSfx.js';
 import { referencePrice } from '@/utils/marketPrice.js';
 import { isEnabled as isBoxSyncEnabled } from '@/utils/boxDataSync.js';
 import { readPriceTable, refreshPriceTable } from '@/utils/priceTable.js';
-import { styleOf, windowGradient, windowFade, factionLogo, inkOf } from '@/utils/charStyle.js';
+import { styleOf, windowGradient, windowFade, factionLogo, inkOf, splitEnName } from '@/utils/charStyle.js';
 import { charMeta } from '@/utils/charMeta.js';
 import { markDailyTask } from '@/utils/dailyTask.js';
 import * as preload from '@/utils/preload.js';
@@ -1045,22 +1063,31 @@ export default {
       if (this.giftIdx < 0) return null;
       return this.giftPool[this.giftIdx] || null;
     },
-    /* 预览模式：同一位干员可预览的盒号（只收常规/联动、且真有立绘的；
-       音律联觉/白名单/单领等未适配或无立绘的自动跳过） */
+    /* 预览模式：本盒内可预览的干员（常规/联动盒；只收真有立绘的，顺序与盒内一致）。
+       单角色入口与「本盒卡面」入口共用这一份名单，左右按钮 / 顶部干员片切换。
+       没带盒号的旧入口兜底成只预览当前这一位。 */
     previewTargets() {
-      const name = this.previewName;
-      if (!this.previewOn || !name) return [];
-      const hasArt = !!(this.artOf(name, 1) || this.artOf(name, 2));
-      if (!hasArt) return [];
-      const out = [];
-      this.boxes.forEach(b => {
-        if (b.type !== 'normal' && b.type !== 'cooperation') return;
-        if (b.chars.some(c => c.name === name)) out.push(b.id);
-      });
-      return out;
+      if (!this.previewOn) return [];
+      const box = this.boxes.find(b => String(b.id) === String(this.previewBoxId || ''));
+      if (box && (box.type === 'normal' || box.type === 'cooperation')) {
+        const names = [];
+        box.chars.forEach(c => {
+          const n = String(c.name || '').trim();
+          if (!n || names.indexOf(n) >= 0) return;
+          if (!this.hasPreviewArt(n)) return;
+          names.push(n);
+        });
+        if (names.length) {
+          if (this.previewName && names.indexOf(this.previewName) < 0 && this.hasPreviewArt(this.previewName)) {
+            names.unshift(this.previewName);
+          }
+          return names;
+        }
+      }
+      return this.previewName && this.hasPreviewArt(this.previewName) ? [this.previewName] : [];
     },
     previewIdx() {
-      return this.previewTargets.indexOf(this.previewBoxId);
+      return this.previewTargets.indexOf(this.previewName);
     },
     /* 预览的这一位有没有真正的精二立绘（没有就别给「精二」切换，否则两张一模一样） */
     previewE2Art() {
@@ -1228,7 +1255,7 @@ export default {
     faceOf(card) {
       const empty = {
         slug: {}, wash: {}, strip: {}, barcode: {},
-        name: '', nameCls: 'l1', nameStyle: {}, codeText: '', role: '', classSrc: '', crest: ''
+        name: '', nameMain: '', nameSub: '', nameCls: 'l1', nameStyle: {}, nameSubStyle: null, codeText: '', role: '', classSrc: '', crest: ''
       };
       if (!card) return empty;
       const s = card.style || {};
@@ -1245,6 +1272,11 @@ export default {
       const name = /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(latin)
         ? ''
         : latin.toUpperCase();
+      /* 超长名字（异格/SP）：自动查普通款前缀做主名，修饰后缀用更小字号排第二行 */
+      const nameParts = splitEnName(name);
+      const hasSub = !!nameParts.sub;
+      const mainSize = fitNameSize(nameParts.main || name);
+      const subSize = hasSub ? Math.min(0.066, Math.max(NAME_MIN, fitNameSize(nameParts.sub))) : 0;
       /* 名字带 “(愚人节单领)” 这类后缀的，去掉括号再查一次职业 */
       const meta = charMeta(card.name)
         || charMeta(String(card.name || '').replace(/[（(][^）)]*[）)]/g, '').trim())
@@ -1273,12 +1305,19 @@ export default {
         },
         barcode: this.code39Style(name || 'RHODES', 180, inkOf(colorTop)),
         name,
+        nameMain: nameParts.main,
+        nameSub: nameParts.sub,
         nameCls: name.length > 19 ? 'l3' : name.length > 12 ? 'l2' : 'l1',
-        /* 字号按宽度反解，长名不再靠「降一档」猜 */
+        /* 主名（普通款名字）按标准宽度反解字号；有后缀时后缀单独小一号放第二行，
+           主名不再跟着整段名字一起缩小 */
         nameStyle: {
-          fontSize: 'calc(var(--cw) * ' + fitNameSize(name).toFixed(4) + ')',
-          letterSpacing: name.length > 10 ? '-.032em' : '-.022em'
+          fontSize: 'calc(var(--cw) * ' + mainSize.toFixed(4) + ')',
+          letterSpacing: hasSub ? '-.012em' : (name.length > 10 ? '-.032em' : '-.022em')
         },
+        nameSubStyle: hasSub ? {
+          fontSize: 'calc(var(--cw) * ' + subSize.toFixed(4) + ')',
+          letterSpacing: '-.018em'
+        } : null,
         codeText: card.code ? 'ARKNIGHTS - ' + card.code : 'ARKNIGHTS',
         role: cls + ' / ' + fac,
         classSrc: '/static/gacha/class/' + cls + '.png',
@@ -2079,6 +2118,16 @@ export default {
     /* ---------- 单张卡面预览（盒详情 → 通行证卡面） ----------
        参数：char（必填）、box（盒号，仅用于卡面编号）、elite（1/2，默认精一）。
        这里只写预览字段，绝不碰 deck / slotState / hist —— 看卡面不算抽卡。 */
+    /* 有立绘素材的干员才进预览名单 */
+    hasPreviewArt(name) {
+      const n = String(name || '').trim();
+      if (!n) return false;
+      return !!(this.artOf(n, 1) || this.artOf(n, 2));
+    },
+
+    /* 预览入口：
+       · 单角色：?preview=1&char=干员名&box=盒号（同一盒内的其他干员可左右切换）
+       · 本盒卡面：?preview=1&roster=1&box=盒号（进来自动落到盒内第一位可预览干员） */
     applyPreviewQuery(opt) {
       let ch = String(opt.char || '');
       let box = String(opt.box || '');
@@ -2086,7 +2135,8 @@ export default {
       try { box = decodeURIComponent(box); } catch (e) {}
       ch = ch.trim();
       box = box.trim();
-      if (!ch) return false;
+      const roster = String(opt.roster || '') === '1' || String(opt.all || '') === '1';
+      if (!ch && !(roster && box)) return false;
       this.previewName = ch;
       this.previewBoxId = box;
       this.previewElite = String(opt.elite || '') === '2' ? 2 : 1;
@@ -2095,7 +2145,7 @@ export default {
       if (box) this.selBoxId = box;
       uni.setNavigationBarTitle({ title: '通行证卡面' });
       /* 没有立绘素材的干员只能画出色块 + 英文名，提前说一声，别让人以为页面坏了 */
-      if (!this.artOf(ch, this.previewElite)) {
+      if (ch && !this.artOf(ch, this.previewElite)) {
         uni.showToast({ title: '这位干员暂无立绘素材', icon: 'none' });
       }
       return true;
@@ -2112,21 +2162,42 @@ export default {
       this.previewElite = n === 2 ? 2 : 1;
     },
 
-    /* 预览盒号必须落在可预览列表里（传进来的盒号未适配时自动落到第一个） */
+    /* 预览入口落位：盒号缺失时按干员找第一个可预览盒；本盒卡面入口则挑第一位可预览干员。
+       整盒都没有可预览干员时提示并退回上一页，不留在空卡面上。 */
     ensurePreviewBox() {
+      if (!this.previewBoxId && this.previewName) {
+        const hit = this.boxes.find(b => (b.type === 'normal' || b.type === 'cooperation')
+          && b.chars.some(c => c.name === this.previewName));
+        if (hit) this.previewBoxId = hit.id;
+      }
       const list = this.previewTargets;
-      if (!list.length) return;
-      if (list.indexOf(this.previewBoxId) < 0) this.previewBoxId = list[0];
+      if (!list.length) {
+        uni.showToast({ title: '该盒暂无可预览的通行证卡面', icon: 'none' });
+        this.previewOn = false;
+        setTimeout(() => { uni.navigateBack({ fail() {} }); }, 600);
+        return;
+      }
+      if (!this.previewName || list.indexOf(this.previewName) < 0) {
+        this.previewName = list[0];
+        this.previewElite = 1;
+      }
+    },
+    // 切到盒内另一位干员：新干员没有精二立绘时自动退回精一
+    pickPreviewChar(name) {
+      const n = String(name || '').trim();
+      if (!n || n === this.previewName) return;
+      this.previewName = n;
+      if (this.previewElite === 2 && !this.previewE2Art) this.previewElite = 1;
     },
     previewPrev() {
       const list = this.previewTargets;
-      const i = list.indexOf(this.previewBoxId);
-      if (i > 0) this.previewBoxId = list[i - 1];
+      const i = list.indexOf(this.previewName);
+      if (i > 0) this.pickPreviewChar(list[i - 1]);
     },
     previewNext() {
       const list = this.previewTargets;
-      const i = list.indexOf(this.previewBoxId);
-      if (i >= 0 && i < list.length - 1) this.previewBoxId = list[i + 1];
+      const i = list.indexOf(this.previewName);
+      if (i >= 0 && i < list.length - 1) this.pickPreviewChar(list[i + 1]);
     },
 
     /* 预览页底部的「去抽一发」：退出预览，回到同一盒的正常抽卡流程 */
