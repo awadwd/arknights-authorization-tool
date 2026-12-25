@@ -79,31 +79,47 @@
 						<text class="wb-card-tag" v-if="p.badge">{{ p.badge }}</text>
 						<text class="wb-card-title">{{ p.cardTitle }}</text>
 					</view>
-					<text class="wb-card-desc" :class="{ 'is-open': isExpanded(p) }" v-if="p.desc">{{ p.desc }}</text>
+					<!-- 正文：收起 4 行；展开后超长正文放在限高滚动区里，避免把卡片拉成一条长柱 -->
+					<scroll-view
+						v-if="isExpanded(p) && isLongDesc(p)"
+						scroll-y
+						class="wb-desc-scroll"
+					>
+						<text class="wb-card-desc is-open">{{ p.desc }}</text>
+					</scroll-view>
+					<text
+						v-else
+						class="wb-card-desc"
+						:class="{ 'is-open': isExpanded(p) }"
+						v-if="p.desc"
+					>{{ p.desc }}</text>
 					<view class="wb-card-meta">
 						<text class="wb-card-date">{{ p.dateText }}</text>
 						<text class="wb-card-count" :class="{ hot: p.hot }" v-if="p.countdown">{{ p.countdown }}</text>
 					</view>
-					<!-- 收起状态只放一张图（首图 + 共 N 张） -->
-					<view class="wb-card-cover" v-if="!isExpanded(p) && p.cover">
-						<image class="wb-cover-img" :src="p.cover" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
+					<!-- 收起状态只放一张图（固定高度裁切，不再被长海报撑高）+ 共 N 张 -->
+					<view class="wb-card-cover is-crop" v-if="!isExpanded(p) && p.cover">
+						<image class="wb-cover-img is-crop" :src="p.cover" mode="aspectFill" lazy-load @click.stop="previewPic(p, 0)"></image>
 						<view class="wb-cover-more" v-if="p.pics.length > 1" @click.stop="toggleExpand(p)">
 							<text class="wb-cover-more-text">共 {{ p.pics.length }} 张</text>
 						</view>
 					</view>
-					<!-- 展开状态：单图大图，多图一行三张全部展示 -->
+					<!-- 展开状态：单图限高裁切；多图只展开前 9 张一行三张，其余在详情页看 -->
 					<block v-else-if="isExpanded(p) && p.pics && p.pics.length">
-						<view class="wb-card-cover" v-if="p.pics.length === 1">
-							<image class="wb-cover-img" :src="p.pics[0]" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
+						<view class="wb-card-cover is-crop" v-if="p.pics.length === 1">
+							<image class="wb-cover-img is-crop" :src="p.pics[0]" mode="aspectFill" lazy-load @click.stop="previewPic(p, 0)"></image>
 						</view>
 						<view class="wb-card-grid" v-else>
 							<view
 								class="wb-card-picbox"
-								v-for="(u, ui) in p.pics"
+								v-for="(u, ui) in p.gridPics"
 								:key="ui"
 								@click.stop="previewPic(p, ui)"
 							>
 								<image class="wb-card-pic" :src="u" mode="aspectFill" lazy-load></image>
+								<view class="wb-card-picmore" v-if="ui === p.gridPics.length - 1 && p.extraPics > 0" @click.stop="openDetail(p)">
+									<text class="wb-card-picmore-text">+{{ p.extraPics }}</text>
+								</view>
 							</view>
 						</view>
 					</block>
@@ -214,6 +230,10 @@ function decoratePost(p, nowMs) {
 		countdown: cd,
 		hot: !!(p.targetTime && p.targetTime > nowMs && p.targetTime - nowMs <= 2 * 86400000),
 		cover: (p.pics && p.pics[0]) || "",
+		// 列表卡片最多展开 9 张（一行三张 × 3 行），其余用 +N 让用户去详情页看
+		gridPics: ((p.pics && p.pics.length > 1) ? p.pics.slice(0, 9) : []),
+		extraPics: Math.max(0, ((p.pics && p.pics.length) || 0) - 9),
+		descLong: desc.length > 150 || lines.length > 9,
 		searchText: (title + " " + desc + " " + raw).toLowerCase()
 	});
 }
@@ -271,10 +291,10 @@ export default {
 			this.filtered.forEach((p) => {
 				const idx = h[0] <= h[1] ? 0 : 1;
 				cols[idx].push(p);
-				// 按默认收起状态估算（4 行正文 + 首图），展开后卡片自行撑高
-				const textH = Math.min((p.desc || "").length, 110) * 1.15;
-				const imgH = p.cover ? 190 : 0;
-				h[idx] += 96 + textH + imgH;
+				// 按默认收起状态估算（4 行正文 + 固定高度首图），展开后卡片高度被限高滚动区封顶
+				const textH = Math.min((p.desc || "").length, 64) * 1.6;
+				const imgH = p.cover ? 316 : 0;
+				h[idx] += 120 + textH + imgH;
 			});
 			return cols;
 		}
@@ -357,6 +377,9 @@ export default {
 		},
 		isExpanded(p) {
 			return !!(p && p.mid && this.expandedMap[p.mid]);
+		},
+		isLongDesc(p) {
+			return !!(p && p.descLong);
 		},
 		toggleExpand(p) {
 			if (!p || !p.mid) return;
@@ -785,6 +808,15 @@ export default {
 	display: block;
 	overflow: visible;
 }
+/* 展开后的超长正文：限高滚动，卡片不会被撑成超长柱 */
+.wb-desc-scroll {
+	width: 100%;
+	height: 460rpx;
+	margin-top: 10rpx;
+}
+.wb-desc-scroll .wb-card-desc {
+	margin-top: 0;
+}
 .wb-card-meta {
 	display: flex;
 	align-items: center;
@@ -812,9 +844,17 @@ export default {
 	overflow: hidden;
 	background: var(--wb-chip);
 }
+/* 封面固定高度裁切：无论长海报还是方图，占据的高度都一样，列表不会突然拉长 */
+.wb-card-cover.is-crop {
+	height: 300rpx;
+}
 .wb-cover-img {
 	display: block;
 	width: 100%;
+}
+.wb-cover-img.is-crop {
+	width: 100%;
+	height: 100%;
 }
 .wb-cover-more {
 	position: absolute;
@@ -851,6 +891,22 @@ export default {
 	top: 0;
 	width: 100%;
 	height: 100%;
+}
+.wb-card-picmore {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.5);
+}
+.wb-card-picmore-text {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #ffffff;
 }
 .wb-card-foot {
 	display: flex;

@@ -34,17 +34,37 @@
 					<text class="wbd-target-cd" :class="{ 'is-hot': hot }">{{ countdown }}</text>
 				</view>
 
-				<text class="wbd-text" user-select selectable>{{ post.text }}</text>
+				<!-- 长文默认只显示 6 行，点「展开全文」看完整内容，避免详情页被拉成一条超长文 -->
+				<text
+					class="wbd-text"
+					:class="{ 'is-collapsed': textIsLong && !textOpen }"
+					user-select
+					selectable
+				>{{ post.text }}</text>
+				<view class="wbd-expand" v-if="textIsLong" @click="textOpen = !textOpen">
+					<text class="wbd-expand-text">{{ textOpen ? '收起全文 ▴' : '展开全文 ▾' }}</text>
+				</view>
 
+				<!-- 配图默认只展示前 6 张（两行），其余点按钮展开 -->
 				<view class="wbd-pics" v-if="post.pics.length">
 					<view
-						v-for="(u, i) in post.pics"
+						v-for="(u, i) in shownPics"
 						:key="i"
 						class="wbd-picbox"
 						@click="previewPic(i)"
 					>
 						<image class="wbd-pic" :src="u" mode="aspectFill" lazy-load></image>
+						<view
+							class="wbd-picmore"
+							v-if="!picsOpen && hasMorePics && i === shownPics.length - 1"
+							@click.stop="picsOpen = true"
+						>
+							<text class="wbd-picmore-text">+{{ post.pics.length - shownPics.length }}</text>
+						</view>
 					</view>
+				</view>
+				<view class="wbd-expand" v-if="hasMorePics" @click="picsOpen = !picsOpen">
+					<text class="wbd-expand-text">{{ picsOpen ? '收起配图 ▴' : '展开全部 ' + post.pics.length + ' 张配图 ▾' }}</text>
 				</view>
 			</view>
 
@@ -85,7 +105,10 @@ export default {
 			mid: "",
 			post: null,
 			loading: true,
-			err: ""
+			err: "",
+			// 长文 / 多图默认收起，点按钮再展开
+			textOpen: false,
+			picsOpen: false
 		};
 	},
 	computed: {
@@ -98,6 +121,16 @@ export default {
 		hot() {
 			const t = this.post && this.post.targetTime;
 			return !!(t && t > Date.now() && t - Date.now() <= 2 * 86400000);
+		},
+		textIsLong() {
+			return !!(this.post && String(this.post.text || "").length > 120);
+		},
+		hasMorePics() {
+			return !!(this.post && this.post.pics && this.post.pics.length > 6);
+		},
+		shownPics() {
+			const list = (this.post && this.post.pics) || [];
+			return this.picsOpen ? list : list.slice(0, 6);
 		}
 	},
 	onLoad(options) {
@@ -147,6 +180,8 @@ export default {
 				}
 				if (post) {
 					this.post = post;
+					this.textOpen = false;
+					this.picsOpen = false;
 				} else if (!wb) {
 					this.err = "暂时读取不到官博消息，请检查网络后重试";
 				} else {
@@ -399,6 +434,26 @@ export default {
 	white-space: pre-wrap;
 	word-break: break-word;
 }
+.wbd-text.is-collapsed {
+	display: -webkit-box;
+	-webkit-line-clamp: 6;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.wbd-expand {
+	display: flex;
+	justify-content: center;
+	margin-top: 10px;
+}
+.wbd-expand-text {
+	padding: 4px 16px;
+	border-radius: 999px;
+	background: var(--wb-accent-soft);
+	color: var(--wb-accent);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.6;
+}
 .wbd-pics {
 	display: flex;
 	flex-wrap: wrap;
@@ -421,6 +476,22 @@ export default {
 	top: 0;
 	width: 100%;
 	height: 100%;
+}
+.wbd-picmore {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.5);
+}
+.wbd-picmore-text {
+	font-size: 18px;
+	font-weight: 700;
+	color: #ffffff;
 }
 .wbd-meta {
 	padding: 10px 4px 0;
