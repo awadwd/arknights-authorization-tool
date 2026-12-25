@@ -211,6 +211,7 @@
 					<image v-for="(u, ui) in p.pics" :key="ui" class="wb-pic" :src="u" mode="aspectFill" @click.stop="previewWeiboPic(p, ui)"></image>
 				</scroll-view>
 				<view class="wb-post-foot">
+					<text class="wb-copy-btn" @click.stop="copyWeiboLink(p)">复制链接</text>
 					<text class="wb-detail-btn">看详情</text>
 					<text class="wb-detail-arrow">›</text>
 				</view>
@@ -563,7 +564,7 @@ import { fireMarketPriceUpdate } from "@/utils/notify.js";
 import { parsePrefCode, applyPrefCode, codeHash } from "@/utils/prefBackup.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
-import { fetchWeiboHome, pickShowcasePosts } from "@/utils/weiboHome.js";
+import { fetchWeiboHome, pickShowcasePosts, matchPostForNotice } from "@/utils/weiboHome.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { onUpdateReady, applyUpdate, consumePrompt, checkUpdate } from "@/utils/mpUpdate.js";
 import { checkAppVersion, alreadyPrompted, markPrompted } from "@/utils/appVersion.js";
@@ -663,6 +664,8 @@ export default {
       carouselImages: [],
       // 服务端存档的微博博文（仅保留【上新】/置顶，首页展示）
       weiboPosts: [],
+      // 服务端存档的全部官博博文（近期消息卡「看详情」匹配博文 / 跳博文详情用）
+      weiboAllPosts: [],
       // 轮播图图片列表
       // 首屏骨架开关：公告正文 / 首张 banner 还没真正画出来之前先占位。
       // 置位只在这里和 finishBannerLoading() 里发生，别在模板里算。
@@ -930,6 +933,9 @@ export default {
       }
       const ev = this.recentEvent;
       if (ev) {
+        const wbPost = ev && this.weiboAllPosts && this.weiboAllPosts.length
+          ? matchPostForNotice(this.weiboAllPosts, { title: ev.title, dateKey: ev.dateKey || "", url: ev.url || "" })
+          : null;
         list.push({
           key: "evt",
           badge: ev.badge || (ev.kind === "replicate" ? "复刻" : "上新"),
@@ -942,11 +948,13 @@ export default {
           past: Number(ev.diff) < 0,
           hot: Math.abs(Number(ev.diff) || 0) <= 3,
           sub: ev.sub || "",
-          // 「去旗舰店」已挪到左侧 Banner 的胶囊上。这里改成「看其他活动」：
-          // 走日历把近期上新 / 复刻一次性排开，比把人丢去淘宝更有用。
-          // 后台人工消息若自带 url（home-notice 配置），仍然尊重它，标成「看详情」。
-          cta: ev.url && String(ev.url).indexOf("http") === 0 ? "看详情" : "看其他活动",
-          action: ev.url && String(ev.url).indexOf("http") === 0 ? "link" : "calendar",
+          // 「看详情」优先跳到服务端采集到的官博博文详情（都采集好了当然得用上）：
+          //   · 消息与某条博文对得上（链接 / 同一天 / 标题关键词）→ 站内博文详情页
+          //   · 否则人工消息配了 url → 直接开外链（原逻辑）
+          //   · 都没有 → 走日历把近期上新 / 复刻一次性排开
+          cta: wbPost || (ev.url && String(ev.url).indexOf("http") === 0) ? "看详情" : "看其他活动",
+          action: wbPost ? "weibo" : (ev.url && String(ev.url).indexOf("http") === 0 ? "link" : "calendar"),
+          mid: wbPost ? wbPost.mid : "",
           url: ev.url || ""
         });
       }
@@ -1416,9 +1424,13 @@ export default {
     // 获取轮播图数据：优先服务端存档（微博采集），超时/报错/空数据再回退原链路
     // （知晓云 choearth_notice 表，由同步脚本定期从微博写入）
     async fetchCarouselImages() {
-      // ① 服务端存档优先
+      // ① 服务端存档优先（轮播 + 博文独立）：主图采集失败时，官博消息照样要用
       try {
         const wb = await fetchWeiboHome();
+        if (wb) {
+          this.weiboAllPosts = wb.posts || [];
+          this.weiboPosts = pickShowcasePosts(wb.posts, 3);
+        }
         if (wb && wb.carousel && wb.carousel.length) {
           this.carouselImages = wb.carousel.map((item) => ({
             imageUrl: item.imageUrl || "",
@@ -1427,7 +1439,6 @@ export default {
             id: item.id || "",
             localSrc: ""
           }));
-          this.weiboPosts = pickShowcasePosts(wb.posts, 3);
           this.localizeCarouselImages();
           this.armBannerFallback();
           return;
@@ -1503,8 +1514,25 @@ export default {
       return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
     },
     onWeiboPostClick(p) {
-      if (!p || !p.link) return;
-      openLink(p.link, { copyTip: "博文链接已复制，去微博打开即可定位到该条博文" });
+      if (!p) return;
+      this.openWeiboPostDetail(p.mid || p.mblogid || "");
+    },
+    // 站内「博文详情」页：服务端采集的正文/配图都在里面，可复制链接/跳微博
+    openWeiboPostDetail(mid) {
+      const id = String(mid || "");
+      if (!id) return;
+      uni.navigateTo({
+        url: "/packageA/weibo-detail/weibo-detail?mid=" + encodeURIComponent(id),
+        fail: () => uni.showToast({ title: "博文详情打开失败，请稍后再试", icon: "none" })
+      });
+    },
+    copyWeiboLink(p) {
+      const link = (p && p.link) || "";
+      if (!link) return;
+      uni.setClipboardData({
+        data: link,
+        success: () => uni.showToast({ title: "博文链接已复制", icon: "none", duration: 1800 })
+      });
     },
     previewWeiboPic(p, idx) {
       const urls = (p && p.pics) || [];
@@ -2591,6 +2619,7 @@ export default {
         this.recentEvent = {
           kind: pick.kind,
           title: pick.id + " " + (pick.kind === "replicate" ? "复刻" : "上新"),
+          dateKey: pick.date.getFullYear() + "-" + (pick.date.getMonth() + 1) + "-" + pick.date.getDate(),
           dateText: pick.date.getMonth() + 1 + "月" + pick.date.getDate() + "日",
           deltaText: deltaText,
           diff: pick.diff,
@@ -2651,6 +2680,7 @@ export default {
         kind: "manual",
         badge: "消息",
         title: m.title,
+        dateKey: date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate(),
         dateText: date.getMonth() + 1 + "月" + date.getDate() + "日",
         deltaText: deltaText,
         diff: diff,
@@ -2661,15 +2691,29 @@ export default {
       };
     },
 
-    /** 近期消息卡：活动行走跨小程序跳转，倒计时行去日历看其他活动 */
+    /** 近期消息卡：能对应上官博博文 → 站内博文详情；活动行→跨小程序；外链→浏览器；其余→日历 */
     onHomeNoticeClick(n) {
       if (!n) return;
       if (n.action === "activity") {
         this.onActivityBannerClick();
         return;
       }
+      // 「看详情」统一先找已采集的博文：即便 homeNotices 算的时候博文还没拉到，这里再兜一次
+      let mid = n.mid || "";
+      if (!mid && this.weiboAllPosts && this.weiboAllPosts.length) {
+        const post = matchPostForNotice(this.weiboAllPosts, {
+          title: n.title,
+          dateKey: n.dateKey || "",
+          url: n.url || ""
+        });
+        if (post) mid = post.mid;
+      }
+      if (mid) {
+        this.openWeiboPostDetail(mid);
+        return;
+      }
       if (n.action === "link") {
-        // 后台人工消息显式配了 url 时才走外链
+        // 后台人工消息显式配了 url 但没匹配到博文时才走外链
         openLink(n.url);
         return;
       }
@@ -3196,6 +3240,16 @@ export default {
           url: "/pages/daily_recommend/daily_recommend",
           visible: true,
           order: 8.7,
+          showNew: true
+        },
+        {
+          id: "weibo",
+          name: "官博消息",
+          desc: "明日方舟官博上新/置顶博文与上新时间点提醒",
+          icon: "/static/weibo-tool.png",
+          url: "/packageA/weibo/weibo",
+          visible: true,
+          order: 8.6,
           showNew: true
         },
         {
@@ -5640,6 +5694,14 @@ to {
 	align-items: center;
 	justify-content: flex-end;
 	margin-top: 14rpx;
+}
+.wb-copy-btn {
+	font-size: 24rpx;
+	color: #71717a;
+	margin-right: auto;
+	padding: 4rpx 16rpx;
+	border: 1rpx solid #e4e4e7;
+	border-radius: 999rpx;
 }
 .wb-detail-btn {
 	font-size: 26rpx;

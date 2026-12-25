@@ -1,0 +1,502 @@
+<template>
+	<view :class="['wbdpage', 'theme-' + themeMode]">
+		<!-- 加载中 -->
+		<view class="wbd-state" v-if="loading && !post">
+			<view class="wbd-spinner"></view>
+			<text class="wbd-state-t">正在打开博文…</text>
+		</view>
+
+		<!-- 找不到（已过期清理 / 无网络） -->
+		<view class="wbd-state" v-else-if="!post">
+			<text class="wbd-state-t">{{ err || '没有找到这条博文' }}</text>
+			<text class="wbd-state-s">服务端只保留最近 120 天的官博博文；也可以在微博里直接查看原博。</text>
+			<view class="wbd-state-actions">
+				<view class="wbd-btn primary" @click="goList"><text class="wbd-btn-text">去官博消息列表</text></view>
+				<view class="wbd-btn ghost" @click="openProfile"><text class="wbd-btn-text">打开微博主页</text></view>
+			</view>
+		</view>
+
+		<!-- 博文详情 -->
+		<block v-else>
+			<view class="wbd-card">
+				<view class="wbd-head">
+					<text class="wbd-tag tag-top" v-if="post.isTop">置顶</text>
+					<text class="wbd-tag tag-new" v-if="post.isNew">上新</text>
+					<text class="wbd-time">{{ createdText }}</text>
+				</view>
+
+				<!-- 博文里识别到的最晚时间点 -->
+				<view class="wbd-target" v-if="post.targetTime">
+					<view class="wbd-target-left">
+						<text class="wbd-target-label">博文时间点</text>
+						<text class="wbd-target-time">{{ post.targetLabel }}</text>
+					</view>
+					<text class="wbd-target-cd" :class="{ 'is-hot': hot }">{{ countdown }}</text>
+				</view>
+
+				<text class="wbd-text" user-select selectable>{{ post.text }}</text>
+
+				<view class="wbd-pics" v-if="post.pics.length">
+					<image
+						v-for="(u, i) in post.pics"
+						:key="i"
+						class="wbd-pic"
+						:src="u"
+						mode="aspectFill"
+						lazy-load
+						@click="previewPic(i)"
+					></image>
+				</view>
+			</view>
+
+			<!-- 来源说明 -->
+			<view class="wbd-meta">
+				<text class="wbd-meta-text">来源：@明日方舟 官博（自动采集存档）。点「复制博文链接」可粘贴到微博打开并定位到这条博文。</text>
+			</view>
+
+			<!-- 相关：全部官博消息入口 -->
+			<view class="wbd-more" @click="goList">
+				<text class="wbd-more-text">查看全部官博消息</text>
+				<text class="wbd-more-arrow">›</text>
+			</view>
+
+			<view class="wbd-spacer"></view>
+
+			<!-- 底部操作栏 -->
+			<view class="wbd-bar">
+				<view class="wbd-bar-btn ghost" @click="openInWeibo">
+					<text class="wbd-bar-text">在微博打开</text>
+				</view>
+				<view class="wbd-bar-btn primary" @click="copyLink">
+					<text class="wbd-bar-text">复制博文链接</text>
+				</view>
+			</view>
+		</block>
+	</view>
+</template>
+
+<script>
+import { fetchWeiboHome, findWeiboPost, formatWeiboTime, countdownOf } from "@/utils/weiboHome.js";
+import { openLink } from "@/utils/openLink.js";
+
+export default {
+	data() {
+		return {
+			themeMode: "simple",
+			mid: "",
+			post: null,
+			loading: true,
+			err: ""
+		};
+	},
+	computed: {
+		createdText() {
+			return this.post ? "发布于 " + formatWeiboTime(this.post.createdAt) : "";
+		},
+		countdown() {
+			return this.post && this.post.targetTime ? countdownOf(this.post.targetTime) : "";
+		},
+		hot() {
+			const t = this.post && this.post.targetTime;
+			return !!(t && t > Date.now() && t - Date.now() <= 2 * 86400000);
+		}
+	},
+	onLoad(options) {
+		this.loadThemeSetting();
+		let mid = "";
+		try {
+			mid = decodeURIComponent((options && options.mid) || "");
+		} catch (e) {
+			mid = (options && options.mid) || "";
+		}
+		this.mid = mid;
+		this.loadPost();
+	},
+	onShow() {
+		this.loadThemeSetting();
+	},
+	onShareAppMessage() {
+		const p = this.post;
+		return {
+			title: p ? (p.isNew ? "【上新】" : "官博消息：") + String(p.text || "").slice(0, 26) : "官博消息",
+			path: "/packageA/weibo-detail/weibo-detail?mid=" + encodeURIComponent(this.mid || "")
+		};
+	},
+	methods: {
+		loadThemeSetting() {
+			try {
+				const t = uni.getStorageSync("themeMode");
+				this.themeMode = t && ["simple", "ak", "ark", "jieyuan", "liquid", "liquidDark"].indexOf(t) > -1 ? t : "simple";
+			} catch (e) {
+				this.themeMode = "simple";
+			}
+		},
+		async loadPost() {
+			this.loading = true;
+			this.err = "";
+			try {
+				if (!this.mid) {
+					this.err = "缺少博文编号";
+					return;
+				}
+				let wb = await fetchWeiboHome();
+				let post = wb ? findWeiboPost(wb.posts, this.mid) : null;
+				// 内存缓存里没有（冷启动直达 / 刚采集的新博文）：强制拉一次服务端存档
+				if (!post) {
+					wb = await fetchWeiboHome({ force: true });
+					post = wb ? findWeiboPost(wb.posts, this.mid) : null;
+				}
+				if (post) {
+					this.post = post;
+				} else if (!wb) {
+					this.err = "暂时读取不到官博消息，请检查网络后重试";
+				} else {
+					this.err = "没找到这条博文（可能已超过 120 天被清理）";
+				}
+			} catch (e) {
+				this.err = "暂时读取不到官博消息，请检查网络后重试";
+			} finally {
+				this.loading = false;
+			}
+		},
+		copyLink() {
+			const link = (this.post && this.post.link) || "";
+			if (!link) return;
+			uni.setClipboardData({
+				data: link,
+				success: () => uni.showToast({ title: "博文链接已复制", icon: "none", duration: 1800 })
+			});
+		},
+		openInWeibo() {
+			const link = (this.post && this.post.link) || "https://weibo.com/u/6441489862";
+			openLink(link, { copyTip: "博文链接已复制，去微博打开即可定位到这条博文" });
+		},
+		openProfile() {
+			openLink("https://weibo.com/u/6441489862", { copyTip: "微博主页链接已复制，去浏览器打开" });
+		},
+		previewPic(idx) {
+			const urls = (this.post && this.post.pics) || [];
+			if (!urls.length) return;
+			uni.previewImage({ current: urls[idx] || urls[0], urls });
+		},
+		goList() {
+			uni.navigateTo({
+				url: "/packageA/weibo/weibo",
+				fail: () => uni.showToast({ title: "官博消息列表打开失败", icon: "none" })
+			});
+		}
+	}
+};
+</script>
+
+<style>
+/* ===== 官博博文详情 ===== */
+.wbdpage {
+	--wb-bg: #0d0f12;
+	--wb-fg: #eef1f6;
+	--wb-sub: #8b93a3;
+	--wb-card: rgba(255, 255, 255, 0.045);
+	--wb-card-border: rgba(255, 255, 255, 0.09);
+	--wb-text: #d2d8e2;
+	--wb-dim: #6a7484;
+	--wb-accent: #e8452c;
+	--wb-accent-soft: rgba(232, 69, 44, 0.16);
+	--wb-chip: rgba(255, 255, 255, 0.06);
+	--wb-chip-fg: #b9c1cf;
+	--wb-target-fg: #cfd05a;
+	--wb-target-bg: rgba(207, 208, 90, 0.14);
+	min-height: 100vh;
+	padding: 16px 14px 0;
+	box-sizing: border-box;
+	background: var(--wb-bg);
+	color: var(--wb-fg);
+}
+.wbdpage.theme-simple,
+.wbdpage.theme-light {
+	--wb-bg: #f5f5f5;
+	--wb-fg: #1d2026;
+	--wb-sub: #6b7380;
+	--wb-card: #ffffff;
+	--wb-card-border: rgba(20, 24, 30, 0.07);
+	--wb-text: #3a404c;
+	--wb-dim: #8a8f99;
+	--wb-accent: #e8452c;
+	--wb-accent-soft: rgba(232, 69, 44, 0.1);
+	--wb-chip: #ececec;
+	--wb-chip-fg: #4f5765;
+	--wb-target-fg: #8a6a12;
+	--wb-target-bg: rgba(207, 190, 90, 0.24);
+}
+.wbdpage.theme-ak {
+	--wb-bg: #efefec;
+	--wb-fg: #1b1d1f;
+	--wb-sub: rgba(27, 29, 31, 0.62);
+	--wb-card: #fdfdfb;
+	--wb-card-border: rgba(27, 29, 31, 0.1);
+	--wb-text: #34383a;
+	--wb-dim: #8d908e;
+	--wb-chip: #e7e7e3;
+	--wb-chip-fg: #50565a;
+	--wb-target-fg: #6d6e12;
+	--wb-target-bg: rgba(207, 208, 90, 0.3);
+}
+.wbdpage.theme-ark {
+	--wb-bg: #131415;
+	--wb-fg: #ecebe6;
+	--wb-sub: rgba(236, 235, 230, 0.62);
+	--wb-card: #1b1d1e;
+	--wb-card-border: rgba(236, 235, 230, 0.1);
+	--wb-text: #d2d1cc;
+	--wb-dim: #8b8f8c;
+	--wb-chip: #232628;
+	--wb-chip-fg: #c9c8c3;
+	--wb-target-fg: #cfd05a;
+	--wb-target-bg: rgba(207, 208, 90, 0.16);
+}
+.wbdpage.theme-jieyuan {
+	--wb-bg: #faf3e0;
+	--wb-fg: #333333;
+	--wb-sub: #7a6a5a;
+	--wb-card: rgba(255, 255, 255, 0.9);
+	--wb-card-border: rgba(226, 88, 132, 0.15);
+	--wb-text: #4a4038;
+	--wb-dim: #8a7a6a;
+	--wb-chip: rgba(226, 88, 132, 0.08);
+	--wb-chip-fg: #8a6a78;
+	--wb-target-fg: #c0406e;
+	--wb-target-bg: rgba(226, 88, 132, 0.12);
+}
+.wbdpage.theme-liquid {
+	--wb-bg: #e5eaf3;
+	--wb-fg: #1c2333;
+	--wb-sub: #5a6478;
+	--wb-card: #f7f9fc;
+	--wb-card-border: rgba(60, 60, 67, 0.08);
+	--wb-text: #3a4356;
+	--wb-dim: #7b8496;
+	--wb-chip: #e9eef7;
+	--wb-chip-fg: #4a566e;
+	--wb-target-fg: #3d6fd6;
+	--wb-target-bg: rgba(61, 111, 214, 0.12);
+}
+.wbdpage.theme-liquidDark {
+	--wb-bg: #101219;
+	--wb-fg: #eef1f6;
+	--wb-sub: #8b93a3;
+	--wb-card: #191d27;
+	--wb-card-border: rgba(255, 255, 255, 0.08);
+	--wb-text: #c8ced9;
+	--wb-dim: #7e8697;
+	--wb-chip: #1f2430;
+	--wb-chip-fg: #9aa2b3;
+	--wb-target-fg: #cfd05a;
+	--wb-target-bg: rgba(207, 208, 90, 0.16);
+}
+
+.wbd-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 64px 22px;
+	text-align: center;
+}
+.wbd-state-t {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--wb-fg);
+}
+.wbd-state-s {
+	font-size: 12px;
+	line-height: 1.65;
+	color: var(--wb-sub);
+}
+.wbd-state-actions {
+	display: flex;
+	gap: 10px;
+	margin-top: 8px;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+.wbd-spinner {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	border: 3px solid var(--wb-chip);
+	border-top-color: var(--wb-accent);
+	animation: wbd-spin 0.9s linear infinite;
+}
+@keyframes wbd-spin {
+	to { transform: rotate(360deg); }
+}
+
+.wbd-card {
+	padding: 16px 15px;
+	border-radius: 16px;
+	background: var(--wb-card);
+	border: 1px solid var(--wb-card-border);
+}
+.wbd-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 10px;
+	flex-wrap: wrap;
+}
+.wbd-tag {
+	padding: 1px 9px;
+	border-radius: 999px;
+	font-size: 11px;
+	line-height: 19px;
+	color: #ffffff;
+	font-weight: 600;
+}
+.tag-top { background: #303133; }
+.tag-new { background: var(--wb-accent); }
+.wbd-time {
+	margin-left: auto;
+	font-size: 12px;
+	color: var(--wb-dim);
+}
+.wbd-target {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--wb-target-bg);
+	margin-bottom: 12px;
+}
+.wbd-target-left {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.wbd-target-label {
+	font-size: 11px;
+	color: var(--wb-sub);
+}
+.wbd-target-time {
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--wb-target-fg);
+}
+.wbd-target-cd {
+	flex: none;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--wb-sub);
+}
+.wbd-target-cd.is-hot {
+	color: var(--wb-accent);
+}
+.wbd-text {
+	display: block;
+	font-size: 15px;
+	line-height: 1.75;
+	color: var(--wb-text);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+.wbd-pics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 12px;
+}
+.wbd-pic {
+	width: 206rpx;
+	height: 206rpx;
+	border-radius: 10rpx;
+	background: var(--wb-chip);
+	flex: none;
+}
+.wbd-meta {
+	padding: 10px 4px 0;
+}
+.wbd-meta-text {
+	font-size: 11px;
+	line-height: 1.6;
+	color: var(--wb-dim);
+}
+.wbd-more {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 12px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--wb-card);
+	border: 1px solid var(--wb-card-border);
+}
+.wbd-more-text {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--wb-fg);
+}
+.wbd-more-arrow {
+	font-size: 18px;
+	color: var(--wb-dim);
+}
+.wbd-spacer {
+	height: 84px;
+}
+.wbd-bar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	gap: 10px;
+	padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+	background: var(--wb-bg);
+	border-top: 1px solid var(--wb-card-border);
+	z-index: 10;
+}
+.wbd-bar-btn {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 10px 12px;
+	border-radius: 999px;
+}
+.wbd-bar-btn.ghost {
+	background: var(--wb-chip);
+}
+.wbd-bar-btn.ghost .wbd-bar-text {
+	color: var(--wb-chip-fg);
+}
+.wbd-bar-btn.primary {
+	background: var(--wb-accent);
+}
+.wbd-bar-btn.primary .wbd-bar-text {
+	color: #ffffff;
+}
+.wbd-bar-text {
+	font-size: 14px;
+	font-weight: 700;
+}
+.wbd-btn {
+	padding: 8px 18px;
+	border-radius: 999px;
+}
+.wbd-btn.primary {
+	background: var(--wb-accent);
+}
+.wbd-btn.primary .wbd-btn-text {
+	color: #ffffff;
+}
+.wbd-btn.ghost {
+	background: var(--wb-chip);
+}
+.wbd-btn.ghost .wbd-btn-text {
+	color: var(--wb-chip-fg);
+}
+.wbd-btn-text {
+	font-size: 13px;
+	font-weight: 600;
+}
+</style>

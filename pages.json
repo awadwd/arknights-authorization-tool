@@ -165,6 +165,19 @@
 					}
 				},
 				{
+					"path": "weibo/weibo",
+					"style": {
+						"navigationBarTitleText": "官博消息",
+						"enablePullDownRefresh": true
+					}
+				},
+				{
+					"path": "weibo-detail/weibo-detail",
+					"style": {
+						"navigationBarTitleText": "博文详情"
+					}
+				},
+				{
 					"path": "PRTS_Search/PRTS_Search",
 					"style": {
 						"navigationBarTitleText": "交换信息"

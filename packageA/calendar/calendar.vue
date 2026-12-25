@@ -63,6 +63,22 @@
 
 				<!-- 盒子列表：日历栏=选中日期当天；时间线栏=当月全部 -->
 				<view class="timeline" :class="{ 'timeline-flat': pane === 'calendar' }">
+					<!-- 近期消息（与首页消息卡同源）：日历栏=选中当天有条消息，时间线栏=本月有条消息 -->
+					<view class="cal-notice" v-if="noticeByPane[pane]" @click="onNoticeClick">
+						<view class="cal-notice-top">
+							<text class="cal-notice-badge">{{ noticeByPane[pane].badge }}</text>
+							<text class="cal-notice-title">{{ noticeByPane[pane].title }}</text>
+							<text
+								class="cal-notice-delta"
+								:class="{ 'is-hot': noticeByPane[pane].hot, 'is-past': noticeByPane[pane].past }"
+							>{{ noticeByPane[pane].delta }}</text>
+						</view>
+						<text class="cal-notice-sub" v-if="noticeByPane[pane].sub">{{ noticeByPane[pane].sub }}</text>
+						<view class="cal-notice-foot">
+							<text class="cal-notice-date">{{ noticeByPane[pane].dateFull }}</text>
+							<text class="cal-notice-cta">看详情 ›</text>
+						</view>
+					</view>
 					<view class="timeline-item" v-for="(box, index) in paneData[pane].boxes" :key="index" @click="goToBox(box)">
 						<block v-if="pane === 'timeline'">
 							<view class="timeline-dot" :class="'dot-' + getBoxTypeClass(box.Box_type)"></view>
@@ -176,6 +192,9 @@ import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import uniCalendar from '@/uni_modules/uni-calendar/components/uni-calendar/uni-calendar.vue';
 import wideLayout from "@/utils/wideLayout.js";
+import { apiBase } from "@/utils/dataSources.js";
+import { fetchWeiboHome, matchPostForNotice } from "@/utils/weiboHome.js";
+import { openLink } from "@/utils/openLink.js";
 
 export default {
 	mixins: [wideLayout],
@@ -196,7 +215,9 @@ export default {
 			// 日历视图选中的日期（YYYY-MM-DD）
 			selectedDate: '',
 			// 传给 uni-calendar 的受控日期，用于切回日历视图时同步月份
-			calendarSyncDate: ''
+			calendarSyncDate: '',
+			// 首页消息（近期消息卡）：后台人工覆盖（/api/app/home-notice）；没有时用盒子日期自动推导
+			homeNotice: null
 		};
 	},
 	computed: {
@@ -214,7 +235,7 @@ export default {
 				return sum + (box.characters || []).filter(c => c && c.name && this.ownedCharacters[c.name]).length;
 			}, 0);
 		},
-		// 日历打点：所有盒子的上线 + 复刻日期
+		// 日历打点：所有盒子的上线 + 复刻日期；近期消息那天额外标一个「消息」
 		calendarMarks() {
 			const map = {};
 			this.boxes.forEach(box => {
@@ -222,7 +243,80 @@ export default {
 					if (!map[d.key]) map[d.key] = { date: d.key, info: '' };
 				});
 			});
+			const nt = this.effectiveNotice;
+			if (nt && nt.dateKey) {
+				if (!map[nt.dateKey]) map[nt.dateKey] = { date: nt.dateKey, info: '' };
+				map[nt.dateKey].info = nt.badge || '消息';
+			}
 			return Object.keys(map).map(k => map[k]);
+		},
+		// 自动推导的近期消息（与首页 refreshRecentEvent 同规则：45 天内最近一次上新/复刻）
+		autoNotice() {
+			try {
+				const today = new Date();
+				today.setHours(0, 0, 0, 0);
+				const evs = [];
+				const pushEv = (id, kind, raw) => {
+					const parts = this.parseDateParts(raw);
+					if (!parts) return;
+					const d = new Date(parts.y, parts.m - 1, parts.d);
+					const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
+					evs.push({ id: String(id), kind, date: d, diff });
+				};
+				(this.boxes || []).forEach(box => {
+					if (!box || !box.Box_id) return;
+					const rep = box.replicate === true || String(box.replicate) === 'true';
+					if (rep) {
+						pushEv(box.Box_id, 'replicate', box.replicate_date);
+						pushEv(box.Box_id, 'replicate', box.replicate_date_01);
+					}
+					pushEv(box.Box_id, 'release', box.release_date);
+				});
+				if (!evs.length) return null;
+				const upcoming = evs.filter(e => e.diff >= 0 && e.diff <= 45).sort((a, b) => a.diff - b.diff);
+				const past = evs.filter(e => e.diff < 0).sort((a, b) => b.diff - a.diff);
+				const pick = upcoming[0] || past[0];
+				if (!pick) return null;
+				return {
+					kind: pick.kind,
+					badge: pick.kind === 'replicate' ? '复刻' : '上新',
+					title: pick.id + (pick.kind === 'replicate' ? ' 复刻' : ' 上新'),
+					dateKey: pick.date.getFullYear() + '-' + this.pad2(pick.date.getMonth() + 1) + '-' + this.pad2(pick.date.getDate()),
+					dateText: (pick.date.getMonth() + 1) + '月' + pick.date.getDate() + '日',
+					diff: pick.diff,
+					sub: '',
+					url: ''
+				};
+			} catch (e) {
+				return null;
+			}
+		},
+		// 最终生效的近期消息：后台人工覆盖优先，其次自动推导
+		effectiveNotice() {
+			const m = this.homeNotice || this.autoNotice;
+			if (!m) return null;
+			const diff = Number(m.diff) || 0;
+			let delta = '今天';
+			if (diff > 0) delta = '还有 ' + diff + ' 天';
+			else if (diff < 0) delta = '已过去 ' + Math.abs(diff) + ' 天';
+			return Object.assign({}, m, {
+				delta,
+				dateFull: m.dateText + ' · ' + delta,
+				hot: Math.abs(diff) <= 3,
+				past: diff < 0
+			});
+		},
+		// 每一栏当前是否展示这条消息：日历栏=选中当天，时间线栏=当月
+		noticeByPane() {
+			const nt = this.effectiveNotice;
+			const res = { calendar: null, timeline: null };
+			if (!nt || !nt.dateKey) return res;
+			if (this.selectedDate === nt.dateKey) res.calendar = nt;
+			const parts = String(nt.dateKey).split('-');
+			if (parts.length === 3 && Number(parts[0]) === Number(this.currentYear) && Number(parts[1]) === Number(this.currentMonth)) {
+				res.timeline = nt;
+			}
+			return res;
 		},
 		// 宽屏：左右两栏同时展示；窄屏：只展示当前视图
 		visiblePanes() {
@@ -269,6 +363,7 @@ export default {
 	onShow() {
 		this.loadThemeSetting();
 		this.ownedCharacters = uni.getStorageSync('ownedCharacters') || {};
+		this.loadHomeNotice();
 	},
 	methods: {
 loadThemeSetting() {
@@ -286,6 +381,86 @@ loadThemeSetting() {
 					console.error('[logError] storage failed:', logErr);
 				}
 			},
+		/**
+		 * 首页消息卡同源：GET /api/app/home-notice（后台人工覆盖，enabled 才生效）。
+		 * 失败静默，退回 autoNotice（由盒子日期自动推导）。
+		 */
+		async loadHomeNotice() {
+			this.loadThemeSetting();
+			if (this._noticeAt && Date.now() - this._noticeAt < 10 * 60 * 1000) return;
+			this._noticeAt = Date.now();
+			try {
+				const res = await new Promise((resolve, reject) => {
+					uni.request({
+						url: apiBase() + '/api/app/home-notice',
+						method: 'GET',
+						timeout: 6000,
+						success: resolve,
+						fail: reject
+					});
+				});
+				const d = res && res.data;
+				if (!d || !d.ok || !d.enabled || !d.title || !d.date) {
+					this.homeNotice = null;
+					return;
+				}
+				const m = String(d.date).match(/^(\d{4})[\-\/](\d{1,2})[\-\/](\d{1,2})/);
+				if (!m) {
+					this.homeNotice = null;
+					return;
+				}
+				const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+				const target = new Date(y, mo - 1, da);
+				const today = new Date();
+				today.setHours(0, 0, 0, 0);
+				const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
+				this.homeNotice = {
+					kind: 'manual',
+					badge: '消息',
+					title: String(d.title),
+					sub: String(d.sub || ''),
+					url: String(d.url || ''),
+					diff,
+					dateKey: y + '-' + this.pad2(mo) + '-' + this.pad2(da),
+					dateText: mo + '月' + da + '日'
+				};
+			} catch (e) {
+				// 接口没部署 / 断网：保留旧值，走 autoNotice
+			}
+		},
+
+		/**
+		 * 点近期消息卡「看详情」：
+		 *   能对上已采集的官博博文 → 站内博文详情；
+		 *   否则人工消息配了 url → 打开外链；
+		 *   否则 → 官博消息列表。
+		 */
+		async onNoticeClick() {
+			const nt = this.effectiveNotice;
+			if (!nt) return;
+			try {
+				const wb = await fetchWeiboHome();
+				const post = wb && wb.posts && wb.posts.length
+					? matchPostForNotice(wb.posts, { title: nt.title, dateKey: nt.dateKey, url: nt.url || '' })
+					: null;
+				if (post && post.mid) {
+					uni.navigateTo({
+						url: '/packageA/weibo-detail/weibo-detail?mid=' + encodeURIComponent(post.mid),
+						fail: () => uni.showToast({ title: '博文详情打开失败', icon: 'none' })
+					});
+					return;
+				}
+			} catch (e) { /* 获取失败走下面的兜底 */ }
+			if (nt.url && String(nt.url).indexOf('http') === 0) {
+				openLink(nt.url, { copyTip: '链接已复制，去浏览器打开' });
+				return;
+			}
+			uni.navigateTo({
+				url: '/packageA/weibo/weibo',
+				fail: () => uni.showToast({ title: '官博消息打开失败', icon: 'none' })
+			});
+		},
+
 		loadData() {
 			// 检查多个数据存储位置（和 index.vue、list.vue 一致）
 			const data1 = uni.getStorageSync('arknightsData');
@@ -384,6 +559,9 @@ loadThemeSetting() {
 			if (mode === 'timeline') return '该月没有通行证盒子';
 			if (!this.selectedDate) return '请选择日期查看当天的通行证盒子';
 			const total = this.monthBoxes.length;
+			if (this.noticeByPane.calendar) {
+				return total ? '这一天没有通行证盒子，但有一条官博消息（本月共 ' + total + ' 个盒子）' : '这一天没有通行证盒子，但有一条官博消息';
+			}
 			return total ? '这一天没有通行证盒子，本月共 ' + total + ' 个' : '这一天没有通行证盒子';
 		},
 
@@ -459,6 +637,7 @@ loadThemeSetting() {
 		getBoxTypeText(type) {
 			const map = {
 				'whitelist': '白名单',
+				'sp': 'SP系列',
 				'special': '特别通行',
 				'cooperation': '联动款',
 				'ambience': '音律联觉',
@@ -1189,4 +1368,78 @@ loadThemeSetting() {
 .calendar-split:not(.is-wide) {
     display: block;
 }
+
+/* ===== 近期消息卡（与首页消息卡同源） ===== */
+.cal-notice {
+	margin: 0 0 12rpx;
+	padding: 20rpx 24rpx;
+	border-radius: 20rpx;
+	background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
+	border: 1rpx solid #fed7aa;
+	box-shadow: 0 4rpx 16rpx rgba(234, 88, 12, 0.08);
+}
+.cal-notice-top {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	flex-wrap: wrap;
+}
+.cal-notice-badge {
+	flex: none;
+	padding: 2rpx 14rpx;
+	border-radius: 999rpx;
+	background: #ff6a3d;
+	color: #ffffff;
+	font-size: 20rpx;
+	line-height: 32rpx;
+	font-weight: 700;
+}
+.cal-notice-title {
+	flex: 1;
+	min-width: 0;
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #27272a;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cal-notice-delta {
+	flex: none;
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #71717a;
+}
+.cal-notice-delta.is-hot {
+	color: #ea580c;
+}
+.cal-notice-delta.is-past {
+	color: #a1a1aa;
+}
+.cal-notice-sub {
+	display: block;
+	margin-top: 8rpx;
+	font-size: 24rpx;
+	line-height: 1.55;
+	color: #52525b;
+}
+.cal-notice-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 10rpx;
+}
+.cal-notice-date {
+	font-size: 22rpx;
+	color: #a1a1aa;
+}
+.cal-notice-cta {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #ea580c;
+}
+/* SP 系列类型配色 */
+.dot-sp { background: #8B5CF6; }
+.tag-sp { background: #EDE9FE; color: #6D28D9; }
+
 </style>
