@@ -1,26 +1,56 @@
 <template>
 	<view :class="['wbpage', 'theme-' + themeMode]">
-		<!-- 头部：标题 + 刷新 + 分类 -->
-		<view class="wb-head">
-			<view class="wb-head-row">
-				<view class="wb-head-titles">
-					<text class="wb-title">官博消息</text>
-					<text class="wb-sub">{{ subText }}</text>
+		<!-- 顶部工具条：筛选时间 / 关键字搜索 / 搜索（双列瀑布流卡片风格） -->
+		<view class="wb-toolbar">
+			<view class="wb-toolbar-row">
+				<view class="wb-filter" :class="{ active: timeRange !== 'all' }" @click="toggleTimeMenu">
+					<text class="wb-filter-text">{{ timeLabel }}</text>
+					<view class="wb-filter-caret"></view>
 				</view>
-				<view class="wb-refresh" :class="{ 'is-loading': loading }" @click="refresh(true)">
-					<text class="wb-refresh-text">{{ loading ? '刷新中…' : '刷新' }}</text>
+				<view class="wb-search">
+					<view class="wb-search-icon"></view>
+					<input
+						class="wb-search-input"
+						v-model="keyword"
+						placeholder="请输入关键字"
+						placeholder-class="wb-search-ph"
+						confirm-type="search"
+						@confirm="applySearch"
+					/>
+					<view class="wb-search-clear" v-if="keyword" @click="clearKeyword">
+						<view class="wb-clear-a"></view>
+						<view class="wb-clear-b"></view>
+					</view>
 				</view>
+				<text class="wb-search-btn" @click="applySearch">搜索</text>
 			</view>
-			<view class="wb-tabs">
-				<view
-					v-for="t in tabs"
-					:key="t.key"
-					class="wb-tab"
-					:class="{ active: filter === t.key }"
-					@click="filter = t.key"
-				>
-					<text class="wb-tab-text">{{ t.label }} {{ t.count }}</text>
+
+			<!-- 当前筛选条件（可一键清除） -->
+			<view class="wb-chips" v-if="hasFilter">
+				<view class="wb-chip" v-if="timeRange !== 'all'" @click="selectRange('all')">
+					<text class="wb-chip-t">{{ timeLabel }}</text>
+					<text class="wb-chip-x">×</text>
 				</view>
+				<view class="wb-chip" v-if="appliedKeyword" @click="clearKeyword">
+					<text class="wb-chip-t">“{{ appliedKeyword }}”</text>
+					<text class="wb-chip-x">×</text>
+				</view>
+				<text class="wb-chip-count">共 {{ filtered.length }} 条</text>
+			</view>
+		</view>
+
+		<!-- 时间筛选下拉 -->
+		<view class="wb-mask" v-if="timeMenuOpen" @click="timeMenuOpen = false"></view>
+		<view class="wb-menu" v-if="timeMenuOpen">
+			<view
+				v-for="opt in rangeOptions"
+				:key="opt.value"
+				class="wb-menu-item"
+				:class="{ active: timeRange === opt.value }"
+				@click="selectRange(opt.value)"
+			>
+				<text class="wb-menu-text">{{ opt.label }}</text>
+				<view class="wb-menu-check" v-if="timeRange === opt.value"></view>
 			</view>
 		</view>
 
@@ -33,48 +63,45 @@
 			<text class="wb-state-t">{{ err }}</text>
 			<view class="wb-retry" @click="refresh(true)"><text class="wb-retry-text">重试</text></view>
 		</view>
-		<view class="wb-state" v-else-if="!shown.length">
-			<text class="wb-state-t">{{ filter === 'all' ? '暂无官博消息' : '这个分类下暂时没有博文' }}</text>
-			<text class="wb-state-s" v-if="filter === 'all'">服务端还没收到采集数据：先在微博页装上「微博采集」油猴脚本并填好采集令牌</text>
-			<view class="wb-retry" v-if="filter !== 'all'" @click="filter = 'all'"><text class="wb-retry-text">看全部</text></view>
+		<view class="wb-state" v-else-if="!filtered.length">
+			<text class="wb-state-t">{{ hasFilter ? '没有符合条件的博文' : '暂无官博消息' }}</text>
+			<text class="wb-state-s" v-if="hasFilter">换个关键字，或者放宽时间范围试试</text>
+			<text class="wb-state-s" v-else>服务端还没收到采集数据：先在微博页装上「微博采集」油猴脚本并填好采集令牌</text>
+			<view class="wb-retry" v-if="hasFilter" @click="resetAll"><text class="wb-retry-text">清除筛选</text></view>
+			<view class="wb-retry" v-else @click="refresh(true)"><text class="wb-retry-text">刷新</text></view>
 		</view>
 
-		<!-- 博文列表 -->
-		<view class="wb-list" v-else>
-			<view class="wb-card" v-for="p in shown" :key="p.mid" @click="openDetail(p)">
-				<view class="wb-card-head">
-					<text class="wb-tag tag-top" v-if="p.isTop">置顶</text>
-					<text class="wb-tag tag-new" v-if="p.isNew">上新</text>
-					<text class="wb-target" v-if="p.targetText">{{ p.targetText }}</text>
-					<text class="wb-count" v-if="p.countdown" :class="{ 'is-hot': p.hot }">{{ p.countdown }}</text>
-				</view>
-				<text class="wb-text">{{ p.text }}</text>
-				<scroll-view v-if="p.pics.length" scroll-x class="wb-pics">
-					<image
-						v-for="(u, i) in p.pics"
-						:key="i"
-						class="wb-pic"
-						:src="u"
-						mode="aspectFill"
-						lazy-load
-						@click.stop="previewPic(p, i)"
-					></image>
-				</scroll-view>
-				<view class="wb-foot">
-					<text class="wb-time">{{ p.createdText }}</text>
-					<view class="wb-btn copy" @click.stop="copyLink(p)">
-						<text class="wb-btn-text">复制链接</text>
+		<!-- 双列瀑布流卡片 -->
+		<view class="wb-masonry" v-else>
+			<view class="wb-col" v-for="(col, ci) in columns" :key="ci">
+				<view class="wb-card" v-for="p in col" :key="p.mid" @click="openDetail(p)">
+					<view class="wb-card-head">
+						<text class="wb-card-tag" v-if="p.badge">{{ p.badge }}</text>
+						<text class="wb-card-title">{{ p.cardTitle }}</text>
 					</view>
-					<view class="wb-btn detail" @click.stop="openDetail(p)">
-						<text class="wb-btn-text">看详情</text>
-						<text class="wb-arrow">›</text>
+					<text class="wb-card-desc" v-if="p.desc">{{ p.desc }}</text>
+					<view class="wb-card-meta">
+						<text class="wb-card-date">{{ p.dateText }}</text>
+						<text class="wb-card-count" :class="{ hot: p.hot }" v-if="p.countdown">{{ p.countdown }}</text>
+					</view>
+					<view class="wb-card-cover" v-if="p.cover">
+						<image class="wb-cover-img" :src="p.cover" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
+						<view class="wb-cover-more" v-if="p.pics.length > 1" @click.stop="openDetail(p)">
+							<text class="wb-cover-more-text">共 {{ p.pics.length }} 张</text>
+						</view>
+					</view>
+					<view class="wb-card-foot">
+						<view class="wb-copy" @click.stop="copyLink(p)">
+							<text class="wb-copy-text">复制链接</text>
+						</view>
+						<text class="wb-more">看详情 ›</text>
 					</view>
 				</view>
 			</view>
 		</view>
 
 		<view class="wb-note" v-if="cards.length">
-			<text class="wb-note-text">内容来自服务端采集存档（保留 120 天）。「看详情」在站内查看全文与配图，也可复制链接到微博打开并定位原博。</text>
+			<text class="wb-note-text">内容来自服务端采集存档（保留 120 天）。点击卡片在站内查看全文与配图，或复制链接到微博打开原博。</text>
 		</view>
 	</view>
 </template>
@@ -84,9 +111,90 @@ import {
 	fetchWeiboHome,
 	peekWeiboHome,
 	sortWeiboPosts,
-	formatWeiboTime,
 	countdownOf
 } from "@/utils/weiboHome.js";
+
+function pad2(n) {
+	return n < 10 ? "0" + n : "" + n;
+}
+
+/** 发布时间 → YYYY-MM-DD（列表卡片日期样式） */
+function dateOfPost(p) {
+	let ts = Number(p && p.createdAt) || 0;
+	if (!ts && p && p.targetTime) ts = Number(p.targetTime);
+	if (ts) {
+		const d = new Date(ts);
+		if (!isNaN(d.getTime())) {
+			return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+		}
+	}
+	const label = String((p && p.targetLabel) || "");
+	const m = label.match(/^(\d{4}-\d{1,2}-\d{1,2})/);
+	return m ? m[1] : "";
+}
+
+/**
+ * 把一条博文拆成卡片要的字段：
+ *   cardTitle：优先取 〓标题〓 里的文字（多段用 ｜ 分隔时取最后一段），否则取首句
+ *   desc     ：去掉话题标签与标题后的正文
+ *   badge    ：置顶 / 上新
+ */
+function decoratePost(p, nowMs) {
+	const raw = String((p && p.text) || "").replace(/\r/g, "");
+	const lines = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+	let title = "";
+	let titleIdx = -1;
+	let titleRemain = "";
+
+	for (let i = 0; i < lines.length; i++) {
+		const m = lines[i].match(/〓\s*([^〓]+?)\s*〓/);
+		if (m) {
+			let t = m[1].replace(/\s+/g, " ").trim();
+			const parts = t.split(/[｜|]/).map((x) => x.trim()).filter(Boolean);
+			if (parts.length > 1 && parts[parts.length - 1].length >= 2) t = parts[parts.length - 1];
+			title = t;
+			titleIdx = i;
+			titleRemain = lines[i].replace(/〓\s*[^〓]+?\s*〓/, "").trim();
+			if (/^(上新|开启|公开|预告|资讯|情报)$/.test(titleRemain)) titleRemain = "";
+			break;
+		}
+	}
+
+	if (!title) {
+		for (let i = 0; i < lines.length; i++) {
+			const cleaned = lines[i].replace(/#[^#\s]+#?/g, " ").replace(/\s+/g, " ").trim();
+			if (cleaned.length >= 2) {
+				title = cleaned.length > 22 ? cleaned.slice(0, 22) + "…" : cleaned;
+				titleIdx = i;
+				titleRemain = "";
+				break;
+			}
+		}
+	}
+	if (!title) title = p.isTop ? "置顶博文" : "官博上新";
+
+	const rest = [];
+	if (titleRemain) rest.push(titleRemain);
+	for (let i = 0; i < lines.length; i++) {
+		if (i === titleIdx) continue;
+		const cleaned = lines[i].replace(/#[^#\s]+#?/g, " ").replace(/\s+/g, " ").trim();
+		if (cleaned) rest.push(cleaned);
+	}
+	let desc = rest.join(" ");
+	if (!desc) desc = raw.trim();
+
+	const cd = p.targetTime ? countdownOf(p.targetTime, nowMs) : "";
+	return Object.assign({}, p, {
+		cardTitle: title,
+		desc,
+		badge: p.isTop ? "置顶" : (p.isNew ? "上新" : ""),
+		dateText: dateOfPost(p),
+		countdown: cd,
+		hot: !!(p.targetTime && p.targetTime > nowMs && p.targetTime - nowMs <= 2 * 86400000),
+		cover: (p.pics && p.pics[0]) || "",
+		searchText: (title + " " + desc + " " + raw).toLowerCase()
+	});
+}
 
 export default {
 	data() {
@@ -96,52 +204,69 @@ export default {
 			updatedAt: 0,
 			loading: false,
 			err: "",
-			filter: "all",
+			keyword: "",
+			appliedKeyword: "",
+			timeRange: "all",
+			timeMenuOpen: false,
+			nowTick: Date.now(),
+			rangeOptions: [
+				{ value: "all", label: "全部时间" },
+				{ value: "7", label: "最近 7 天" },
+				{ value: "30", label: "最近 30 天" },
+				{ value: "90", label: "最近 90 天" }
+			],
 			_profile: "https://weibo.com/u/6441489862"
 		};
 	},
 	computed: {
-		subText() {
-			const base = "@明日方舟 官博自动采集";
-			if (!this.updatedAt) return base + " · 暂无采集记录";
-			return base + " · 最近采集 " + formatWeiboTime(this.updatedAt);
+		timeLabel() {
+			const hit = this.rangeOptions.find((o) => o.value === this.timeRange);
+			return hit ? hit.label : "筛选时间";
+		},
+		hasFilter() {
+			return this.timeRange !== "all" || !!this.appliedKeyword;
 		},
 		cards() {
-			const now = Date.now();
-			return this.posts.map((p) => {
-				const cd = p.targetTime ? countdownOf(p.targetTime, now) : "";
-				return Object.assign({}, p, {
-					createdText: formatWeiboTime(p.createdAt),
-					targetText: p.targetLabel || "",
-					countdown: cd,
-					hot: !!(p.targetTime && p.targetTime > now && p.targetTime - now <= 2 * 86400000)
-				});
+			const now = this.nowTick || Date.now();
+			return this.posts.map((p) => decoratePost(p, now));
+		},
+		filtered() {
+			const kw = this.appliedKeyword.trim().toLowerCase();
+			const days = this.timeRange === "all" ? 0 : Number(this.timeRange) || 0;
+			const minTs = days ? Date.now() - days * 86400000 : 0;
+			return this.cards.filter((p) => {
+				if (minTs && !(Number(p.createdAt) >= minTs)) return false;
+				if (kw && p.searchText.indexOf(kw) === -1) return false;
+				return true;
 			});
 		},
-		tabs() {
-			const all = this.cards;
-			return [
-				{ key: "all", label: "全部", count: all.length },
-				{ key: "new", label: "上新", count: all.filter((p) => p.isNew).length },
-				{ key: "top", label: "置顶", count: all.filter((p) => p.isTop).length },
-				{ key: "timed", label: "带时间点", count: all.filter((p) => !!p.targetTime).length }
-			];
-		},
-		shown() {
-			const all = this.cards;
-			if (this.filter === "new") return all.filter((p) => p.isNew);
-			if (this.filter === "top") return all.filter((p) => p.isTop);
-			if (this.filter === "timed") return all.filter((p) => !!p.targetTime);
-			return all;
+		// 简易瀑布流：按估算高度把卡片分到较短的一列，避免两列高低差太大
+		columns() {
+			const cols = [[], []];
+			const h = [0, 0];
+			this.filtered.forEach((p) => {
+				const idx = h[0] <= h[1] ? 0 : 1;
+				cols[idx].push(p);
+				const textH = Math.min((p.desc || "").length, 110) * 1.15;
+				const imgH = p.cover ? 190 : 0;
+				h[idx] += 96 + textH + imgH;
+			});
+			return cols;
 		}
 	},
-	onLoad() {
+	onLoad(options) {
 		this.loadThemeSetting();
+		const q = options && options.q ? decodeURIComponent(String(options.q)) : "";
+		if (q) {
+			this.keyword = q;
+			this.appliedKeyword = q;
+		}
 		this.applyData(peekWeiboHome());
 		this.refresh(false);
 	},
 	onShow() {
 		this.loadThemeSetting();
+		this.nowTick = Date.now();
 		// 从详情页返回 / 后台切回：超过 60 秒顺手拉一次最新
 		if (this._loadedAt && Date.now() - this._loadedAt > 60 * 1000) this.refresh(false);
 	},
@@ -164,6 +289,7 @@ export default {
 			this.posts = sortWeiboPosts(wb.posts);
 			this.updatedAt = Number(wb.updatedAt) || 0;
 			if (wb.profile) this._profile = wb.profile;
+			this.nowTick = Date.now();
 		},
 		async refresh(force) {
 			if (this.loading) return;
@@ -184,6 +310,25 @@ export default {
 			} finally {
 				this.loading = false;
 			}
+		},
+		toggleTimeMenu() {
+			this.timeMenuOpen = !this.timeMenuOpen;
+		},
+		selectRange(val) {
+			this.timeRange = val;
+			this.timeMenuOpen = false;
+		},
+		applySearch() {
+			this.appliedKeyword = String(this.keyword || "").trim();
+		},
+		clearKeyword() {
+			this.keyword = "";
+			this.appliedKeyword = "";
+		},
+		resetAll() {
+			this.timeRange = "all";
+			this.keyword = "";
+			this.appliedKeyword = "";
 		},
 		openDetail(p) {
 			if (!p || !p.mid) return;
@@ -224,30 +369,26 @@ export default {
 	--wb-accent-soft: rgba(232, 69, 44, 0.16);
 	--wb-chip: rgba(255, 255, 255, 0.06);
 	--wb-chip-fg: #b9c1cf;
-	--wb-target-fg: #cfd05a;
-	--wb-target-bg: rgba(207, 208, 90, 0.14);
 	min-height: 100vh;
-	padding: 16px 14px 32px;
+	padding-bottom: 40rpx;
 	box-sizing: border-box;
 	background: var(--wb-bg);
 	color: var(--wb-fg);
 }
 .wbpage.theme-simple,
 .wbpage.theme-light {
-	--wb-bg: #f5f5f5;
+	--wb-bg: #f6f6f7;
 	--wb-fg: #1d2026;
 	--wb-sub: #6b7380;
 	--wb-card: #ffffff;
-	--wb-card-border: rgba(20, 24, 30, 0.07);
-	--wb-card-shadow: 0 2rpx 10rpx rgba(20, 24, 30, 0.05);
+	--wb-card-border: rgba(20, 24, 30, 0.05);
+	--wb-card-shadow: 0 2rpx 12rpx rgba(20, 24, 30, 0.05);
 	--wb-text: #3f4856;
 	--wb-dim: #8a8f99;
 	--wb-accent: #e8452c;
 	--wb-accent-soft: rgba(232, 69, 44, 0.1);
-	--wb-chip: #ececec;
+	--wb-chip: #eeeeef;
 	--wb-chip-fg: #4f5765;
-	--wb-target-fg: #8a6a12;
-	--wb-target-bg: rgba(207, 190, 90, 0.24);
 }
 .wbpage.theme-ak {
 	--wb-bg: #efefec;
@@ -255,12 +396,13 @@ export default {
 	--wb-sub: rgba(27, 29, 31, 0.62);
 	--wb-card: #fdfdfb;
 	--wb-card-border: rgba(27, 29, 31, 0.1);
+	--wb-card-shadow: 0 2rpx 12rpx rgba(27, 29, 31, 0.04);
 	--wb-text: #3a3d3c;
 	--wb-dim: #8d908e;
 	--wb-chip: #e7e7e3;
 	--wb-chip-fg: #50565a;
-	--wb-target-fg: #6d6e12;
-	--wb-target-bg: rgba(207, 208, 90, 0.3);
+	--wb-accent: #f6540e;
+	--wb-accent-soft: rgba(246, 84, 14, 0.1);
 }
 .wbpage.theme-ark {
 	--wb-bg: #131415;
@@ -272,8 +414,8 @@ export default {
 	--wb-dim: #8b8f8c;
 	--wb-chip: #232628;
 	--wb-chip-fg: #c9c8c3;
-	--wb-target-fg: #cfd05a;
-	--wb-target-bg: rgba(207, 208, 90, 0.16);
+	--wb-accent: #f6540e;
+	--wb-accent-soft: rgba(246, 84, 14, 0.16);
 }
 .wbpage.theme-jieyuan {
 	--wb-bg: #faf3e0;
@@ -285,8 +427,8 @@ export default {
 	--wb-dim: #8a7a6a;
 	--wb-chip: rgba(226, 88, 132, 0.08);
 	--wb-chip-fg: #8a6a78;
-	--wb-target-fg: #c0406e;
-	--wb-target-bg: rgba(226, 88, 132, 0.12);
+	--wb-accent: #e25884;
+	--wb-accent-soft: rgba(226, 88, 132, 0.12);
 }
 .wbpage.theme-liquid {
 	--wb-bg: #e5eaf3;
@@ -294,13 +436,13 @@ export default {
 	--wb-sub: #5a6478;
 	--wb-card: #f7f9fc;
 	--wb-card-border: rgba(60, 60, 67, 0.08);
-	--wb-card-shadow: 0 2rpx 10rpx rgba(31, 41, 71, 0.06);
+	--wb-card-shadow: 0 2rpx 12rpx rgba(41, 41, 71, 0.06);
 	--wb-text: #3a4356;
 	--wb-dim: #7b8496;
 	--wb-chip: #e9eef7;
 	--wb-chip-fg: #4a566e;
-	--wb-target-fg: #3d6fd6;
-	--wb-target-bg: rgba(61, 111, 214, 0.12);
+	--wb-accent: #3d6fd6;
+	--wb-accent-soft: rgba(61, 111, 214, 0.12);
 }
 .wbpage.theme-liquidDark {
 	--wb-bg: #101219;
@@ -312,103 +454,232 @@ export default {
 	--wb-dim: #7e8697;
 	--wb-chip: #1f2430;
 	--wb-chip-fg: #9aa2b3;
-	--wb-target-fg: #cfd05a;
-	--wb-target-bg: rgba(207, 208, 90, 0.16);
+	--wb-accent: #6b8ff5;
+	--wb-accent-soft: rgba(107, 143, 245, 0.16);
 }
 
-.wb-head {
-	padding: 4px 4px 12px;
+/* ===== 顶部工具条 ===== */
+.wb-toolbar {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	padding: 18rpx 22rpx 12rpx;
+	background: var(--wb-bg);
 }
-.wb-head-row {
+.wb-toolbar-row {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+}
+.wb-filter {
+	flex: none;
+	display: flex;
+	align-items: center;
+	height: 64rpx;
+	padding: 0 20rpx;
+	border-radius: 14rpx;
+	border: 2rpx solid var(--wb-card-border);
+	background: var(--wb-card);
+	color: var(--wb-sub);
+}
+.wb-filter.active {
+	border-color: var(--wb-accent);
+	color: var(--wb-accent);
+}
+.wb-filter-text {
+	font-size: 24rpx;
+	font-weight: 500;
+	line-height: 1;
+}
+.wb-filter-caret {
+	width: 10rpx;
+	height: 10rpx;
+	border-right: 3rpx solid currentColor;
+	border-bottom: 3rpx solid currentColor;
+	transform: rotate(45deg);
+	margin-left: 8rpx;
+	margin-top: -6rpx;
+}
+.wb-search {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	height: 64rpx;
+	padding: 0 18rpx;
+	border-radius: 999rpx;
+	background: var(--wb-chip);
+}
+.wb-search-icon {
+	flex: none;
+	position: relative;
+	width: 22rpx;
+	height: 22rpx;
+	border: 3rpx solid var(--wb-sub);
+	border-radius: 50%;
+	margin: 0 14rpx 0 4rpx;
+}
+.wb-search-icon::after {
+	content: "";
+	position: absolute;
+	right: -9rpx;
+	bottom: -7rpx;
+	width: 12rpx;
+	height: 3rpx;
+	border-radius: 2rpx;
+	background: var(--wb-sub);
+	transform: rotate(45deg);
+}
+.wb-search-input {
+	flex: 1;
+	min-width: 0;
+	height: 64rpx;
+	font-size: 26rpx;
+	color: var(--wb-fg);
+}
+.wb-search-ph {
+	color: var(--wb-dim);
+	font-size: 26rpx;
+}
+.wb-search-clear {
+	flex: none;
+	width: 36rpx;
+	height: 36rpx;
+	margin-left: 8rpx;
+	position: relative;
+	border-radius: 50%;
+	background: var(--wb-card-border);
+}
+.wb-clear-a,
+.wb-clear-b {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 18rpx;
+	height: 3rpx;
+	border-radius: 2rpx;
+	background: var(--wb-sub);
+}
+.wb-clear-a { transform: translate(-50%, -50%) rotate(45deg); }
+.wb-clear-b { transform: translate(-50%, -50%) rotate(-45deg); }
+.wb-search-btn {
+	flex: none;
+	padding: 8rpx 4rpx;
+	font-size: 27rpx;
+	font-weight: 600;
+	color: var(--wb-accent);
+}
+.wb-chips {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12rpx;
+	margin-top: 14rpx;
+}
+.wb-chip {
+	display: flex;
+	align-items: center;
+	padding: 6rpx 14rpx;
+	border-radius: 999rpx;
+	background: var(--wb-accent-soft);
+}
+.wb-chip-t {
+	font-size: 22rpx;
+	color: var(--wb-accent);
+	font-weight: 600;
+}
+.wb-chip-x {
+	margin-left: 8rpx;
+	font-size: 24rpx;
+	line-height: 1;
+	color: var(--wb-accent);
+	opacity: 0.8;
+}
+.wb-chip-count {
+	font-size: 22rpx;
+	color: var(--wb-dim);
+	margin-left: 4rpx;
+}
+
+/* ===== 时间筛选下拉 ===== */
+.wb-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 35;
+}
+.wb-menu {
+	position: absolute;
+	left: 22rpx;
+	top: 92rpx;
+	z-index: 40;
+	min-width: 240rpx;
+	padding: 10rpx 0;
+	border-radius: 18rpx;
+	background: var(--wb-card);
+	border: 1px solid var(--wb-card-border);
+	box-shadow: 0 10rpx 32rpx rgba(0, 0, 0, 0.14);
+}
+.wb-menu-item {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 24rpx;
+	padding: 20rpx 26rpx;
 }
-.wb-head-titles {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
+.wb-menu-text {
+	font-size: 26rpx;
+	color: var(--wb-text);
 }
-.wb-title {
-	font: 800 21px/1.3 "PingFang SC", system-ui, sans-serif;
-	letter-spacing: -0.01em;
+.wb-menu-item.active .wb-menu-text {
+	color: var(--wb-accent);
+	font-weight: 700;
 }
-.wb-sub {
-	margin-top: 4px;
-	font-size: 12px;
-	color: var(--wb-sub);
-}
-.wb-refresh {
-	flex: none;
-	padding: 6px 14px;
-	border-radius: 999px;
-	background: var(--wb-chip);
-}
-.wb-refresh.is-loading {
-	opacity: 0.6;
-}
-.wb-refresh-text {
-	font-size: 13px;
-	color: var(--wb-chip-fg);
-	font-weight: 600;
-}
-.wb-tabs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-top: 12px;
-}
-.wb-tab {
-	padding: 5px 14px;
-	border-radius: 999px;
-	background: var(--wb-chip);
-}
-.wb-tab.active {
-	background: var(--wb-accent);
-}
-.wb-tab-text {
-	font-size: 12px;
-	color: var(--wb-chip-fg);
-	font-weight: 600;
-}
-.wb-tab.active .wb-tab-text {
-	color: #ffffff;
+.wb-menu-check {
+	width: 22rpx;
+	height: 12rpx;
+	border-left: 4rpx solid var(--wb-accent);
+	border-bottom: 4rpx solid var(--wb-accent);
+	transform: rotate(-45deg);
+	margin-top: -4rpx;
 }
 
+/* ===== 状态 ===== */
 .wb-state {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 10px;
-	padding: 48px 20px;
+	gap: 14rpx;
+	padding: 120rpx 40rpx;
 	text-align: center;
 }
 .wb-state-t {
-	font-size: 14px;
+	font-size: 28rpx;
 	color: var(--wb-sub);
 }
 .wb-state-s {
-	font-size: 12px;
+	font-size: 23rpx;
 	color: var(--wb-dim);
 	line-height: 1.6;
 }
 .wb-retry {
-	margin-top: 4px;
-	padding: 6px 20px;
-	border-radius: 999px;
+	margin-top: 8rpx;
+	padding: 12rpx 40rpx;
+	border-radius: 999rpx;
 	background: var(--wb-accent);
 }
 .wb-retry-text {
-	font-size: 13px;
+	font-size: 26rpx;
 	color: #ffffff;
 	font-weight: 600;
 }
 .wb-spinner {
-	width: 24px;
-	height: 24px;
+	width: 44rpx;
+	height: 44rpx;
 	border-radius: 50%;
-	border: 3px solid var(--wb-chip);
+	border: 5rpx solid var(--wb-chip);
 	border-top-color: var(--wb-accent);
 	animation: wb-spin 0.9s linear infinite;
 }
@@ -416,117 +687,137 @@ export default {
 	to { transform: rotate(360deg); }
 }
 
-.wb-list {
+/* ===== 双列瀑布流卡片 ===== */
+.wb-masonry {
+	display: flex;
+	align-items: flex-start;
+	gap: 18rpx;
+	padding: 6rpx 22rpx 0;
+}
+.wb-col {
+	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 18rpx;
 }
 .wb-card {
-	padding: 14px;
-	border-radius: 14px;
+	padding: 22rpx;
+	border-radius: 20rpx;
 	background: var(--wb-card);
 	border: 1px solid var(--wb-card-border);
 	box-shadow: var(--wb-card-shadow);
+	box-sizing: border-box;
 }
 .wb-card-head {
 	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin-bottom: 8px;
+	align-items: flex-start;
+	gap: 10rpx;
 }
-.wb-tag {
-	padding: 1px 9px;
-	border-radius: 999px;
-	font-size: 11px;
-	line-height: 19px;
-	color: #ffffff;
-	font-weight: 600;
-}
-.tag-top { background: #303133; }
-.tag-new { background: var(--wb-accent); }
-.wb-target {
-	padding: 1px 7px;
-	border-radius: 5px;
-	font-size: 11px;
-	line-height: 19px;
-	color: var(--wb-target-fg);
-	background: var(--wb-target-bg);
-}
-.wb-count {
-	font-size: 11px;
-	line-height: 19px;
-	color: var(--wb-sub);
-}
-.wb-count.is-hot {
+.wb-card-tag {
+	flex: none;
+	margin-top: 4rpx;
+	padding: 2rpx 12rpx;
+	border-radius: 8rpx;
+	background: var(--wb-accent-soft);
 	color: var(--wb-accent);
+	font-size: 20rpx;
+	line-height: 32rpx;
 	font-weight: 700;
 }
-.wb-text {
-	display: block;
-	font-size: 14px;
-	line-height: 1.68;
-	color: var(--wb-text);
+.wb-card-title {
+	flex: 1;
+	min-width: 0;
+	font-size: 29rpx;
+	line-height: 1.45;
+	font-weight: 700;
+	color: var(--wb-fg);
+	word-break: break-word;
+}
+.wb-card-desc {
+	display: -webkit-box;
+	margin-top: 10rpx;
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: var(--wb-sub);
+	-webkit-line-clamp: 4;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
-.wb-pics {
-	white-space: nowrap;
-	margin-top: 10px;
-}
-.wb-pic {
-	display: inline-block;
-	width: 96px;
-	height: 96px;
-	border-radius: 8px;
-	margin-right: 6px;
-	background: var(--wb-chip);
-}
-.wb-foot {
+.wb-card-meta {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	margin-top: 12px;
+	justify-content: space-between;
+	gap: 10rpx;
+	margin-top: 12rpx;
 }
-.wb-time {
-	margin-right: auto;
-	font-size: 11px;
+.wb-card-date {
+	font-size: 22rpx;
 	color: var(--wb-dim);
 }
-.wb-btn {
-	display: flex;
-	align-items: center;
-	gap: 2px;
-	padding: 5px 12px;
-	border-radius: 999px;
+.wb-card-count {
+	flex: none;
+	font-size: 21rpx;
+	font-weight: 600;
+	color: var(--wb-sub);
 }
-.wb-btn.copy {
+.wb-card-count.hot {
+	color: var(--wb-accent);
+}
+.wb-card-cover {
+	position: relative;
+	margin-top: 16rpx;
+	border-radius: 14rpx;
+	overflow: hidden;
 	background: var(--wb-chip);
 }
-.wb-btn.copy .wb-btn-text {
+.wb-cover-img {
+	display: block;
+	width: 100%;
+}
+.wb-cover-more {
+	position: absolute;
+	right: 12rpx;
+	bottom: 12rpx;
+	padding: 4rpx 16rpx;
+	border-radius: 999rpx;
+	background: rgba(0, 0, 0, 0.55);
+}
+.wb-cover-more-text {
+	font-size: 20rpx;
+	color: #ffffff;
+	line-height: 1.4;
+}
+.wb-card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	margin-top: 16rpx;
+	padding-top: 14rpx;
+	border-top: 1px solid var(--wb-card-border);
+}
+.wb-copy {
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
+	background: var(--wb-chip);
+}
+.wb-copy-text {
+	font-size: 21rpx;
 	color: var(--wb-chip-fg);
 }
-.wb-btn.detail {
-	background: var(--wb-accent-soft);
-}
-.wb-btn.detail .wb-btn-text,
-.wb-btn.detail .wb-arrow {
-	color: var(--wb-accent);
+.wb-more {
+	font-size: 23rpx;
 	font-weight: 700;
-}
-.wb-btn-text {
-	font-size: 12px;
-}
-.wb-arrow {
-	font-size: 15px;
-	line-height: 1;
-	margin-left: 2px;
+	color: var(--wb-accent);
 }
 .wb-note {
-	padding: 16px 6px 4px;
+	padding: 24rpx 28rpx 0;
 }
 .wb-note-text {
-	font-size: 11px;
+	font-size: 21rpx;
 	line-height: 1.6;
 	color: var(--wb-dim);
 }

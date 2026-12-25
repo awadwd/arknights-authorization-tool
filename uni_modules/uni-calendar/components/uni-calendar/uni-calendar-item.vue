@@ -145,8 +145,8 @@
 
 	/* 有类型标签时的文字色 */
 	.uni-calendar-item--extra {
-		color: var(--uc-dot, #e43d33);
-		font-weight: 600;
+		color: var(--uc-extra, var(--uc-dot, #e43d33));
+		font-weight: 500;
 	}
 
 	/* 今天 */

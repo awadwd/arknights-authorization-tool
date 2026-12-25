@@ -455,8 +455,9 @@ loadThemeSetting() {
 				openLink(nt.url, { copyTip: '链接已复制，去浏览器打开' });
 				return;
 			}
+			const q = nt.title ? '?q=' + encodeURIComponent(nt.title) : '';
 			uni.navigateTo({
-				url: '/packageA/weibo/weibo',
+				url: '/packageA/weibo/weibo' + q,
 				fail: () => uni.showToast({ title: '官博消息打开失败', icon: 'none' })
 			});
 		},
@@ -1274,6 +1275,8 @@ loadThemeSetting() {
     --uc-on-primary: #ffffff;
     --uc-today-bg: var(--cal-today-bg, rgba(255, 107, 53, 0.12));
     --uc-dot: var(--cal-dot, #FF6B35);
+    /* 日期下方文字标签（如「消息」）用弱色，只让上方圆点点题，避免和「今日」抢色 */
+    --uc-extra: var(--cal-sub, #999);
     --uc-disabled: var(--cal-disabled, #c8c9cc);
     --uc-hover-bg: var(--cal-switch-bg, #f2f3f5);
     --uc-watermark: var(--cal-border, #ededed);
@@ -1369,74 +1372,87 @@ loadThemeSetting() {
     display: block;
 }
 
-/* ===== 近期消息卡（与首页消息卡同源） ===== */
+/* ===== 近期消息卡（与首页消息卡同源；样式对齐站点卡片，不再用整块橙色横幅） ===== */
 .cal-notice {
-	margin: 0 0 12rpx;
-	padding: 20rpx 24rpx;
-	border-radius: 20rpx;
-	background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
-	border: 1rpx solid #fed7aa;
-	box-shadow: 0 4rpx 16rpx rgba(234, 88, 12, 0.08);
+	position: relative;
+	margin: 0 0 16rpx;
+	padding: 22rpx 24rpx 20rpx 28rpx;
+	border-radius: 16rpx;
+	background: var(--cal-card-bg, #fff);
+	border: 1px solid var(--cal-border, #f0f0f0);
+	box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+	overflow: hidden;
+}
+.cal-notice::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 24rpx;
+	bottom: 24rpx;
+	width: 6rpx;
+	border-radius: 0 6rpx 6rpx 0;
+	background: var(--cal-accent, #FF6B35);
 }
 .cal-notice-top {
 	display: flex;
 	align-items: center;
-	gap: 10rpx;
-	flex-wrap: wrap;
+	gap: 12rpx;
 }
 .cal-notice-badge {
 	flex: none;
 	padding: 2rpx 14rpx;
-	border-radius: 999rpx;
-	background: #ff6a3d;
-	color: #ffffff;
+	border-radius: 8rpx;
+	background: var(--cal-today-bg, rgba(255, 107, 53, 0.12));
+	color: var(--cal-accent, #FF6B35);
 	font-size: 20rpx;
-	line-height: 32rpx;
+	line-height: 34rpx;
 	font-weight: 700;
 }
 .cal-notice-title {
 	flex: 1;
 	min-width: 0;
-	font-size: 30rpx;
+	font-size: 28rpx;
 	font-weight: 700;
-	color: #27272a;
+	color: var(--cal-text, #333);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .cal-notice-delta {
 	flex: none;
-	font-size: 24rpx;
-	font-weight: 700;
-	color: #71717a;
+	font-size: 23rpx;
+	font-weight: 600;
+	color: var(--cal-sub, #999);
 }
 .cal-notice-delta.is-hot {
-	color: #ea580c;
+	color: var(--cal-accent, #FF6B35);
 }
 .cal-notice-delta.is-past {
-	color: #a1a1aa;
+	color: var(--cal-disabled, #c8c9cc);
 }
 .cal-notice-sub {
 	display: block;
 	margin-top: 8rpx;
 	font-size: 24rpx;
 	line-height: 1.55;
-	color: #52525b;
+	color: var(--cal-sub, #999);
 }
 .cal-notice-foot {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-top: 10rpx;
+	margin-top: 14rpx;
+	padding-top: 14rpx;
+	border-top: 1px solid var(--cal-border, #f0f0f0);
 }
 .cal-notice-date {
-	font-size: 22rpx;
-	color: #a1a1aa;
+	font-size: 21rpx;
+	color: var(--cal-sub, #999);
 }
 .cal-notice-cta {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #ea580c;
+	color: var(--cal-accent, #FF6B35);
 }
 /* SP 系列类型配色 */
 .dot-sp { background: #8B5CF6; }
