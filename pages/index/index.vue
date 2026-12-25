@@ -199,24 +199,6 @@
 		</view>
 
 		</view>
-		<!-- 微博【上新】/置顶博文：服务端存档优先，图/文/看详情（跳微博并定位到该博文） -->
-		<view class="wb-posts" v-if="mShow('recent') && weiboPosts.length">
-			<view class="wb-post" v-for="p in weiboPosts" :key="p.mid" @click="onWeiboPostClick(p)">
-				<view class="wb-post-head">
-					<text class="wb-post-tag">{{ p.isTop ? '置顶' : '上新' }}</text>
-					<text class="wb-post-time">{{ p.targetLabel || formatWeiboTime(p.createdAt) }}</text>
-				</view>
-				<text class="wb-post-text">{{ p.text }}</text>
-				<scroll-view v-if="p.pics && p.pics.length" scroll-x class="wb-pics">
-					<image v-for="(u, ui) in p.pics" :key="ui" class="wb-pic" :src="u" mode="aspectFill" @click.stop="previewWeiboPic(p, ui)"></image>
-				</scroll-view>
-				<view class="wb-post-foot">
-					<text class="wb-copy-btn" @click.stop="copyWeiboLink(p)">复制链接</text>
-					<text class="wb-detail-btn">看详情</text>
-					<text class="wb-detail-arrow">›</text>
-				</view>
-			</view>
-		</view>
 		<!-- 工具箱功能区域 -->
 		<view :class="['tools-section', 'layout-' + homeLayout]" :style="{ order: fixedOrder('tools') }">
 			<view class="tools-header">
@@ -564,7 +546,7 @@ import { fireMarketPriceUpdate } from "@/utils/notify.js";
 import { parsePrefCode, applyPrefCode, codeHash } from "@/utils/prefBackup.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
-import { fetchWeiboHome, pickShowcasePosts, matchPostForNotice } from "@/utils/weiboHome.js";
+import { fetchWeiboHome, matchPostForNotice } from "@/utils/weiboHome.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { onUpdateReady, applyUpdate, consumePrompt, checkUpdate } from "@/utils/mpUpdate.js";
 import { checkAppVersion, alreadyPrompted, markPrompted } from "@/utils/appVersion.js";
@@ -662,8 +644,6 @@ export default {
       moreNoticeId: "",
       // 公告ID，用于跳转详情
       carouselImages: [],
-      // 服务端存档的微博博文（仅保留【上新】/置顶，首页展示）
-      weiboPosts: [],
       // 服务端存档的全部官博博文（近期消息卡「看详情」匹配博文 / 跳博文详情用）
       weiboAllPosts: [],
       // 轮播图图片列表
@@ -1429,7 +1409,6 @@ export default {
         const wb = await fetchWeiboHome();
         if (wb) {
           this.weiboAllPosts = wb.posts || [];
-          this.weiboPosts = pickShowcasePosts(wb.posts, 3);
         }
         if (wb && wb.carousel && wb.carousel.length) {
           this.carouselImages = wb.carousel.map((item) => ({
@@ -1503,20 +1482,6 @@ export default {
       }
     },
     // ===== 微博博文相关 =====
-    formatWeiboTime(ts) {
-      const n = Number(ts) || 0;
-      if (!n) return "";
-      const d = new Date(n);
-      const now = new Date();
-      const pad = (x) => (x < 10 ? "0" + x : "" + x);
-      const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
-      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return "今天 " + hm;
-      return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
-    },
-    onWeiboPostClick(p) {
-      if (!p) return;
-      this.openWeiboPostDetail(p.mid || p.mblogid || "");
-    },
     // 站内「博文详情」页：服务端采集的正文/配图都在里面，可复制链接/跳微博
     openWeiboPostDetail(mid) {
       const id = String(mid || "");
@@ -1525,19 +1490,6 @@ export default {
         url: "/packageA/weibo-detail/weibo-detail?mid=" + encodeURIComponent(id),
         fail: () => uni.showToast({ title: "博文详情打开失败，请稍后再试", icon: "none" })
       });
-    },
-    copyWeiboLink(p) {
-      const link = (p && p.link) || "";
-      if (!link) return;
-      uni.setClipboardData({
-        data: link,
-        success: () => uni.showToast({ title: "博文链接已复制", icon: "none", duration: 1800 })
-      });
-    },
-    previewWeiboPic(p, idx) {
-      const urls = (p && p.pics) || [];
-      if (!urls.length) return;
-      uni.previewImage({ current: urls[idx] || urls[0], urls });
     },
     // 首图渲染出来 → 撤掉骨架（只认第一张：后面的图晚到不影响首屏）
     onCarouselImageLoad(index) {
@@ -2692,7 +2644,7 @@ export default {
     },
 
     /** 近期消息卡：能对应上官博博文 → 站内博文详情；活动行→跨小程序；外链→浏览器；其余→日历 */
-    onHomeNoticeClick(n) {
+    async onHomeNoticeClick(n) {
       if (!n) return;
       if (n.action === "activity") {
         this.onActivityBannerClick();
@@ -2700,8 +2652,20 @@ export default {
       }
       // 「看详情」统一先找已采集的博文：即便 homeNotices 算的时候博文还没拉到，这里再兜一次
       let mid = n.mid || "";
-      if (!mid && this.weiboAllPosts && this.weiboAllPosts.length) {
-        const post = matchPostForNotice(this.weiboAllPosts, {
+      let posts = this.weiboAllPosts || [];
+      // 点得快、首页博文还没回来时，等一次拉取（最多 3.5 秒）再判断，
+      // 避免明明有对应博文却因为空数组落到外链/日历
+      if (!mid && !posts.length) {
+        try {
+          const wb = await fetchWeiboHome();
+          if (wb && wb.posts && wb.posts.length) {
+            posts = wb.posts;
+            this.weiboAllPosts = wb.posts;
+          }
+        } catch (e) {}
+      }
+      if (!mid && posts.length) {
+        const post = matchPostForNotice(posts, {
           title: n.title,
           dateKey: n.dateKey || "",
           url: n.url || ""
@@ -3249,7 +3213,7 @@ export default {
           icon: "/static/weibo-tool.png",
           url: "/packageA/weibo/weibo",
           visible: true,
-          order: 8.6,
+          order: 6.4,
           showNew: true
         },
         {
@@ -5638,79 +5602,5 @@ to {
 	top: 0;
 	bottom: 0;
 	border-radius: 20rpx;
-}
-/* ===== 首页 · 微博【上新】/置顶博文卡片 ===== */
-.wb-posts {
-	margin-top: 20rpx;
-	padding: 0 4rpx;
-}
-.wb-post {
-	background: #ffffff;
-	border: 1rpx solid #e4e4e7;
-	border-radius: 20rpx;
-	padding: 24rpx 26rpx;
-	margin-bottom: 18rpx;
-	box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
-}
-.wb-post-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin-bottom: 12rpx;
-}
-.wb-post-tag {
-	font-size: 22rpx;
-	color: #ffffff;
-	background: #ef4444;
-	padding: 4rpx 14rpx;
-	border-radius: 999rpx;
-}
-.wb-post-time {
-	font-size: 22rpx;
-	color: #a1a1aa;
-}
-.wb-post-text {
-	display: block;
-	font-size: 28rpx;
-	line-height: 1.65;
-	color: #27272a;
-	white-space: pre-wrap;
-	word-break: break-all;
-}
-.wb-pics {
-	white-space: nowrap;
-	margin-top: 16rpx;
-}
-.wb-pic {
-	display: inline-block;
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 14rpx;
-	margin-right: 12rpx;
-	background: #f4f4f5;
-}
-.wb-post-foot {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	margin-top: 14rpx;
-}
-.wb-copy-btn {
-	font-size: 24rpx;
-	color: #71717a;
-	margin-right: auto;
-	padding: 4rpx 16rpx;
-	border: 1rpx solid #e4e4e7;
-	border-radius: 999rpx;
-}
-.wb-detail-btn {
-	font-size: 26rpx;
-	color: #ef4444;
-	font-weight: 600;
-}
-.wb-detail-arrow {
-	font-size: 30rpx;
-	color: #ef4444;
-	margin-left: 6rpx;
 }
 </style>
