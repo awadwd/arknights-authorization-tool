@@ -2,7 +2,7 @@
 	<view class="container">
 		<!-- 头部盒号信息 -->
 		<view class="header">
-			<text class="box-title">白名单凭证 {{ boxId }}</text>
+			<text class="box-title">{{ boxTitle }}</text>
 		</view>
 
 		<!-- 资料信息区域 -->
@@ -110,7 +110,7 @@
 			});
 			
 			uni.setNavigationBarTitle({
-				title: `终末地白名单凭证 ${this.boxId} 盒号信息`,
+				title: `${this.boxTitle} 盒号信息`,
 			});
 		},
 		
@@ -122,7 +122,7 @@
 		  
 		onShareAppMessage() {
 			return {
-				title: `终末地白名单凭证 ${this.boxId} 盒号信息`,
+				title: `${this.boxTitle} 盒号信息`,
 				path: `/pages/box_info/box_info?boxId=${this.boxId}`,
 				imageUrl: ''
 			}
@@ -130,11 +130,20 @@
 		
 		onShareTimeline() {
 			return {
-				title: `终末地白名单凭证 ${this.boxId} 盒号信息`,
+				title: `${this.boxTitle} 盒号信息`,
 				imageUrl: ''
 			}
 		},
 		
+		computed: {
+			boxTitle() {
+				const id = String(this.boxId || '');
+				if (!id) return '白名单凭证';
+				if (id.indexOf('管理员凭证') === 0) return id;
+				if (id.indexOf('SP') !== -1) return id + '系列';
+				return '白名单凭证 ' + id;
+			}
+		},
 		methods: {
 			// 跳转到反馈问卷
 			gotoFeedback() {
@@ -324,7 +333,7 @@
 			loadDataFromNetwork() {
 				return new Promise((resolve, reject) => {
 					// 获取数据URL
-					const dataUrl = uni.getStorageSync('ae_dataUrl') || 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+					const dataUrl = uni.getStorageSync('ae_dataUrl') || 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
 					
 					console.log('从网络加载数据，URL:', dataUrl);
 					

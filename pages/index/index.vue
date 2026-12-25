@@ -199,6 +199,23 @@
 		</view>
 
 		</view>
+		<!-- 微博【上新】/置顶博文：服务端存档优先，图/文/看详情（跳微博并定位到该博文） -->
+		<view class="wb-posts" v-if="mShow('recent') && weiboPosts.length">
+			<view class="wb-post" v-for="p in weiboPosts" :key="p.mid" @click="onWeiboPostClick(p)">
+				<view class="wb-post-head">
+					<text class="wb-post-tag">{{ p.isTop ? '置顶' : '上新' }}</text>
+					<text class="wb-post-time">{{ p.targetLabel || formatWeiboTime(p.createdAt) }}</text>
+				</view>
+				<text class="wb-post-text">{{ p.text }}</text>
+				<scroll-view v-if="p.pics && p.pics.length" scroll-x class="wb-pics">
+					<image v-for="(u, ui) in p.pics" :key="ui" class="wb-pic" :src="u" mode="aspectFill" @click.stop="previewWeiboPic(p, ui)"></image>
+				</scroll-view>
+				<view class="wb-post-foot">
+					<text class="wb-detail-btn">看详情</text>
+					<text class="wb-detail-arrow">›</text>
+				</view>
+			</view>
+		</view>
 		<!-- 工具箱功能区域 -->
 		<view :class="['tools-section', 'layout-' + homeLayout]" :style="{ order: fixedOrder('tools') }">
 			<view class="tools-header">
@@ -546,6 +563,7 @@ import { fireMarketPriceUpdate } from "@/utils/notify.js";
 import { parsePrefCode, applyPrefCode, codeHash } from "@/utils/prefBackup.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
+import { fetchWeiboHome, pickShowcasePosts } from "@/utils/weiboHome.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { onUpdateReady, applyUpdate, consumePrompt, checkUpdate } from "@/utils/mpUpdate.js";
 import { checkAppVersion, alreadyPrompted, markPrompted } from "@/utils/appVersion.js";
@@ -643,6 +661,8 @@ export default {
       moreNoticeId: "",
       // 公告ID，用于跳转详情
       carouselImages: [],
+      // 服务端存档的微博博文（仅保留【上新】/置顶，首页展示）
+      weiboPosts: [],
       // 轮播图图片列表
       // 首屏骨架开关：公告正文 / 首张 banner 还没真正画出来之前先占位。
       // 置位只在这里和 finishBannerLoading() 里发生，别在模板里算。
@@ -1220,6 +1240,13 @@ export default {
     },
     // 把开关结果落成工具箱卡片（纯本地渲染，无网络）
     applyPrtsToolEntry(enabled) {
+      // #ifdef MP-TOUTIAO
+      // 抖音小程序不支持 PRTS帮查 / 前往元宝小程序帮查，确保该入口不留在工具箱
+      if (this.toolsConfig.some((item) => item.id === "questionnaire")) {
+        this.toolsConfig = this.toolsConfig.filter((item) => item.id !== "questionnaire");
+      }
+      return;
+      // #endif
       const index = this.toolsConfig.findIndex((item) => item.id === "questionnaire");
       if (index !== -1) {
         const tool = this.toolsConfig[index];
@@ -1386,8 +1413,54 @@ export default {
     toggleNoticeExpand() {
       this.noticeExpanded = !this.noticeExpanded;
     },
-    // 获取轮播图数据（从知晓云 choearth_notice 表）
+    // 获取轮播图数据：优先服务端存档（微博采集），超时/报错/空数据再回退原链路
+    // （知晓云 choearth_notice 表，由同步脚本定期从微博写入）
     async fetchCarouselImages() {
+      // ① 服务端存档优先
+      try {
+        const wb = await fetchWeiboHome();
+        if (wb && wb.carousel && wb.carousel.length) {
+          this.carouselImages = wb.carousel.map((item) => ({
+            imageUrl: item.imageUrl || "",
+            linkUrl: item.linkUrl || wb.profile || "",
+            title: item.title || "",
+            id: item.id || "",
+            localSrc: ""
+          }));
+          this.weiboPosts = pickShowcasePosts(wb.posts, 3);
+          this.localizeCarouselImages();
+          this.armBannerFallback();
+          return;
+        }
+      } catch (e) { /* 服务端不可用：走下面的回退链路 */ }
+      // ② 回退：直链微博 getFocusPic（H5 / App 网络可达时；小程序域名白名单通常拦掉，失败即下一步）
+      try {
+        const direct = await new Promise((resolve) => {
+          uni.request({
+            url: "https://weibo.com/ajax/profile/getFocusPic?uid=6441489862",
+            method: "GET",
+            timeout: 2500,
+            success: (r) => resolve(r && r.data ? r.data : null),
+            fail: () => resolve(null)
+          });
+        });
+        const pics = direct && direct.data && (direct.data.pics || direct.data.list);
+        if (Array.isArray(pics) && pics.length) {
+          const images = pics.slice(0, 10).map((pic, i) => {
+            const pid = pic.pid || pic.mid || ("idx" + i);
+            const raw = pic.url || (pic.large && pic.large.url) || "";
+            const imageUrl = raw ? raw.replace(/\/(thumb\d+|orj\d+|mw\d+|small|bmiddle)\//, "/large/") : (pid ? "https://wx1.sinaimg.cn/large/" + pid + ".jpg" : "");
+            return { imageUrl, linkUrl: "https://weibo.com/u/6441489862", title: pic.title || "", id: "wb-" + pid, localSrc: "" };
+          }).filter((x) => x.imageUrl);
+          if (images.length) {
+            this.carouselImages = images;
+            this.localizeCarouselImages();
+            this.armBannerFallback();
+            return;
+          }
+        }
+      } catch (e) { /* 直链不可用，继续走知晓云 */ }
+      // ③ 兜底：知晓云 choearth_notice（原逻辑，同步脚本定期从微博写入）
       try {
         const res = await this.knowCloudRequest("choearth_notice", {
           data: { limit: 10, offset: 0 }
@@ -1417,6 +1490,26 @@ export default {
         this.carouselImages = [];
         this.finishBannerLoading();
       }
+    },
+    // ===== 微博博文相关 =====
+    formatWeiboTime(ts) {
+      const n = Number(ts) || 0;
+      if (!n) return "";
+      const d = new Date(n);
+      const now = new Date();
+      const pad = (x) => (x < 10 ? "0" + x : "" + x);
+      const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return "今天 " + hm;
+      return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
+    },
+    onWeiboPostClick(p) {
+      if (!p || !p.link) return;
+      openLink(p.link, { copyTip: "博文链接已复制，去微博打开即可定位到该条博文" });
+    },
+    previewWeiboPic(p, idx) {
+      const urls = (p && p.pics) || [];
+      if (!urls.length) return;
+      uni.previewImage({ current: urls[idx] || urls[0], urls });
     },
     // 首图渲染出来 → 撤掉骨架（只认第一张：后面的图晚到不影响首屏）
     onCarouselImageLoad(index) {
@@ -3013,7 +3106,7 @@ export default {
     },
     // 初始化默认工具箱配置
     initDefaultToolsConfig(forceReset = false) {
-      const defaultTools = [
+      let defaultTools = [
         {
           id: "search",
           name: "通行证查询",
@@ -3190,6 +3283,11 @@ export default {
           specialAction: "update"
         }
       ];
+      // #ifdef MP-TOUTIAO
+      // 抖音小程序暂不支持 PRTS帮查 与 前往元宝小程序帮查，首页完全隐藏该入口
+      // （连编辑/管理列表里也不出现，缓存里的旧配置也会在合并前被移除）
+      defaultTools = defaultTools.filter((tool) => tool.id !== "questionnaire");
+      // #endif
       // 极简模式下默认留在一级菜单的核心功能
       const DEFAULT_PINNED_IDS = ["search", "list", "setting"];
       defaultTools.forEach((tool) => {
@@ -5486,5 +5584,71 @@ to {
 	top: 0;
 	bottom: 0;
 	border-radius: 20rpx;
+}
+/* ===== 首页 · 微博【上新】/置顶博文卡片 ===== */
+.wb-posts {
+	margin-top: 20rpx;
+	padding: 0 4rpx;
+}
+.wb-post {
+	background: #ffffff;
+	border: 1rpx solid #e4e4e7;
+	border-radius: 20rpx;
+	padding: 24rpx 26rpx;
+	margin-bottom: 18rpx;
+	box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+}
+.wb-post-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 12rpx;
+}
+.wb-post-tag {
+	font-size: 22rpx;
+	color: #ffffff;
+	background: #ef4444;
+	padding: 4rpx 14rpx;
+	border-radius: 999rpx;
+}
+.wb-post-time {
+	font-size: 22rpx;
+	color: #a1a1aa;
+}
+.wb-post-text {
+	display: block;
+	font-size: 28rpx;
+	line-height: 1.65;
+	color: #27272a;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+.wb-pics {
+	white-space: nowrap;
+	margin-top: 16rpx;
+}
+.wb-pic {
+	display: inline-block;
+	width: 200rpx;
+	height: 200rpx;
+	border-radius: 14rpx;
+	margin-right: 12rpx;
+	background: #f4f4f5;
+}
+.wb-post-foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	margin-top: 14rpx;
+}
+.wb-detail-btn {
+	font-size: 26rpx;
+	color: #ef4444;
+	font-weight: 600;
+}
+.wb-detail-arrow {
+	font-size: 30rpx;
+	color: #ef4444;
+	margin-left: 6rpx;
 }
 </style>

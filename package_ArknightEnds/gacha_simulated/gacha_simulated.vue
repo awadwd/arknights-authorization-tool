@@ -420,6 +420,7 @@ export default {
       typeOptions: [
         { label: '全部盒类型', value: 'all' },
         { label: '常规款', value: 'normal' },
+        { label: 'SP系列款', value: 'sp' },
         // { label: '白名单凭证', value: 'whitelist' },
         // { label: '联动款', value: 'cooperation' },
         // { label: '音律联觉通行证', value: 'ambience' }
@@ -514,10 +515,10 @@ export default {
     superMixDraws() { return this.gachaHistory.filter(r => r.isSuperMixPool).length; },
     normalDraws() { return this.gachaHistory.filter(r => !r.isSuperMixPool).length; },
     qualifiedDraws() {
-      return this.gachaHistory.filter(r => !['ambience','special','whitelist'].includes(r.boxType)).length;
+      return this.gachaHistory.filter(r => !['ambience','special','whitelist','sp'].includes(r.boxType)).length;
     },
     qualifiedHotDraws() {
-      return this.gachaHistory.filter(r => !['ambience','special','whitelist'].includes(r.boxType) && r.character.hotcharacter).length;
+      return this.gachaHistory.filter(r => !['ambience','special','whitelist','sp'].includes(r.boxType) && r.character.hotcharacter).length;
     },
     hotDrawsRate() { return this.totalDraws ? ((this.hotDraws / this.totalDraws) * 100).toFixed(2) : 0; },
     luckRatio() { return this.qualifiedDraws ? ((this.qualifiedHotDraws / this.qualifiedDraws) * 100).toFixed(2) : 0; },
@@ -626,7 +627,7 @@ export default {
     
     // 判断记录是否不计入统计
     isExcludedFromStats(record) {
-      return ['ambience', 'special', 'whitelist'].includes(record.boxType);
+      return ['ambience', 'special', 'whitelist', 'sp'].includes(record.boxType);
     },
 
     // 加载本地数据
@@ -687,13 +688,13 @@ export default {
         },
         () => {
           // #ifdef H5
-          return 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+          return 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
           // #else
-          return 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+          return 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
           // #endif
         },
-        () => 'https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data@main/Box_Id.json',
-        () => 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
+        () => 'https://cdn.jsdelivr.net/gh/awadwd/arknights-authorization-data-end@main/Box_Id.json',
+        () => 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json',
       ];
       let success = false;
       for (const getUrl of sourceUrls) {
@@ -1133,6 +1134,7 @@ export default {
     getBoxTypeText(boxType) {
       const typeMap = {
         // 'whitelist': '白名单凭证',
+        'sp': 'SP系列款',
         'special': '特别通行认证',
         // 'cooperation': '联动款',
         // 'ambience': '音律联觉通行证',

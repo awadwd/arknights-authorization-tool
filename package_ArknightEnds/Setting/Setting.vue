@@ -435,6 +435,7 @@
 </template>
 
 <script>
+	import { endUrlOf } from "../utils/endfieldData.js";
 import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 	// 知晓云配置 - 使用ClientID认证
 	const KNOW_CLOUD_CONFIG = {
@@ -456,7 +457,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 		},
 		github: {
 			name: 'GitHub源',
-			characterUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
+			characterUrl: 'https://raw.githubusercontent.com/awadwd/ArknightsAuthenticationAssistant/refs/heads/main/resource/Box_Id.json',
 			warning: '仅支持基础角色数据，可能无法显示分盒信息、市价、头像及热度标记'
 		},
 		local: {
@@ -470,10 +471,10 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 	};
 	
 	// 固定搜索词数据URL（备用）
-	const FIXED_SEARCH_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json';
+	const FIXED_SEARCH_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/searchWord.json';
 	
 	// 备用预测数据URL（仅当知晓云查询失败时使用）
-	//const FALLBACK_GUESS_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/guessNew_Box_Id.json';
+	//const FALLBACK_GUESS_URL = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/guessNew_Box_Id.json';
 	
 	export default {
 		data() {
@@ -759,14 +760,14 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 						console.log('搜索词版本数据:', versionData);
 						
 						// 获取URL，如果为空则使用固定URL
-						let searchUrl = versionData.url || '';
+						let searchUrl = endUrlOf(versionData.url || '', 'searchWord.json');
 						if (!searchUrl) {
 							console.warn('知晓云返回的URL为空，使用固定URL');
-							searchUrl = FIXED_SEARCH_URL;
+							searchUrl = endUrlOf(FIXED_SEARCH_URL, 'searchWord.json');
 						}
 						
 						return {
-							url: searchUrl,
+							url: endUrlOf(searchUrl, 'searchWord.json'),
 							version: versionData.version || versionData.Version || '',
 							updateTime: versionData.updated_at || versionData.created_at || ''
 						};

@@ -404,12 +404,13 @@
 </template>
 
 <script>
+	import { endUrlOf } from "../utils/endfieldData.js";
 	import errorLog from "@/utils/errorLog.js";
 	import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 	import { normalizeBoxImageUrls, normalizeImageUrl } from "../utils/imageProxy.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
-		boxIdUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json'
+		boxIdUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json'
 	};
 	
 	// 知晓云配置 - 使用ClientID认证（终末地数据）
@@ -440,14 +441,15 @@
 				defaultAvatar: '/static/endfield/default-avatar.png',
 				avatarCache: {},
 				filterIndex: 0,
-				filterOptions: ['全部盒类型', '常规款', '白名单凭证', '特别通行认证', '联动款', '音律联觉通行证'],
+				filterOptions: ['全部盒类型', '常规款', '白名单凭证', 'SP系列款', '特别通行认证', '联动款', '音律联觉通行证'],
 				filterMap: {
 					0: 'all',
 					1: 'normal',
 					2: 'whitelist',
-					3: 'special',
-					4: 'cooperation',
-					5: 'ambience'
+					3: 'sp',
+					4: 'special',
+					5: 'cooperation',
+					6: 'ambience'
 				},
 				sortIndex: 0,
 				sortOrder: 'asc',
@@ -779,7 +781,7 @@
 				if (res.statusCode === 200 && res.data && res.data.objects && res.data.objects.length > 0) {
 					const versionData = res.data.objects[0];
 					return {
-						url: versionData.url || '',
+						url: endUrlOf(versionData.url || '', 'Box_Id.json'),
 						version: versionData.version || versionData.Version || '',
 						cloudUpdateTime: versionData.updated_at || versionData.created_at || ''
 					};
@@ -789,7 +791,7 @@
 				this.logError(error);
 				console.error('从知晓云获取URL失败:', error);
 				return {
-					url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json',
+					url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json',
 					// 这里原本写死 'v1.9.2.0' —— 是方舟主包的旧版本号，抄到终末地后
 					// 会永远判定「有新版本」，且提示的是别的包的版本。取不到就是空，
 					// 由调用方按「未知」处理，不要编一个出来。
@@ -1082,7 +1084,7 @@
 					const versionInfo = await this.getDataUrlFromMinapp();
 					console.log('获取到的版本信息:', versionInfo);
 					
-					this.dataUrl = versionInfo.url;
+					this.dataUrl = endUrlOf(versionInfo.url, 'Box_Id.json');
 					this.cloudUpdateTime = versionInfo.cloudUpdateTime;
 					this.latestVersion = versionInfo.version; // 存储最新版本
 
@@ -1110,7 +1112,7 @@
 					this.dataStatusMessage = '检查更新失败，使用备用URL';
 					
 					// 使用备用URL
-					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
 					
 					// 如果没有版本信息，设置为未知
 					if (!this.currentVersion) {
@@ -1131,19 +1133,19 @@
 				if (!this.latestVersion) {
 					try {
 						const versionInfo = await this.getDataUrlFromMinapp();
-						this.dataUrl = versionInfo.url;
+						this.dataUrl = endUrlOf(versionInfo.url, 'Box_Id.json');
 						this.latestVersion = versionInfo.version;
 						this.cloudUpdateTime = versionInfo.cloudUpdateTime || this.cloudUpdateTime;
 					} catch (error) {
 						this.logError(error);
 						console.error('获取数据URL失败:', error);
-						this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+						this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
 						this.latestVersion = this.latestVersion || '未知版本';
 					}
 				}
 				
 				if (!this.dataUrl) {
-					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+					this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
 				}
 				
 				// 2. 构建多源列表
@@ -1173,7 +1175,7 @@
 			// 构建数据源列表
 			buildDataSourceList(primaryUrl) {
 				const sources = [];
-				const githubRepo = 'awadwd/arknights-authorization-data';
+				const githubRepo = 'awadwd/arknights-authorization-data-end';
 				const boxFile = 'Box_Id.json';
 				
 				// #ifdef H5
@@ -1190,11 +1192,11 @@
 				}
 				sources.push({ name: 'jsDelivr(CDN)', url: 'https://cdn.jsdelivr.net/gh/' + githubRepo + '@main/' + boxFile });
 				sources.push({ name: 'GitHub Raw', url: 'https://raw.githubusercontent.com/' + githubRepo + '/main/' + boxFile });
-				sources.push({ name: 'GitCode(固定)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json' });
+				sources.push({ name: 'GitCode(固定)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json' });
 				// #endif
 				
 				if (primaryUrl && !primaryUrl.includes('gitcode.com')) {
-					sources.push({ name: 'GitCode(备用)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json' });
+					sources.push({ name: 'GitCode(备用)', url: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json' });
 				}
 				
 
@@ -1603,7 +1605,8 @@
 				const priorityMap = {
 					'normal': 1,
 					'whitelist': 2,
-					'special': 3,
+					'sp': 3,
+					'special': 4,
 					'cooperation': 4,
 					'ambience': 5
 				};
@@ -1624,6 +1627,7 @@
 			getBoxTypeText(boxType) {
 				const typeMap = {
 					'whitelist': '白名单凭证',
+					'sp': 'SP系列款',
 					'special': '特别通行认证',
 					'cooperation': '联动款',
 					'ambience': '音律联觉通行证',
@@ -1636,6 +1640,7 @@
 			getBoxTypeClass(boxType) {
 				const classMap = {
 					'whitelist': 'type-whitelist',
+					'sp': 'type-sp',
 					'special': 'type-special',
 					'cooperation': 'type-cooperation',
 					'ambience': 'type-ambience',
@@ -2157,6 +2162,11 @@
 	
 	.type-whitelist {
 		background-color: #E6A23C;
+	}
+	
+	.type-sp {
+		background-color: #8B5CF6;
+		color: #fff;
 	}
 	
 	.type-special {

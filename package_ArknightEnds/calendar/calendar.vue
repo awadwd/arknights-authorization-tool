@@ -55,7 +55,7 @@
 			<view class="timeline-item" v-for="(box, index) in displayBoxes" :key="index" @click="goToList(box)">
 				<view class="timeline-card">
 					<view class="card-header">
-						<text class="card-name">白名单凭证 {{ box.Box_id }}</text>
+						<text class="card-name">{{ boxDisplayName(box) }}</text>
 						<text class="card-tag">{{ box._tag }}</text>
 					</view>
 					<text class="card-date">{{ box._dateText }} · {{ getBoxTypeText(box.Box_type) }}</text>
@@ -69,6 +69,26 @@
 			<text class="empty-text">{{ emptyText }}</text>
 			<button class="reload-btn" v-if="viewMode === 'timeline'" @click="loadData">重新加载数据</button>
 		</view>
+
+		<!-- 活动信息：服务端后台「通行证日历 · 活动信息」手工配置，展示详情 + 跳转 -->
+		<view class="activity-section" v-if="activeActivities.length">
+			<view class="activity-head">
+				<view class="activity-head-bar"></view>
+				<text class="activity-head-title">活动信息</text>
+			</view>
+			<view class="activity-card" v-for="act in activeActivities" :key="act.id" @click="openActivity(act)">
+				<view class="activity-top">
+					<text class="activity-title">{{ act.title }}</text>
+					<text class="activity-badge" :class="'is-' + activityState(act)" v-if="activityState(act)">{{ activityBadge(act) }}</text>
+				</view>
+				<text class="activity-date" v-if="activityRange(act)">{{ activityRange(act) }}</text>
+				<text class="activity-desc" v-if="act.desc">{{ act.desc }}</text>
+				<view class="activity-link" v-if="act.url">
+					<text class="activity-link-t">查看详情</text>
+					<view class="activity-arrow"></view>
+				</view>
+			</view>
+		</view>
 		<ak-music-bar />
 	</view>
 </template>
@@ -78,6 +98,11 @@
 const AE_DATA_KEYS = ['ae_arknightsData', 'ae_currentData', 'ae_githubCharacters'];
 
 import uniCalendar from '@/uni_modules/uni-calendar/components/uni-calendar/uni-calendar.vue';
+import { openLink } from '@/utils/openLink.js';
+
+// 通行证日历活动：服务端后台手工配置（GET /api/app/activities）
+const ACTIVITY_API = 'https://arknightauthorizationseriesdata-editor.pages.dev/api/app/activities';
+const ACTIVITY_CACHE_KEY = 'ae_calendar_activities_v1';
 
 export default {
 	components: { uniCalendar },
@@ -93,7 +118,9 @@ export default {
 			// 日历视图选中日期（YYYY-MM-DD）
 			selectedDate: '',
 			// 传给 uni-calendar 的受控日期，用于切回日历视图时同步月份
-			calendarSyncDate: ''
+			calendarSyncDate: '',
+			// 服务端配置的活动信息
+			activities: []
 		};
 	},
 	computed: {
@@ -159,10 +186,21 @@ export default {
 			if (!this.selectedDate) return '请选择日期查看当天的记录';
 			const total = this.monthBoxes.length;
 			return total ? '这一天没有记录，本月共 ' + total + ' 个' : '这一天没有记录';
+		},
+		// 当前有效活动：过滤掉已结束（截止日期早于今天）的条目
+		activeActivities() {
+			const today = this.toKey(new Date());
+			return (this.activities || []).filter(a => {
+				if (!a || a.enabled === false) return false;
+				if (!String(a.title || '').trim()) return false;
+				if (a.end && String(a.end) < today) return false;
+				return true;
+			});
 		}
 	},
 	onLoad() {
 		this.loadData();
+		this.loadActivities();
 		const now = new Date();
 		this.selectedDate = this.toKey(now);
 		this.calendarSyncDate = this.toKey(now).slice(0, 8) + '01';
@@ -189,6 +227,75 @@ export default {
 			if (!this.allBoxes.length) {
 				uni.showToast({ title: '请先在首页下载终末地数据', icon: 'none' });
 			}
+		},
+		/* ===== 服务端手工配置的活动信息 ===== */
+		loadActivities() {
+			// 先用本地缓存秒开，再后台拉最新（失败就沿用缓存）
+			try {
+				const cached = uni.getStorageSync(ACTIVITY_CACHE_KEY);
+				if (Array.isArray(cached)) this.activities = cached;
+			} catch (e) { /* ignore */ }
+			uni.request({
+				url: ACTIVITY_API,
+				method: 'GET',
+				timeout: 8000,
+				success: (res) => {
+					const d = res && res.data;
+					if (!d || !d.ok || !Array.isArray(d.items)) return;
+					const items = d.items.map((it, i) => ({
+						id: String((it && it.id) || ('act-' + (i + 1))),
+						title: String((it && it.title) || '').trim(),
+						start: String((it && it.start) || '').trim(),
+						end: String((it && it.end) || '').trim(),
+						desc: String((it && it.desc) || '').trim(),
+						url: String((it && it.url) || '').trim(),
+						enabled: !it || it.enabled !== false
+					})).filter(x => x.title);
+					this.activities = items;
+					try { uni.setStorageSync(ACTIVITY_CACHE_KEY, items); } catch (e) { /* ignore */ }
+				},
+				fail: () => { /* 静默沿用缓存 */ }
+			});
+		},
+		// none / upcoming / ongoing
+		activityState(act) {
+			if (!act) return '';
+			const today = this.toKey(new Date());
+			const start = String(act.start || '');
+			const end = String(act.end || '');
+			if (start && today < start) return 'upcoming';
+			if (end && today > end) return 'ended';
+			if (start || end) return 'ongoing';
+			return '';
+		},
+		activityBadge(act) {
+			const st = this.activityState(act);
+			if (st === 'upcoming') return '即将开始';
+			if (st === 'ongoing') return '进行中';
+			return '';
+		},
+		activityRange(act) {
+			if (!act) return '';
+			const dot = (s) => String(s || '').replace(/-/g, '.');
+			if (act.start && act.end) {
+				return act.start === act.end ? dot(act.start) : dot(act.start) + ' - ' + dot(act.end);
+			}
+			if (act.start) return dot(act.start) + ' 起';
+			if (act.end) return '截止 ' + dot(act.end);
+			return '';
+		},
+		openActivity(act) {
+			if (!act) return;
+			const url = String(act.url || '').trim();
+			if (!url) {
+				uni.showToast({ title: '该活动暂无跳转链接', icon: 'none' });
+				return;
+			}
+			if (!/^https?:\/\//i.test(url)) {
+				uni.showToast({ title: '活动链接格式无效', icon: 'none' });
+				return;
+			}
+			openLink(url);
 		},
 		// ===== 日期工具 =====
 		pad2(n) {
@@ -292,12 +399,20 @@ export default {
 		getBoxTypeText(t) {
 			const map = {
 				whitelist: '白名单凭证',
+				sp: 'SP系列款',
 				special: '特别通行认证',
 				cooperation: '联动款',
 				ambience: '音律联觉',
 				normal: '常规款'
 			};
-			return map[t] || '白名单凭证';
+			return map[t] || '常规款';
+		},
+		boxDisplayName(box) {
+			const id = String((box && box.Box_id) || '');
+			if (!id) return '';
+			if (id.indexOf('管理员凭证') === 0) return id;
+			if (id.indexOf('SP') !== -1) return id + '系列';
+			return '白名单凭证 ' + id;
 		},
 		getBoxCharacters(box) {
 			const list = [];
@@ -568,5 +683,118 @@ export default {
 	--uc-disabled: #d4d4d8;
 	--uc-hover-bg: #f4f4f5;
 	--uc-watermark: #f4f4f5;
+}
+
+/* ================= 活动信息（服务端手工配置） ================= */
+.activity-section {
+	position: relative;
+	z-index: 1;
+	margin-top: 28rpx;
+}
+.activity-head {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: 14rpx;
+}
+.activity-head-bar {
+	width: 8rpx;
+	height: 28rpx;
+	border-radius: 4rpx;
+	background: #18181b;
+}
+.activity-head-title {
+	font-size: 28rpx;
+	font-weight: 800;
+	color: #18181b;
+	letter-spacing: 1rpx;
+}
+.activity-card {
+	position: relative;
+	padding: 24rpx;
+	margin-bottom: 16rpx;
+	background: #ffffff;
+	border: 1rpx solid #e4e4e7;
+	border-radius: 12rpx;
+	box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 2px 4px rgba(0,0,0,.04);
+	overflow: hidden;
+}
+.activity-card::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 8rpx;
+	background: #FBFB45;
+	border-right: 1rpx solid #000;
+	box-sizing: border-box;
+}
+.activity-card:active {
+	border-color: #18181b;
+}
+.activity-top {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: 8rpx;
+}
+.activity-title {
+	flex: 1;
+	min-width: 0;
+	font-size: 28rpx;
+	font-weight: 700;
+	line-height: 1.4;
+	color: #18181b;
+}
+.activity-badge {
+	flex-shrink: 0;
+	font-size: 19rpx;
+	font-weight: 700;
+	padding: 4rpx 12rpx;
+	border-radius: 6rpx;
+	border: 1rpx solid #000;
+	background: #FBFB45;
+	color: #000;
+}
+.activity-badge.is-upcoming {
+	background: #ffffff;
+	color: #52525b;
+	border-color: #d4d4d8;
+}
+.activity-date {
+	display: block;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #52525b;
+	margin-bottom: 8rpx;
+}
+.activity-desc {
+	display: block;
+	font-size: 24rpx;
+	line-height: 1.65;
+	color: #3f3f46;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+.activity-link {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8rpx;
+	margin-top: 14rpx;
+}
+.activity-link-t {
+	font-size: 23rpx;
+	font-weight: 700;
+	color: #18181b;
+}
+.activity-arrow {
+	width: 12rpx;
+	height: 12rpx;
+	border-top: 3rpx solid #18181b;
+	border-right: 3rpx solid #18181b;
+	transform: rotate(45deg);
+	margin-right: 4rpx;
 }
 </style>

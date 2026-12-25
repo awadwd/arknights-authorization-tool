@@ -269,6 +269,7 @@
 </template>
 
 <script>
+	import { endUrlOf, loadEndBoxes, END_URLS } from "../utils/endfieldData.js";
 import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
@@ -1073,7 +1074,7 @@ export default {
                     
                     // 如果获取到的时间是时间戳（数字），在这里不需要转换，由formatCloudTime函数处理
                     return {
-                        url: versionData.url || '',
+                        url: endUrlOf(versionData.url || '', 'Box_Id.json'),
                         version: versionData.version || versionData.Version || '',
                         cloudUpdateTime: cloudUpdateTime
                     };
@@ -1265,7 +1266,7 @@ export default {
                 const versionInfo = await this.getDataUrlFromMinapp();
                 
                 if (versionInfo) {
-                    this.dataUrl = versionInfo.url;
+                    this.dataUrl = endUrlOf(versionInfo.url, 'Box_Id.json');
                     this.latestVersion = versionInfo.version;
                     this.cloudUpdateTime = versionInfo.cloudUpdateTime || this.cloudUpdateTime;
                     
@@ -1484,6 +1485,41 @@ export default {
             }
         },
         
+        // 把一份原始 Box_Id.json 数组清洗后落库（下载成功 / 数据加载器命中共用）
+        _applyRawBoxes(raw) {
+            let data = raw;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch (e) { this.dataStatusMessage = '数据格式错误'; return; }
+            }
+            if (!Array.isArray(data)) { this.dataStatusMessage = '数据格式不正确'; return; }
+            const cleanedData = data.map(box => {
+                const cleanedBox = {};
+                for (const key in box) {
+                    if (key === 'Box_id') cleanedBox[key] = String(box[key] || '');
+                    else if (key.startsWith('character')) cleanedBox[key] = box[key];
+                    else cleanedBox[key] = String(box[key] || '');
+                }
+                return cleanedBox;
+            });
+            this.characterData = cleanedData;
+            this.currentVersion = this.latestVersion || this.currentVersion || '未知版本';
+            uni.setStorage({
+                key: 'ae_arknightsData',
+                data: cleanedData,
+                success: () => {
+                    const now = new Date();
+                    this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+                    uni.setStorage({ key: 'ae_localUpdateTime', data: this.localUpdateTime });
+                    uni.setStorage({ key: 'ae_cloudUpdateTime', data: this.cloudUpdateTime });
+                    uni.setStorage({ key: 'ae_dataVersion', data: this.currentVersion });
+                    uni.setStorage({ key: 'ae_dataUrl', data: this.dataUrl });
+                    this.hasUpdate = false;
+                    this.dataStatusMessage = `数据更新成功 ${this.currentVersion} (${cleanedData.length} 个盒号)`;
+                },
+                fail: (e) => { this.dataStatusMessage = '数据下载成功但存储失败'; }
+            });
+        },
+
         // 下载数据
         async downloadData() {
 			// #ifdef H5
@@ -1496,16 +1532,29 @@ export default {
             if (!this.latestVersion) {
                 try {
                     const versionInfo = await this.getDataUrlFromMinapp();
-                    this.dataUrl = versionInfo.url;
+                    this.dataUrl = endUrlOf(versionInfo.url, 'Box_Id.json');
                     this.latestVersion = versionInfo.version;
                     this.cloudUpdateTime = versionInfo.cloudUpdateTime || this.cloudUpdateTime;
                 } catch (error) {
                     console.error('获取数据URL失败:', error);
-                    this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/Box_Id.json';
+                    this.dataUrl = 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/Box_Id.json';
                     this.latestVersion = this.latestVersion || '未知版本';
                 }
             }
             
+            // 数据源优化（与主包 utils/boxLoader.js 同步）：本地原始缓存 → jsDelivr → GitHub Raw
+            // 命中后直接复用页面既有的清洗 / 落库逻辑，不再每次都去撞知晓云给的旧地址。
+            try {
+                const pre = await loadEndBoxes();
+                if (pre && Array.isArray(pre.data) && pre.data.length) {
+                    this.dataUrl = END_URLS.githubBox;
+                    if (pre.fromCache) this.latestVersion = uni.getStorageSync('ae_dataVersion') || this.latestVersion || '';
+                    this._applyRawBoxes(pre.data);
+                    return;
+                }
+            } catch (e) {
+                console.warn('终末地数据加载器失败，回退旧链路:', e);
+            }
             this.dataStatusMessage = '正在下载干员数据...';
             
             uni.request({
