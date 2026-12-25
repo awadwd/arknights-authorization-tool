@@ -37,15 +37,14 @@
 				<text class="wbd-text" user-select selectable>{{ post.text }}</text>
 
 				<view class="wbd-pics" v-if="post.pics.length">
-					<image
+					<view
 						v-for="(u, i) in post.pics"
 						:key="i"
-						class="wbd-pic"
-						:src="u"
-						mode="aspectFill"
-						lazy-load
+						class="wbd-picbox"
 						@click="previewPic(i)"
-					></image>
+					>
+						<image class="wbd-pic" :src="u" mode="aspectFill" lazy-load></image>
+					</view>
 				</view>
 			</view>
 
@@ -406,12 +405,22 @@ export default {
 	gap: 6px;
 	margin-top: 12px;
 }
-.wbd-pic {
-	width: 206rpx;
-	height: 206rpx;
+.wbd-picbox {
+	position: relative;
+	width: calc((100% - 12px) / 3);
+	height: 0;
+	padding-bottom: calc((100% - 12px) / 3);
 	border-radius: 10rpx;
+	overflow: hidden;
 	background: var(--wb-chip);
 	flex: none;
+}
+.wbd-pic {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
 }
 .wbd-meta {
 	padding: 10px 4px 0;

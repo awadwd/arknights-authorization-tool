@@ -84,10 +84,18 @@
 						<text class="wb-card-date">{{ p.dateText }}</text>
 						<text class="wb-card-count" :class="{ hot: p.hot }" v-if="p.countdown">{{ p.countdown }}</text>
 					</view>
-					<view class="wb-card-cover" v-if="p.cover">
-						<image class="wb-cover-img" :src="p.cover" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
-						<view class="wb-cover-more" v-if="p.pics.length > 1" @click.stop="openDetail(p)">
-							<text class="wb-cover-more-text">共 {{ p.pics.length }} 张</text>
+					<!-- 配图直接展开：单图大图，多图一行三张全展示 -->
+					<view class="wb-card-cover" v-if="p.pics && p.pics.length === 1">
+						<image class="wb-cover-img" :src="p.pics[0]" mode="widthFix" lazy-load @click.stop="previewPic(p, 0)"></image>
+					</view>
+					<view class="wb-card-grid" v-else-if="p.pics && p.pics.length > 1">
+						<view
+							class="wb-card-picbox"
+							v-for="(u, ui) in p.pics"
+							:key="ui"
+							@click.stop="previewPic(p, ui)"
+						>
+							<image class="wb-card-pic" :src="u" mode="aspectFill" lazy-load></image>
 						</view>
 					</view>
 					<view class="wb-card-foot">
@@ -247,8 +255,9 @@ export default {
 			this.filtered.forEach((p) => {
 				const idx = h[0] <= h[1] ? 0 : 1;
 				cols[idx].push(p);
-				const textH = Math.min((p.desc || "").length, 110) * 1.15;
-				const imgH = p.cover ? 190 : 0;
+				const textH = Math.min((p.desc || "").length, 420) * 1.15;
+				const n = (p.pics || []).length;
+				const imgH = n <= 1 ? (n ? 190 : 0) : Math.ceil(n / 3) * 78;
 				h[idx] += 96 + textH + imgH;
 			});
 			return cols;
@@ -735,14 +744,11 @@ export default {
 	word-break: break-word;
 }
 .wb-card-desc {
-	display: -webkit-box;
+	display: block;
 	margin-top: 10rpx;
 	font-size: 24rpx;
 	line-height: 1.6;
 	color: var(--wb-sub);
-	-webkit-line-clamp: 4;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
@@ -767,7 +773,6 @@ export default {
 	color: var(--wb-accent);
 }
 .wb-card-cover {
-	position: relative;
 	margin-top: 16rpx;
 	border-radius: 14rpx;
 	overflow: hidden;
@@ -777,18 +782,28 @@ export default {
 	display: block;
 	width: 100%;
 }
-.wb-cover-more {
-	position: absolute;
-	right: 12rpx;
-	bottom: 12rpx;
-	padding: 4rpx 16rpx;
-	border-radius: 999rpx;
-	background: rgba(0, 0, 0, 0.55);
+.wb-card-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8rpx;
+	margin-top: 16rpx;
 }
-.wb-cover-more-text {
-	font-size: 20rpx;
-	color: #ffffff;
-	line-height: 1.4;
+.wb-card-picbox {
+	position: relative;
+	width: calc((100% - 16rpx) / 3);
+	height: 0;
+	padding-bottom: calc((100% - 16rpx) / 3);
+	border-radius: 10rpx;
+	overflow: hidden;
+	background: var(--wb-chip);
+	flex: none;
+}
+.wb-card-pic {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
 }
 .wb-card-foot {
 	display: flex;
