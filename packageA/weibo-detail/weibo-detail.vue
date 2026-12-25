@@ -35,12 +35,11 @@
 				</view>
 
 				<!-- 长文默认只显示 6 行，点「展开全文」看完整内容，避免详情页被拉成一条超长文 -->
-				<text
+				<view
 					class="wbd-text"
 					:class="{ 'is-collapsed': textIsLong && !textOpen }"
 					user-select
-					selectable
-				>{{ post.text }}</text>
+				>{{ shownText }}</view>
 				<view class="wbd-expand" v-if="textIsLong" @click="textOpen = !textOpen">
 					<text class="wbd-expand-text">{{ textOpen ? '收起全文 ▴' : '展开全文 ▾' }}</text>
 				</view>
@@ -107,6 +106,7 @@ export default {
 			loading: true,
 			err: "",
 			// 长文 / 多图默认收起，点按钮再展开
+			TEXT_COLLAPSE_CHARS: 120,
 			textOpen: false,
 			picsOpen: false
 		};
@@ -123,7 +123,13 @@ export default {
 			return !!(t && t > Date.now() && t - Date.now() <= 2 * 86400000);
 		},
 		textIsLong() {
-			return !!(this.post && String(this.post.text || "").length > 120);
+			return !!(this.post && String(this.post.text || "").length > this.TEXT_COLLAPSE_CHARS);
+		},
+		// 收起时直接截断文本（不单靠 CSS line-clamp，避免部分基础库不生效看起来像没收起）
+		shownText() {
+			const t = String((this.post && this.post.text) || "");
+			if (this.textOpen || !this.textIsLong) return t;
+			return t.slice(0, this.TEXT_COLLAPSE_CHARS).replace(/\s+$/, "") + "…";
 		},
 		hasMorePics() {
 			return !!(this.post && this.post.pics && this.post.pics.length > 6);
@@ -433,6 +439,7 @@ export default {
 	color: var(--wb-text);
 	white-space: pre-wrap;
 	word-break: break-word;
+	user-select: text;
 }
 .wbd-text.is-collapsed {
 	display: -webkit-box;

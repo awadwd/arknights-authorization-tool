@@ -85,14 +85,14 @@
 						scroll-y
 						class="wb-desc-scroll"
 					>
-						<text class="wb-card-desc is-open">{{ p.desc }}</text>
+						<view class="wb-card-desc is-open">{{ p.desc }}</view>
 					</scroll-view>
-					<text
+					<view
 						v-else
 						class="wb-card-desc"
 						:class="{ 'is-open': isExpanded(p) }"
 						v-if="p.desc"
-					>{{ p.desc }}</text>
+					>{{ isExpanded(p) ? p.desc : p.descShort }}</view>
 					<view class="wb-card-meta">
 						<text class="wb-card-date">{{ p.dateText }}</text>
 						<text class="wb-card-count" :class="{ hot: p.hot }" v-if="p.countdown">{{ p.countdown }}</text>
@@ -234,6 +234,8 @@ function decoratePost(p, nowMs) {
 		gridPics: ((p.pics && p.pics.length > 1) ? p.pics.slice(0, 9) : []),
 		extraPics: Math.max(0, ((p.pics && p.pics.length) || 0) - 9),
 		descLong: desc.length > 150 || lines.length > 9,
+		// 收起态直接给截断后的短摘要（CSS line-clamp 仅作兜底，避免不生效时看起来没收起）
+		descShort: desc.length > 64 ? desc.slice(0, 64).replace(/\s+$/, "") + "…" : desc,
 		searchText: (title + " " + desc + " " + raw).toLowerCase()
 	});
 }
