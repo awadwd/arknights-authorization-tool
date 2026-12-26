@@ -189,7 +189,7 @@
 </template>
 
 <script>
-import { fetchWeiboHome, findWeiboPost, formatWeiboTime, countdownOf } from "@/utils/weiboHome.js";
+import { fetchWeiboHome, peekWeiboHome, findWeiboPost, formatWeiboTime, countdownOf } from "@/utils/weiboHome.js";
 import { openLink } from "@/utils/openLink.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
 import { loadBoxes, peekBoxes } from "@/utils/boxLoader.js";
@@ -296,24 +296,28 @@ export default {
 					this.err = "缺少博文编号";
 					return;
 				}
-				let wb = await fetchWeiboHome();
-				let post = wb ? findWeiboPost(wb.posts, this.mid) : null;
-				// 内存缓存里没有（冷启动直达 / 刚采集的新博文）：强制拉一次服务端存档
-				if (!post) {
-					wb = await fetchWeiboHome({ force: true });
-					post = wb ? findWeiboPost(wb.posts, this.mid) : null;
+				// 先用内存缓存秒开（如果有），随后无论如何都强制拉一次服务端存档：
+				// 后台刚保存的人工提炼 / 关联通行证 / 首页近期消息需要点开详情就立刻看到，不能被 3 分钟缓存挡住
+				const cachedWb = peekWeiboHome();
+				const cachedPost = cachedWb ? findWeiboPost(cachedWb.posts, this.mid) : null;
+				if (cachedPost) {
+					this.post = cachedPost;
+					this.loading = false;
 				}
+				const wb = await fetchWeiboHome({ force: true });
+				const post = wb ? findWeiboPost(wb.posts, this.mid) : null;
 				if (post) {
+					if (!this.post) {
+						this.textOpen = false;
+						this.picsOpen = false;
+					}
 					this.post = post;
-					this.textOpen = false;
-					this.picsOpen = false;
-				} else if (!wb) {
-					this.err = "暂时读取不到官博消息，请检查网络后重试";
-				} else {
-					this.err = "没找到这条博文（可能已超过 120 天被清理）";
+					this.err = "";
+				} else if (!this.post) {
+					this.err = wb ? "没找到这条博文（可能已超过 120 天被清理）" : "暂时读取不到官博消息，请检查网络后重试";
 				}
 			} catch (e) {
-				this.err = "暂时读取不到官博消息，请检查网络后重试";
+				if (!this.post) this.err = "暂时读取不到官博消息，请检查网络后重试";
 			} finally {
 				this.loading = false;
 			}
