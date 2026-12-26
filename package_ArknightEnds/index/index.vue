@@ -273,6 +273,17 @@
 import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
+import { IS_DOUYIN, sanitizeNoticeText } from "@/utils/platform.js";
+
+// 抖音端合规：隐藏所有可能涉及第三方引流的入口（问卷、AI 工具等）
+function filterEndToolsForPlatform(list) {
+  if (!IS_DOUYIN) return list;
+  return (list || []).filter((t) => t && t.id !== 'questionnaire' && t.id !== 'friendLinks' && t.id !== 'survey'
+    && t.specialAction !== 'gotoquestionnaire' && t.specialAction !== 'gotoaitools');
+}
+const END_DEFAULT_MORE_NOTICE = IS_DOUYIN
+  ? '当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在「关于我们 → 问题反馈」提交反馈，感谢您的理解与支持！'
+  : '当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！';
 	const getBaseUrl = () => {
 	  // #ifdef H5
 	  console.log('当前是 H5 环境，使用代理前缀 /api');
@@ -758,12 +769,14 @@ export default {
         
         // 轮播图点击事件
         onCarouselItemClick(item) {
+            if (IS_DOUYIN) return;
             const fixedLink = "https://arknightsendfieldyx.tmall.com/";
             openLink(fixedLink);
         },
         
         // 跳转至微信小程序问卷页面
         gotoquestionnaire() {
+            if (IS_DOUYIN) return;
             uni.openEmbeddedMiniProgram({
             appId: 'wxebadf544ddae62cb',
             path: 'pages/webview/index?sid=25648071&hash=skl8&navigateBackMiniProgram=true',});
@@ -771,6 +784,7 @@ export default {
 		
 		// 跳转至AI工具小程序
 		gotoaitools() {
+		    if (IS_DOUYIN) return;
 		    uni.openEmbeddedMiniProgram({
 		    appId: 'wxd5201eb08d2fa15c',
 		    path: 'pages/agentChat/index?showAuthDirectly=1&agentId=0aRyBMBEs8rL',});
@@ -802,7 +816,7 @@ export default {
                 
                 if (res.statusCode === 200 && res.data && res.data.objects && res.data.objects.length > 0) {
                     const noticeData = res.data.objects[0];
-                    this.moreNoticeContent = noticeData.content || '';
+                    this.moreNoticeContent = sanitizeNoticeText(noticeData.content || '');
                     this.moreNoticeId = noticeData.id || '';
                     console.log('获取更多公告成功:', this.moreNoticeContent);
                     
@@ -810,13 +824,13 @@ export default {
                     this.updateScrollNotice();
                 } else {
                     console.log('未找到公告数据或数据格式不正确');
-                    this.moreNoticeContent = "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！";
+                    this.moreNoticeContent = END_DEFAULT_MORE_NOTICE;
                     this.moreNoticeId = '';
                 }
             } catch (error) {
                 console.error('获取更多公告失败:', error);
                 // 设置默认公告内容
-                this.moreNoticeContent = "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！";
+                this.moreNoticeContent = END_DEFAULT_MORE_NOTICE;
                 this.moreNoticeId = '';
             }
         },
@@ -1656,7 +1670,7 @@ export default {
         startEditingMode() {
             const savedConfig = uni.getStorageSync('ae_toolsConfig');
             if (savedConfig && savedConfig.length > 0) {
-                this.toolsConfig = savedConfig;
+                this.toolsConfig = filterEndToolsForPlatform(savedConfig);
             } else {
                 this.initDefaultToolsConfig();
             }
@@ -1682,7 +1696,7 @@ export default {
             });
             
             // 保存到toolsConfig
-            this.toolsConfig = JSON.parse(JSON.stringify(this.editingTools));
+            this.toolsConfig = filterEndToolsForPlatform(JSON.parse(JSON.stringify(this.editingTools)));
             
             // 保存到本地存储
             // 保存到本地存储（ae_ 前缀）
@@ -1785,6 +1799,7 @@ export default {
                     specialAction: 'update'
                 }
             ];
+            this.toolsConfig = filterEndToolsForPlatform(this.toolsConfig);
             
             // 保存到本地存储（ae_ 前缀，避免与主包 toolsConfig 冲突）
             uni.setStorageSync('ae_toolsConfig', this.toolsConfig);
@@ -1928,7 +1943,7 @@ export default {
         
         // 获取可见的工具
         getVisibleTools() {
-            return this.toolsConfig
+            return filterEndToolsForPlatform(this.toolsConfig)
                 .filter(tool => tool.visible)
                 .sort((a, b) => a.order - b.order);
         },

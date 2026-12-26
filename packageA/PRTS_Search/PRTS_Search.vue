@@ -1,5 +1,13 @@
 <template>
-  <view :class="['chat-page', 'theme-' + themeMode]" v-if="allowedAccess">
+  <view :class="['chat-page', 'theme-' + themeMode]" v-if="allowedAccess || platformUnsupported">
+    <!-- 不支持的平台（抖音小程序）：即使强制打开也只显示提示 -->
+    <view class="unsupported-state" v-if="platformUnsupported">
+      <view class="unsupported-icon">
+        <view class="ban-ico"><view class="ban-ico-slash"></view></view>
+      </view>
+      <text class="unsupported-title">当前平台暂不支持该功能，请前往其他平台使用</text>
+    </view>
+    <block v-else>
     <!-- 顶部栏 -->
     <view class="chat-header">
       <view class="header-left">
@@ -12,7 +20,7 @@
       </view>
       <view class="header-right">
         <view class="new-chat-btn" @click="startNewChat">
-          <text class="new-chat-icon">+</text>
+          <view class="icon-plus new-chat-icon"><view class="icon-plus-bar"></view><view class="icon-plus-bar"></view></view>
           <text>新对话</text>
         </view>
       </view>
@@ -44,11 +52,14 @@
       <view class="sidebar" :class="{ open: sidebarOpen }">
         <view class="sidebar-header">
           <text class="sidebar-title">历史对话</text>
-          <view class="sidebar-close" @click="toggleSidebar">✕</view>
+          <view class="sidebar-close" @click="toggleSidebar">
+            <view class="icon-close"><view class="icon-close-bar"></view><view class="icon-close-bar"></view></view>
+          </view>
         </view>
         <scroll-view class="session-list" scroll-y>
           <view class="session-item new-session" @click="startNewChat">
-            <text class="new-session-text">+ 新建对话</text>
+            <view class="icon-plus new-session-icon"><view class="icon-plus-bar"></view><view class="icon-plus-bar"></view></view>
+            <text class="new-session-text">新建对话</text>
           </view>
           <view
             v-for="s in sessions"
@@ -79,7 +90,15 @@
         >
           <!-- 空状态 + 提问示例 -->
           <view v-if="currentMessages.length === 0" class="empty-state">
-            <view class="empty-avatar">🤖</view>
+            <view class="empty-avatar">
+              <view class="bot-ico">
+                <view class="bot-ico-antenna"></view>
+                <view class="bot-ico-head">
+                  <view class="bot-ico-eye"></view>
+                  <view class="bot-ico-eye"></view>
+                </view>
+              </view>
+            </view>
             <text class="empty-title">你好，我是 PRTS 帮查助手</text>
             <text class="empty-sub">可以问我关于干员、盒号、通行证的问题</text>
 
@@ -107,7 +126,15 @@
             class="msg-row"
             :class="msg.role"
           >
-            <view v-if="msg.role === 'assistant'" class="avatar ai">🤖</view>
+            <view v-if="msg.role === 'assistant'" class="avatar ai">
+              <view class="bot-ico">
+                <view class="bot-ico-antenna"></view>
+                <view class="bot-ico-head">
+                  <view class="bot-ico-eye"></view>
+                  <view class="bot-ico-eye"></view>
+                </view>
+              </view>
+            </view>
             <view class="bubble" :class="msg.role" @longpress="copyMessage(msg)">
               <text class="bubble-text" v-if="msg.role === 'user'">{{ msg.content }}</text>
               <block v-else>
@@ -147,6 +174,7 @@
       </view>
     </view>
     <ak-music-bar />
+    </block>
   </view>
 </template>
 
@@ -211,7 +239,9 @@
         // 存储写满只提醒一次，避免每次查询都弹
         storageWarned: false,
         // 访问控制：是否允许访问（仅从首页进入才允许）
-        allowedAccess: false
+        allowedAccess: false,
+        // 当前平台不支持该功能（抖音小程序）
+        platformUnsupported: false
       }
     },
 
@@ -244,6 +274,14 @@
 
     onLoad(options) {
       console.log('PRTS帮查页面加载', options);
+      // #ifdef MP-TOUTIAO
+      // 抖音小程序不支持 PRTS 帮查（含元宝小程序跳转）：无论是否带 from=index，
+      // 强制打开也一律只显示「暂不支持」提示，不加载任何会话/网络数据。
+      this.platformUnsupported = true;
+      this.allowedAccess = false;
+      this.loadThemeSetting();
+      return;
+      // #endif
       // 访问控制：仅允许从首页（index.vue）携带 from=index 参数进入
       if (options && options.from === 'index') {
         this.allowedAccess = true;
@@ -623,12 +661,17 @@
 <style>
   page {
     height: 100%;
+    overflow-x: hidden;
   }
 
   .chat-page {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    width: 100%;
+    max-width: 100vw;
+    overflow: hidden;
+    box-sizing: border-box;
     background-color: #f5f6f8;
   }
 
@@ -683,9 +726,126 @@
   }
 
   .new-chat-icon {
-    font-size: 30rpx;
-    margin-right: 6rpx;
-    line-height: 1;
+    width: 24rpx;
+    height: 24rpx;
+    margin-right: 8rpx;
+    flex-shrink: 0;
+    color: #ffffff;
+  }
+
+  /* ---------- 纯 CSS 图标（替换 emoji，各端渲染一致） ---------- */
+  .icon-plus {
+    position: relative;
+    display: inline-block;
+    width: 28rpx;
+    height: 28rpx;
+    flex-shrink: 0;
+  }
+  .icon-plus-bar {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background-color: currentColor;
+    border-radius: 2rpx;
+  }
+  .icon-plus-bar:first-child {
+    width: 100%;
+    height: 4rpx;
+    transform: translate(-50%, -50%);
+  }
+  .icon-plus-bar:last-child {
+    width: 4rpx;
+    height: 100%;
+    transform: translate(-50%, -50%);
+  }
+  .icon-close {
+    position: relative;
+    display: block;
+    width: 28rpx;
+    height: 28rpx;
+  }
+  .icon-close-bar {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 100%;
+    height: 3rpx;
+    border-radius: 2rpx;
+    background-color: currentColor;
+  }
+  .icon-close-bar:first-child {
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  .icon-close-bar:last-child {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+  /* 机器人头像：消息头像与空状态共用，父级字体大小控制尺寸 */
+  .bot-ico {
+    position: relative;
+    display: block;
+    width: 1em;
+    height: 1em;
+    font-size: 60rpx;
+    line-height: 0;
+  }
+  .bot-ico-antenna {
+    position: absolute;
+    left: 50%;
+    top: 0.05em;
+    width: 0.08em;
+    height: 0.18em;
+    margin-left: -0.04em;
+    border-radius: 0.04em;
+    background-color: #ffffff;
+  }
+  .bot-ico-antenna::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -0.1em;
+    width: 0.18em;
+    height: 0.18em;
+    margin-left: -0.09em;
+    border-radius: 50%;
+    background-color: #ffe066;
+  }
+  .bot-ico-head {
+    position: absolute;
+    left: 0.1em;
+    right: 0.1em;
+    top: 0.2em;
+    bottom: 0.04em;
+    border-radius: 0.24em;
+    background-color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2em;
+  }
+  .bot-ico-eye {
+    width: 0.13em;
+    height: 0.18em;
+    border-radius: 50%;
+    background-color: #3f8cff;
+  }
+  /* 禁止 / 暂不支持图标 */
+  .ban-ico {
+    position: relative;
+    width: 100rpx;
+    height: 100rpx;
+    border-radius: 50%;
+    border: 10rpx solid #8a94a6;
+    box-sizing: border-box;
+  }
+  .ban-ico-slash {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 78rpx;
+    height: 10rpx;
+    border-radius: 5rpx;
+    background-color: #8a94a6;
+    transform: translate(-50%, -50%) rotate(-45deg);
   }
 
   /* 模式选择条 */
@@ -693,16 +853,24 @@
     background-color: #fff7e6;
     padding: 12rpx 30rpx 14rpx;
     flex-shrink: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .mode-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 16rpx;
+    min-width: 0;
   }
 
   .mode-tab {
     display: flex;
     align-items: center;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 8rpx 22rpx;
     border-radius: 28rpx;
     background-color: rgba(255, 255, 255, 0.7);
@@ -770,14 +938,20 @@
     background-color: #ffffff;
     z-index: 100;
     transform: translateX(-100%);
-    transition: transform 0.28s ease;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.28s ease, visibility 0s linear 0.28s;
     display: flex;
     flex-direction: column;
     box-shadow: 6rpx 0 24rpx rgba(0, 0, 0, 0.08);
+    overflow: hidden;
   }
 
   .sidebar.open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform 0.28s ease, visibility 0s;
   }
 
   .sidebar-header {
@@ -795,9 +969,11 @@
   }
 
   .sidebar-close {
-    font-size: 32rpx;
     color: #999;
-    padding: 6rpx 16rpx;
+    padding: 10rpx 16rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .session-list {
@@ -851,6 +1027,14 @@
   .new-session {
     background-color: #409EFF;
     justify-content: center;
+    color: #ffffff;
+  }
+
+  .new-session-icon {
+    width: 26rpx;
+    height: 26rpx;
+    margin-right: 8rpx;
+    color: #ffffff;
   }
 
   .new-session-text {
@@ -869,6 +1053,8 @@
   /* 聊天区 */
   .chat-main {
     flex: 1;
+    min-width: 0;
+    width: 100%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -876,6 +1062,8 @@
 
   .message-list {
     flex: 1;
+    width: 100%;
+    box-sizing: border-box;
     padding: 24rpx;
     overflow: hidden;
   }
@@ -899,9 +1087,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 60rpx;
     margin-bottom: 30rpx;
+    flex-shrink: 0;
   }
+  .empty-avatar .bot-ico { font-size: 64rpx; }
 
   .empty-title {
     font-size: 34rpx;
@@ -980,6 +1169,7 @@
     background: linear-gradient(135deg, #409EFF, #66b1ff);
     margin-right: 16rpx;
   }
+  .avatar.ai .bot-ico { font-size: 36rpx; }
 
   .avatar.user {
     background-color: #95a5a6;
@@ -1056,6 +1246,8 @@
   .input-bar {
     display: flex;
     align-items: flex-end;
+    box-sizing: border-box;
+    width: 100%;
     padding: 16rpx 20rpx;
     background-color: #ffffff;
     border-top: 1rpx solid #ececec;
@@ -1088,6 +1280,34 @@
 
   .send-btn.disabled {
     background-color: #c6d9f0;
+  }
+
+  /* 不支持的平台提示 */
+  .unsupported-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60rpx 48rpx;
+    box-sizing: border-box;
+  }
+
+  .unsupported-icon {
+    width: 120rpx;
+    height: 120rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 32rpx;
+  }
+
+  .unsupported-title {
+    font-size: 32rpx;
+    line-height: 1.6;
+    color: #333;
+    text-align: center;
+    font-weight: 500;
   }/* ========== 界园风格 ========== */
   .chat-page.theme-jieyuan {
     background-color: #FAF3E0;

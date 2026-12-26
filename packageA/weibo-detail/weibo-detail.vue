@@ -9,16 +9,28 @@
 		<!-- 找不到（已过期清理 / 无网络） -->
 		<view class="wbd-state" v-else-if="!post">
 			<text class="wbd-state-t">{{ err || '没有找到这条博文' }}</text>
+			<!-- #ifdef MP-TOUTIAO -->
+			<text class="wbd-state-s">服务端只保留最近 120 天的官博博文。</text>
+			<!-- #endif -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<text class="wbd-state-s">服务端只保留最近 120 天的官博博文；也可以在微博里直接查看原博。</text>
+			<!-- #endif -->
 			<view class="wbd-state-actions">
 				<view class="wbd-btn primary" @click="goList"><text class="wbd-btn-text">去官博消息列表</text></view>
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="wbd-btn ghost" @click="openProfile"><text class="wbd-btn-text">打开微博主页</text></view>
+				<!-- #endif -->
 			</view>
 		</view>
 
 		<!-- 博文详情 -->
 		<block v-else>
 			<view class="wbd-card">
+				<!-- 后台标记的通行证消息：盒号 / 消息类别 以气泡显示在详情顶部 -->
+				<view class="wbd-bubbles" v-if="post.passBox || post.passCategory">
+					<text class="wbd-bubble" v-if="post.passBox">{{ post.passBox }}</text>
+					<text class="wbd-bubble is-cat" v-if="post.passCategory">{{ post.passCategory }}</text>
+				</view>
 				<view class="wbd-head">
 					<text class="wbd-tag tag-top" v-if="post.isTop">置顶</text>
 					<text class="wbd-tag tag-new" v-if="post.isNew">上新</text>
@@ -69,7 +81,12 @@
 
 			<!-- 来源说明 -->
 			<view class="wbd-meta">
+				<!-- #ifdef MP-TOUTIAO -->
+				<text class="wbd-meta-text">来源：@明日方舟 官博（自动采集存档）。</text>
+				<!-- #endif -->
+				<!-- #ifndef MP-TOUTIAO -->
 				<text class="wbd-meta-text">来源：@明日方舟 官博（自动采集存档）。点「复制博文链接」可粘贴到微博打开并定位到这条博文。</text>
+				<!-- #endif -->
 			</view>
 
 			<!-- 相关：全部官博消息入口 -->
@@ -81,6 +98,7 @@
 			<view class="wbd-spacer"></view>
 
 			<!-- 底部操作栏 -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<view class="wbd-bar">
 				<view class="wbd-bar-btn ghost" @click="openInWeibo">
 					<text class="wbd-bar-text">在微博打开</text>
@@ -89,6 +107,7 @@
 					<text class="wbd-bar-text">复制博文链接</text>
 				</view>
 			</view>
+			<!-- #endif -->
 		</block>
 	</view>
 </template>
@@ -96,6 +115,7 @@
 <script>
 import { fetchWeiboHome, findWeiboPost, formatWeiboTime, countdownOf } from "@/utils/weiboHome.js";
 import { openLink } from "@/utils/openLink.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 
 export default {
 	data() {
@@ -200,6 +220,7 @@ export default {
 			}
 		},
 		copyLink() {
+			if (IS_DOUYIN) return;
 			const link = (this.post && this.post.link) || "";
 			if (!link) return;
 			uni.setClipboardData({
@@ -208,10 +229,12 @@ export default {
 			});
 		},
 		openInWeibo() {
+			if (IS_DOUYIN) return;
 			const link = (this.post && this.post.link) || "https://weibo.com/u/6441489862";
 			openLink(link, { copyTip: "博文链接已复制，去微博打开即可定位到这条博文" });
 		},
 		openProfile() {
+			if (IS_DOUYIN) return;
 			openLink("https://weibo.com/u/6441489862", { copyTip: "微博主页链接已复制，去浏览器打开" });
 		},
 		previewPic(idx) {
@@ -375,6 +398,29 @@ export default {
 	border-radius: 16px;
 	background: var(--wb-card);
 	border: 1px solid var(--wb-card-border);
+}
+.wbd-bubbles {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10rpx;
+	margin-bottom: 16rpx;
+}
+.wbd-bubble {
+	display: inline-block;
+	padding: 6rpx 20rpx;
+	border-radius: 999rpx;
+	background: var(--wb-chip);
+	color: var(--wb-chip-fg);
+	font-size: 23rpx;
+	font-weight: 700;
+	line-height: 1.5;
+	border: 1px solid var(--wb-card-border);
+}
+.wbd-bubble.is-cat {
+	background: var(--wb-accent-soft);
+	color: var(--wb-accent);
+	border-color: transparent;
 }
 .wbd-head {
 	display: flex;

@@ -3154,7 +3154,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			showMarketPriceDisclaimerModal(newValue) {
 			  uni.showModal({
 			    title: '免责声明',
-			    content: '本程序显示的市价信息来源于第三方平台（千岛APP），数据仅供参考。\n\n请注意：\n1. 本程序不保证数据价格的准确性和真实性\n2. 价格可能因市场波动而实时变化\n3. 请以实际交易价格为准\n4. 因依赖此信息造成的任何损失，本程序概不负责\n\n是否同意上述声明并开启市价展示？',
+			    content: '本程序显示的市价信息来源于公开渠道，数据仅供参考。\n\n请注意：\n1. 本程序不保证数据价格的准确性和真实性\n2. 价格可能因市场波动而实时变化\n3. 请以实际交易价格为准\n4. 因依赖此信息造成的任何损失，本程序概不负责\n\n是否同意上述声明并开启市价展示？',
 			    confirmText: '同意开启',
 			    cancelText: '取消',
 			    confirmColor: '#18181b',
@@ -3175,7 +3175,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			        setTimeout(() => {
 			          uni.showModal({
 			            title: '温馨提示',
-			            content: '市价数据来源于千岛APP，仅供参考。实际价格请以交易时为准。',
+			            content: '市价数据来源于公开渠道，仅供参考。实际价格请以交易时为准。',
 			            showCancel: false,
 			            confirmText: '知道了',
 			            confirmColor: '#18181b'

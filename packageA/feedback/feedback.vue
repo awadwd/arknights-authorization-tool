@@ -11,6 +11,7 @@
 				<text class="fb-sub">提交后会进入作者的后台审核队列，重要问题会第一时间看到</text>
 			</view>
 
+			<!-- #ifndef MP-TOUTIAO -->
 			<view class="pr-notice">
 				<text class="pr-notice-title">推荐有能力的博士直接提 PR</text>
 				<text class="pr-notice-desc">可直接前往 GitHub 仓库提交 Pull Request，最快受理、最优先处理；有效 PR 会出现在「关于我们」的开源贡献名单内。</text>
@@ -18,6 +19,7 @@
 					<text class="pr-notice-btn-t">{{ copiedRepo ? '已复制仓库链接' : '点我复制数据仓库链接' }}</text>
 				</view>
 			</view>
+			<!-- #endif -->
 
 			<view class="fb-item">
 				<text class="fb-label">反馈类型</text>
@@ -43,7 +45,12 @@
 
 			<view class="fb-item">
 				<text class="fb-label">联系方式（选填）</text>
+				<!-- #ifdef MP-TOUTIAO -->
+				<input class="fb-input" v-model="contact" placeholder="邮箱或其他联系方式，方便回访" maxlength="40" />
+				<!-- #endif -->
+				<!-- #ifndef MP-TOUTIAO -->
 				<input class="fb-input" v-model="contact" placeholder="QQ / 微信，方便回访" maxlength="40" />
+				<!-- #endif -->
 			</view>
 
 			<button class="fb-submit" :disabled="!canSubmit || submitting" @click="onSubmit">
@@ -61,6 +68,7 @@
 
 <script>
 	import { submitFeedback } from "@/utils/feedbackSubmit.js";
+	import { IS_DOUYIN } from "@/utils/platform.js";
 
 	export default {
 		data() {
@@ -81,6 +89,7 @@
 		},
 		methods: {
 			copyDataRepoLink() {
+				if (IS_DOUYIN) return;
 				uni.setClipboardData({
 					data: "https://github.com/awadwd/arknights-authorization-data",
 					success: () => {

@@ -65,7 +65,9 @@
 			</view>
 
 			<view class="row-actions" v-if="token">
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="btn-ghost small" @click="copyShareLink"><text>复制链接</text></view>
+				<!-- #endif -->
 				<view class="btn-ghost small" :class="{ disabled: uploading }" @click="uploadCode">
 					<text>{{ uploading ? '上传中…' : '换 6 位短码' }}</text>
 				</view>
@@ -87,11 +89,16 @@
 			<view class="card-head">
 				<text class="card-title">恢复别人的设置</text>
 			</view>
+			<!-- #ifdef MP-TOUTIAO -->
+			<text class="card-desc">粘贴口令或 6 位短码即可。</text>
+			<!-- #endif -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<text class="card-desc">粘贴口令、6 位短码，或整条分享链接都可以。</text>
+			<!-- #endif -->
 			<textarea
 				class="input"
 				v-model="input"
-				placeholder="AKP1…  /  K7M2QX  /  https://…?p=AKP1…"
+				:placeholder="isDouyin ? 'AKP1…  /  K7M2QX' : 'AKP1…  /  K7M2QX  /  https://…?p=AKP1…'"
 				placeholder-class="input-ph"
 				:maxlength="-1"
 				auto-height
@@ -157,6 +164,7 @@
 	} from '@/utils/profileShare.js';
 	import { invalidate } from '@/utils/avatarPref.js';
 	import { copyText, openLink } from '@/utils/openLink.js';
+	import { IS_DOUYIN } from '@/utils/platform.js';
 	import { archiveSave, archiveLoad } from '@/utils/cloudSync.js';
 	import errorLog from '@/utils/errorLog.js';
 
@@ -165,6 +173,7 @@
 	export default {
 		data() {
 			return {
+				isDouyin: IS_DOUYIN,
 				dark: false,
 				ownList: [],
 				token: '',
@@ -324,7 +333,7 @@
 			},
 
 			copyShareLink() {
-				if (!this.token) return;
+				if (IS_DOUYIN || !this.token) return;
 				const link = buildShareLink(this.token);
 				if (!link) {
 					// 当前端拿不到网页地址，退化成直接复制口令（同样带说明）

@@ -232,7 +232,13 @@
 
 					<!-- 卡片头部：盒号标题 -->
 					<view class="box-card-header">
-						<text class="box-card-title">{{ result.boxId }}</text>
+						<view class="box-card-header-left">
+							<text class="box-card-title">{{ result.boxId }}</text>
+							<view class="box-face-btn" @click.stop="openBoxPassport(result.boxId, result.boxType)">
+								<view class="box-face-icon"></view>
+								<text class="box-face-btn-t">本盒卡面</text>
+							</view>
+						</view>
 						<view class="box-card-header-right">
 							<view
 								class="box-fav-btn"
@@ -619,7 +625,7 @@
 						</button>
 					</view>
 					<text class="image-tip">点击干员右侧的收藏按钮进行收藏</text>
-					<text class="image-tip" v-if="showMarketPrice">千岛市价不定期更新 · 参考价固定 · 仅供参考</text>
+					<text class="image-tip" v-if="showMarketPrice">市价信息不定期更新 · 参考价固定 · 仅供参考</text>
 				</view>
 			</view>
 		</view>
@@ -630,6 +636,10 @@
 				<view class="box-detail-header">
 					<view class="box-detail-header-left">
 						<text class="box-detail-title">盒号 {{ selectedBox?.boxId }}</text>
+						<view class="box-face-btn" @click.stop="openBoxPassport(selectedBox.boxId, selectedBox.boxType)">
+							<view class="box-face-icon"></view>
+							<text class="box-face-btn-t">本盒卡面</text>
+						</view>
 						<view
 							class="box-fav-btn"
 							:class="{ favorited: selectedBox && isFavorite(selectedBox.boxId) }"
@@ -2372,6 +2382,19 @@ validateSearchWords(searchWords) {
 			if (boxId) q.push('box=' + encodeURIComponent(String(boxId)));
 			uni.navigateTo({
 				url: '/packageB/pages/gacha_next/gacha_next?' + q.join('&'),
+				fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
+			});
+		},
+		// 盒号卡片头部「本盒卡面」：进 Next 预览页，可选本盒内全部可预览干员
+		openBoxPassport(boxId, boxType) {
+			const id = String(boxId || '').trim();
+			if (!id) return;
+			if (!this.supportsPassportPreview(boxType)) {
+				uni.showToast({ title: '该类型盒号暂不支持通行证卡面', icon: 'none' });
+				return;
+			}
+			uni.navigateTo({
+				url: '/packageB/pages/gacha_next/gacha_next?preview=1&roster=1&box=' + encodeURIComponent(id),
 				fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
 			});
 		},
@@ -9616,5 +9639,49 @@ validateSearchWords(searchWords) {
 		background-color: #E6A23C;
 		border-color: #E6A23C;
 		color: #fff;
+	}
+	/* 盒号标题旁「本盒卡面」入口（Search 结果卡 / 盒详情弹窗共用） */
+	.box-card-header-left,
+	.box-detail-header-left {
+		flex-wrap: wrap;
+	}
+	.box-face-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6rpx;
+		padding: 6rpx 16rpx;
+		border-radius: 20rpx;
+		font-size: 22rpx;
+		line-height: 1.4;
+		color: #409EFF;
+		background-color: #ecf5ff;
+		border: 1rpx solid #b3d8ff;
+		white-space: nowrap;
+	}
+	.box-face-icon {
+		width: 18rpx;
+		height: 24rpx;
+		border: 2rpx solid currentColor;
+		border-radius: 4rpx;
+		box-sizing: border-box;
+		position: relative;
+		flex-shrink: 0;
+	}
+	.box-face-icon::after {
+		content: '';
+		position: absolute;
+		left: 3rpx;
+		right: 3rpx;
+		top: 6rpx;
+		height: 2rpx;
+		background: currentColor;
+		box-shadow: 0 5rpx 0 currentColor;
+	}
+	.box-face-btn-t { color: inherit; }
+	.container.theme-ark .box-face-btn,
+	.container.theme-liquidDark .box-face-btn {
+		background-color: rgba(64, 158, 255, 0.16);
+		border-color: rgba(64, 158, 255, 0.4);
+		color: #8cc4ff;
 	}
 </style>

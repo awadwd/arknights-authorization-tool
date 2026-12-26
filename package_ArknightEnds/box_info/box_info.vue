@@ -88,6 +88,7 @@
 </template>
 
 <script>
+	import { IS_DOUYIN } from "@/utils/platform.js";
 	export default {
 		data() {
 			return {
@@ -138,15 +139,22 @@
 		computed: {
 			boxTitle() {
 				const id = String(this.boxId || '');
-				if (!id) return '白名单凭证';
+				if (!id) return '常规款';
 				if (id.indexOf('管理员凭证') === 0) return id;
 				if (id.indexOf('SP') !== -1) return id + '系列';
-				return '白名单凭证 ' + id;
+				return '常规款 ' + id;
 			}
 		},
 		methods: {
 			// 跳转到反馈问卷
 			gotoFeedback() {
+				if (IS_DOUYIN) {
+					uni.navigateTo({
+						url: '/pages/box_feedback_new/box_feedback_new?boxId=' + encodeURIComponent(this.boxId || ''),
+						fail: () => uni.showToast({ title: '打开失败，请稍后重试', icon: 'none' })
+					});
+					return;
+				}
 				console.log('跳转到反馈问卷');
 				try {
 					// 微信小程序跳转方法

@@ -49,14 +49,21 @@
 					<text v-else>今日次数已用完</text>
 				</view>
 				<text class="random-tip">结果随机生成，仅供娱乐 · 一天内多次重试容易抽到重复内容，建议明天再来</text>
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="daily-toggle" @click="toggleTaskPanel">
 					<text class="daily-toggle-text">{{ taskToggleText }}</text>
 				</view>
+				<!-- #endif -->
 			</view>
 		</view>
 
 		<!-- 全局致谢: 选择页与结果页都显示 -->
+		<!-- #ifdef MP-TOUTIAO -->
+		<text v-if="currentStep !== 'loading'" class="global-credit">部分数据来源于玩家整理，如有侵权请联系删除</text>
+		<!-- #endif -->
+		<!-- #ifndef MP-TOUTIAO -->
 		<text v-if="currentStep !== 'loading'" class="global-credit">部分数据来源于小红书：瓜瓜不吃香菜 整理的表格，如有侵权请联系删除</text>
+		<!-- #endif -->
 
 		<view class="step-loading" v-if="currentStep === 'loading'">
 			<view class="loading-wrap">
@@ -89,9 +96,11 @@
 						<text v-else>今日已用完</text>
 					</view>
 				</view>
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="more-draw-btn" v-if="remainingDraws <= 0" @click="toggleTaskPanel">
 					<text class="more-draw-text">次数用完了？做任务或看广告可以换次数</text>
 				</view>
+				<!-- #endif -->
 				<view class="share-entry" @click="openSharePoster">
 					<text class="share-entry-text">分享这次结果</text>
 					<text class="share-entry-sub">存成图片 / 小程序卡片</text>
@@ -143,9 +152,11 @@
 						<text v-else>今日已用完</text>
 					</view>
 				</view>
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="more-draw-btn" v-if="remainingDraws <= 0" @click="toggleTaskPanel">
 					<text class="more-draw-text">次数用完了？做任务或看广告可以换次数</text>
 				</view>
+				<!-- #endif -->
 				<view class="share-entry" @click="openSharePoster">
 					<text class="share-entry-text">分享这次结果</text>
 					<text class="share-entry-sub">存成图片 / 小程序卡片</text>
@@ -216,6 +227,7 @@
 				</view>
 			</view>
 
+			<!-- #ifndef MP-TOUTIAO -->
 			<view class="shot-foot">
 				<image class="shot-qr" src="/static/wechat-code.jpg" mode="aspectFit"></image>
 				<view class="shot-foot-text">
@@ -223,6 +235,7 @@
 					<text class="shot-foot-sub">方舟通行证谷子查询工具</text>
 				</view>
 			</view>
+			<!-- #endif -->
 
 			<view class="shot-bar" v-if="!capturing">
 				<view class="poster-btn" @click="closeSharePoster"><text>关闭</text></view>
@@ -237,6 +250,9 @@
 				<!-- #ifdef H5 -->
 				<view class="poster-btn primary" @click="copyShareText"><text>复制文案</text></view>
 				<!-- #endif -->
+				<!-- #ifdef MP-TOUTIAO -->
+				<view class="poster-btn primary" @click="copyShareText"><text>复制文案</text></view>
+				<!-- #endif -->
 			</view>
 
 			<view class="poster-hint" v-if="!capturing">
@@ -245,8 +261,8 @@
 		</view>
 
 	<!-- 每日任务抽屉 -->
-		<view class="task-mask" v-if="panelOpen" @click="toggleTaskPanel"></view>
-		<view class="task-sheet" :class="{ open: panelOpen }">
+		<view class="task-mask" v-if="panelOpen && !isDouyin" @click="toggleTaskPanel"></view>
+		<view class="task-sheet" :class="{ open: panelOpen }" v-if="!isDouyin">
 			<view class="task-sheet-head">
 				<view class="task-sheet-title-wrap">
 					<text class="task-sheet-title">今日额外机会</text>
@@ -298,6 +314,7 @@
 <script>
 import errorLog from "@/utils/errorLog.js";
 import { getDailyProgress, unlockUnlimited, saveDailyState, syncDailyQuota, reportDailyConsume } from "@/utils/dailyTask.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 import { todayStr } from "@/utils/cloudSync.js";
 import { hasElite2, avatarOf } from "@/utils/eliteAvatar.js";
 import { openMpShareShot } from "@/utils/screenshot.js";
@@ -320,6 +337,7 @@ export default {
 			// 每日限制: 1 次正式 + 1 次额外, 次日重置
 			todayDate: '',
 			usedToday: 0, // 今日已使用次数 (0/1/2)
+			isDouyin: IS_DOUYIN, // 抖音端：去掉引流/平台相关展示
 			extraUsed: false, // 今日是否已用过额外 1 次
 			luckyBoost: 0, // 额外抽取时临时提高彩蛋概率
 			// 每日任务
@@ -779,6 +797,9 @@ export default {
 		};
 	},
 	computed: {
+		quotaEmptyTip() {
+			return this.isDouyin ? '今日次数已用完' : '今日次数已用完，做任务或看广告可换次数';
+		},
 		selectedOptionLabel() {
 			const f = this.options.find(o => o.key === this.selectedOption);
 			return f ? f.label : '';
@@ -833,6 +854,12 @@ export default {
 			// #endif
 			// #ifdef H5
 			return '用系统截图保存这张卡片，或复制文案分享';
+			// #endif
+			// #ifdef MP-TOUTIAO
+			return '用系统截图保存这张卡片，或复制文案分享';
+			// #endif
+			// #ifdef MP-WEIXIN
+			// (WeChat 分支已在上方返回)
 			// #endif
 			return '';
 		}
@@ -1074,6 +1101,10 @@ loadThemeSetting() {
 
 		// 用户点击「看一次广告」
 		watchAd() {
+			if (this.isDouyin) {
+				uni.showToast({ title: '该功能暂不支持', icon: 'none' });
+				return;
+			}
 			if (this.unlimited) {
 				uni.showToast({ title: '今日已解锁无限次', icon: 'none' });
 				return;
@@ -1356,7 +1387,7 @@ loadThemeSetting() {
 				return;
 			}
 			if (this.remainingDraws <= 0) {
-				uni.showToast({ title: '今日次数已用完，做任务或看广告可换次数', icon: 'none' });
+				uni.showToast({ title: this.quotaEmptyTip, icon: 'none' });
 				return;
 			}
 			this.currentStep = 'loading';
@@ -1617,7 +1648,7 @@ loadThemeSetting() {
 				warn: r.warn || '',
 				avatar: (!lucky && r.avatar) ? this.imgSrc(r.avatar) : '',
 				special: r.special || '',
-				qrTitle: '微信扫码 · 测测你今天宜挂什么',
+				qrTitle: this.isDouyin ? '' : '微信扫码 · 测测你今天宜挂什么',
 				shareTitle: this.shareCardTitle(),
 				sharePath: this.shareCardPath()
 			};
@@ -1705,7 +1736,7 @@ loadThemeSetting() {
 
 		recommendAgain() {
 			if (this.remainingDraws <= 0) {
-				uni.showToast({ title: '今日次数已用完，做任务或看广告可换次数', icon: 'none' });
+				uni.showToast({ title: this.quotaEmptyTip, icon: 'none' });
 				return;
 			}
 			// 额外抽取: 临时把彩蛋概率从 0.5% 提到 5% (仍属低概率, 不易抽到)

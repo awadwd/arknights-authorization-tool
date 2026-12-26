@@ -6,10 +6,12 @@
 				<image class="app-logo" src="/static/app-logo.png" mode="aspectFit"></image>
 			</view>
 			<text class="app-name">方舟终末白名单凭证小助手</text>
+			<!-- #ifndef MP-TOUTIAO -->
 			<image class="qq-logo" src="/static/QQ.png"></image><text class="app-version">反馈群：128568825</text>
 			<p></p>
 			<image class="qq-logo" src="/static/QQ.png"></image><text class="app-version">通行证交流群：1045868302</text>
 			<p></p>
+			<!-- #endif -->
 			<text class="app-version-link" @click="gotoNotice('697a057b1f9139d2e7b9b6a7')">免责声明</text>
 			<text class="app-version-link" @click="gotoNotice('697a059bf07d9206ee9a9550')">长期公告</text>
 			<text class="app-version-link" @click="gotoNotice('697a04d052987431f1b5d5a7')">隐私政策</text>
@@ -62,6 +64,7 @@
 						<text class="contributor-role">{{ contributor.contribution }}</text>
 					</view>
 					
+					<!-- #ifndef MP-TOUTIAO -->
 					<view class="contributor-item"  @click="onCarouselItemClick()">
 						<view class="avatar-container">
 							<image class="contributor-avatar" src="/static/add.png" mode="aspectFit"></image>
@@ -69,6 +72,7 @@
 						<text class="contributor-name">加入贡献</text>
 						<text class="contributor-role">加入玩家贡献</text>
 					</view>
+					<!-- #endif -->
 				</view>
 				<view class="expand-section" v-if="contributors.length > 4">
 					<text class="expand-text" @click="toggleExpand('contributors')">
@@ -79,6 +83,7 @@
 			</view>
 		</view>
 
+		<!-- #ifndef MP-TOUTIAO -->
 		<!-- 服务支持 -->
 		<view class="section">
 			<view class="section-header">
@@ -118,6 +123,8 @@
 			</view>
 		</view>
 
+		<!-- #endif -->
+		<!-- #ifndef MP-TOUTIAO -->
 		<!-- 特别鸣谢 -->
 		<view class="section">
 			<view class="section-header">
@@ -146,6 +153,7 @@
 			</view>
 		</view>
 
+		<!-- #endif -->
 		<!-- 版权信息 -->
 		<view class="footer-section">
 			<text class="copyright-text">方舟终末白名单凭证小助手</text>
@@ -155,6 +163,7 @@
 </template>
 
 <script>
+	import { IS_DOUYIN } from "@/utils/platform.js";
 	export default {
 		data() {
 			return {
@@ -221,6 +230,7 @@
 		
 		methods: {
 			gotofeedback() {
+				if (IS_DOUYIN) return;
 				wx.openEmbeddedMiniProgram({
 				appId: 'wxebadf544ddae62cb',
 				path: 'pages/webview/index?sid=24775309&hash=7022&navigateBackMiniProgram=true',});
@@ -251,6 +261,7 @@
 			
 			
 			onCarouselItemClick() {
+			  if (IS_DOUYIN) return;
 			  // 统一复制固定链接并提示用户
 			  const fixedLink = "https://afdian.com/a/AuthorizationSeries";
 			  
@@ -276,12 +287,14 @@
 			
 			//跳转至微信小程序问卷页面
 			gotoquestionnaire() {
+				if (IS_DOUYIN) return;
 				wx.openEmbeddedMiniProgram({
 				appId: 'wxebadf544ddae62cb',
 				path: 'pages/webview/index?sid=25128247&hash=3578&navigateBackMiniProgram=true',});
 			},
 			
 			gotoCustomSerachWordquestionnaire(){
+				if (IS_DOUYIN) return;
 				wx.openEmbeddedMiniProgram({
 					appId: 'wxebadf544ddae62cb',
 					path: 'pages/webview/index?sid=24662080&hash=738a&navigateBackMiniProgram=true',

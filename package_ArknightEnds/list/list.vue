@@ -122,7 +122,7 @@
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 市价信息来源于千岛APP，数据仅供参考，请以实际为准</text>
+		  <text class="hint-text">💡 市价信息来源于公开渠道，数据仅供参考，请以实际为准</text>
 		</view>
 		
 		<!-- 盒号与干员列表 -->
@@ -441,15 +441,12 @@
 				defaultAvatar: '/static/endfield/default-avatar.png',
 				avatarCache: {},
 				filterIndex: 0,
-				filterOptions: ['全部盒类型', '常规款', '白名单凭证', 'SP系列款', '特别通行认证', '联动款', '音律联觉通行证'],
+				filterOptions: ['全部盒类型', '管理员凭证系列', '常规款', 'SP系列款'],
 				filterMap: {
 					0: 'all',
 					1: 'normal',
 					2: 'whitelist',
-					3: 'sp',
-					4: 'special',
-					5: 'cooperation',
-					6: 'ambience'
+					3: 'sp'
 				},
 				sortIndex: 0,
 				sortOrder: 'asc',
@@ -1605,10 +1602,7 @@
 				const priorityMap = {
 					'normal': 1,
 					'whitelist': 2,
-					'sp': 3,
-					'special': 4,
-					'cooperation': 4,
-					'ambience': 5
+					'sp': 3
 				};
 				return priorityMap[boxType] || 999;
 			},
@@ -1626,25 +1620,19 @@
 			// 获取盒子类型文本
 			getBoxTypeText(boxType) {
 				const typeMap = {
-					'whitelist': '白名单凭证',
-					'sp': 'SP系列款',
-					'special': '特别通行认证',
-					'cooperation': '联动款',
-					'ambience': '音律联觉通行证',
-					'normal': '常规款'
+					'normal': '管理员凭证系列',
+					'whitelist': '常规款',
+					'sp': 'SP系列款'
 				};
-				return typeMap[boxType] || '常规款';
+				return typeMap[boxType] || '管理员凭证系列';
 			},
 			
 			// 获取盒子类型样式类
 			getBoxTypeClass(boxType) {
 				const classMap = {
+					'normal': 'type-normal',
 					'whitelist': 'type-whitelist',
-					'sp': 'type-sp',
-					'special': 'type-special',
-					'cooperation': 'type-cooperation',
-					'ambience': 'type-ambience',
-					'normal': 'type-normal'
+					'sp': 'type-sp'
 				};
 				return classMap[boxType] || 'type-normal';
 			},
@@ -2169,17 +2157,7 @@
 		color: #fff;
 	}
 	
-	.type-special {
-		background-color: #F56C6C;
-	}
 	
-	.type-cooperation {
-		background-color: #e4e4e7;
-	}
-	
-	.type-ambience {
-		background-color: #FBFB45;
-	}
 	
 	.view-info-btn {
 		background-color: #67C23A;

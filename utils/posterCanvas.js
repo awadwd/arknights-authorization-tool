@@ -12,6 +12,8 @@
  * 页面只需要放一个离屏 <canvas canvas-id="xxx">，然后调用 renderXxxPoster()。
  */
 
+import { IS_DOUYIN } from '@/utils/platform.js';
+
 const LOGIC_W = 375;
 const PAD = 12;
 const CARD_W = LOGIC_W - PAD * 2;
@@ -217,7 +219,7 @@ export function renderDailyPoster(payload, canvasId, owner) {
 	const p = payload || {};
 	return Promise.all([
 		preload(p.avatar),
-		preload('/static/wechat-code.jpg')
+		(IS_DOUYIN ? Promise.resolve(null) : preload('/static/wechat-code.jpg'))
 	]).then((imgs) => {
 		const qr = imgs[1];
 		const avatar = imgs[0];
@@ -237,7 +239,7 @@ export function renderDailyPoster(payload, canvasId, owner) {
 		const cardH = HEAD_H + opH + 12 + reasonH
 			+ (warnH ? 8 + warnH : 0)
 			+ 34              // 免责一句
-			+ FOOT_H
+			+ (IS_DOUYIN ? 0 : FOOT_H)
 			+ 14;             // 卡片底留白
 		const totalH = CARD_Y + cardH + 46;
 
@@ -319,7 +321,9 @@ export function renderDailyPoster(payload, canvasId, owner) {
 		cy += 34;
 
 		// 页脚
-		paintFooter(ctx, qr, p.qrTitle || '微信扫码 · 测测你今天宜挂什么', '方舟通行证谷子查询工具', cy);
+		if (!IS_DOUYIN) {
+			paintFooter(ctx, qr, p.qrTitle || '微信扫码 · 测测你今天宜挂什么', '方舟通行证谷子查询工具', cy);
+		}
 
 		return exportCanvas(canvasId, totalH, owner, ctx);
 	});
@@ -330,7 +334,7 @@ export function renderDailyPoster(payload, canvasId, owner) {
  * ============================================================ */
 export function renderGalleryPoster(payload, canvasId, owner) {
 	const p = payload || {};
-	return preload('/static/wechat-code.jpg').then((qr) => {
+	return (IS_DOUYIN ? Promise.resolve(null) : preload('/static/wechat-code.jpg')).then((qr) => {
 		const ctx = uni.createCanvasContext(canvasId, owner);
 		const CX = PAD + CARD_PAD;
 		const CARD_Y = PAD;
@@ -369,7 +373,7 @@ export function renderGalleryPoster(payload, canvasId, owner) {
 
 		// 头部：大数字区 98 + 分隔线占位 16
 		const HEAD_H = 98 + 16;
-		const cardH = HEAD_H + (chipsH ? chipsH + 14 : 0) + noteH + FOOT_H + 14;
+		const cardH = HEAD_H + (chipsH ? chipsH + 14 : 0) + noteH + (IS_DOUYIN ? 0 : FOOT_H + 14);
 		const totalH = CARD_Y + cardH + 46;
 
 		ctx.fillStyle = C.page;
@@ -436,7 +440,9 @@ export function renderGalleryPoster(payload, canvasId, owner) {
 		cy += noteH;
 
 		// 页脚
-		paintFooter(ctx, qr, p.qrTitle || '微信扫码 · 记录你的每一张通行证', '数据只存在本机，不上传服务器', cy);
+		if (!IS_DOUYIN) {
+			paintFooter(ctx, qr, p.qrTitle || '微信扫码 · 记录你的每一张通行证', '数据只存在本机，不上传服务器', cy);
+		}
 
 		return exportCanvas(canvasId, totalH, owner, ctx);
 	});

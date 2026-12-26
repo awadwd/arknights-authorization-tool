@@ -14,20 +14,28 @@
 			<view class="lc-body">
 				<text class="lc-p" v-for="(p, pi) in s.paras" :key="pi">{{ p }}</text>
 			</view>
+			<!-- #ifndef MP-TOUTIAO -->
 			<view class="lc-link" v-if="s.url" @click="copyLink(s.url)">
 				<text class="lc-link-t">{{ s.url }}</text>
 				<text class="lc-link-a">复制</text>
 			</view>
+			<!-- #endif -->
 		</view>
 
 		<view class="lic-foot">
+			<!-- #ifdef MP-TOUTIAO -->
+			<text class="lf-p">如果你认为这里的任何一处引用侵犯了你的权利，请通过「关于我们 → 问题反馈」联系我们，我们会在核实后立即处理。</text>
+			<!-- #endif -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<text class="lf-p">如果你认为这里的任何一处引用侵犯了你的权利，请通过「关于我们 → 反馈群」联系我们，我们会在核实后立即处理。</text>
+			<!-- #endif -->
 			<text class="lf-at">最后更新：2026-12-13</text>
 		</view>
 	</view>
 </template>
 
 <script>
+import { IS_DOUYIN } from "@/utils/platform.js";
 /* 一次性写死的静态说明，不用接口：这类文本改得慢，也不该在离线时打不开 */
 const SECTIONS = [
 	{
@@ -36,11 +44,11 @@ const SECTIONS = [
 		license: 'MIT（仅代码）',
 		tone: 'own',
 		paras: [
-			'本项目源码公开在 GitHub（awadwd/arknights-authorization-tool），除第三方素材与游戏数据外，程序代码以 MIT 协议分享：可自由使用、修改、分发，保留版权声明即可。',
+			'本项目源码公开在 GitHub（awadwd/Arknights-Authorization-Tool），除第三方素材与游戏数据外，程序代码以 MIT 协议分享：可自由使用、修改、分发，保留版权声明即可。',
 			'盒号数据、卡面配色等整理成果跟随代码一并以 MIT 提供，但其中涉及的干员名、立绘、标识仍归原权利人，不在本项目的授权范围内。',
 			'禁止将本工具或其衍生版本用于商业售卖、代查收费、代印接单等盈利场景。'
 		],
-		url: 'https://github.com/awadwd/arknights-authorization-tool'
+		url: 'https://github.com/awadwd/Arknights-Authorization-Tool'
 	},
 	{
 		name: 'AKMT Vector Studio / arknights-merch-generator',
@@ -112,7 +120,7 @@ export default {
 	},
 	methods: {
 		copyLink(url) {
-			if (!url) return;
+			if (IS_DOUYIN || !url) return;
 			try {
 				uni.setClipboardData({
 					data: url,

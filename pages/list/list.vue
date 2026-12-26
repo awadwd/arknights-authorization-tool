@@ -69,14 +69,14 @@
 				</view>
 				<view class="pagination-controls">
 					<view class="page-btn-row">
-						<button class="page-btn" :disabled="currentPage <= 1" @click="goToFirstPage">首页</button>
-						<button class="page-btn" :disabled="currentPage <= 1" @click="prevPage">上一页</button>
-						<button class="page-btn" :disabled="currentPage >= totalPages" @click="nextPage">下一页</button>
-						<button class="page-btn" :disabled="currentPage >= totalPages" @click="goToLastPage">尾页</button>
+						<button class="page-btn" :disabled="currentPage <= 1" data-eventsync="true" @click="goToFirstPage">首页</button>
+						<button class="page-btn" :disabled="currentPage <= 1" data-eventsync="true" @click="prevPage">上一页</button>
+						<button class="page-btn" :disabled="currentPage >= totalPages" data-eventsync="true" @click="nextPage">下一页</button>
+						<button class="page-btn" :disabled="currentPage >= totalPages" data-eventsync="true" @click="goToLastPage">尾页</button>
 					</view>
 					<view class="jump-group">
 						<input class="jump-input" type="number" v-model="jumpPageInput" placeholder="页码" />
-						<button class="jump-btn" @click="handleJumpPage">跳转</button>
+						<button class="jump-btn" data-eventsync="true" @click="handleJumpPage">跳转</button>
 					</view>
 				</view>
 			</view>
@@ -103,15 +103,15 @@
 
 			<view class="pagination-controls">
 				<view class="page-btn-row">
-					<button class="page-btn" :disabled="currentPage <= 1" @click="goToFirstPage">首页</button>
-					<button class="page-btn" :disabled="currentPage <= 1" @click="prevPage">上一页</button>
-					<button class="page-btn" :disabled="currentPage >= totalPages" @click="nextPage">下一页</button>
-					<button class="page-btn" :disabled="currentPage >= totalPages" @click="goToLastPage">尾页</button>
+					<button class="page-btn" :disabled="currentPage <= 1" data-eventsync="true" @click="goToFirstPage">首页</button>
+					<button class="page-btn" :disabled="currentPage <= 1" data-eventsync="true" @click="prevPage">上一页</button>
+					<button class="page-btn" :disabled="currentPage >= totalPages" data-eventsync="true" @click="nextPage">下一页</button>
+					<button class="page-btn" :disabled="currentPage >= totalPages" data-eventsync="true" @click="goToLastPage">尾页</button>
 				</view>
 				<!-- 跳转至指定页 -->
 				<view class="jump-group">
 					<input class="jump-input" type="number" v-model="jumpPageInput" placeholder="页码" />
-					<button class="jump-btn" @click="handleJumpPage">跳转</button>
+					<button class="jump-btn" data-eventsync="true" @click="handleJumpPage">跳转</button>
 				</view>
 			</view>
 		</view>
@@ -130,7 +130,7 @@
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 千岛市价不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
+		  <text class="hint-text">💡 市价信息不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
 		</view>
 		
 		<!-- 盒号与干员列表 -->
@@ -142,16 +142,23 @@
 			>
 				<!-- 卡片头部：盒号标题 -->
 				<view class="box-card-header">
-					<text class="box-card-title">盒号 {{ box.Box_id }}</text>
+					<view class="box-card-header-left">
+						<text class="box-card-title">盒号 {{ box.Box_id }}</text>
+						<view class="box-face-btn" data-eventsync="true" @click.stop="openBoxPassport(box.Box_id, box.Box_type)">
+							<view class="box-face-icon"></view>
+							<text class="box-face-btn-t">本盒卡面</text>
+						</view>
+					</view>
 					<view class="box-card-header-right">
 						<view
 							class="box-fav-btn"
 							:class="{ favorited: isFavorite(box.Box_id) }"
+							data-eventsync="true"
 							@click.stop="toggleFavorite(box.Box_id)"
 						>
 							{{ isFavorite(box.Box_id) ? '★ 已收藏' : '☆ 收藏' }}
 						</view>
-						<view class="box-fix-btn" @click.stop="goToBoxFeedback(box.Box_id)">纠错</view>
+						<view class="box-fix-btn" data-eventsync="true" @click.stop="goToBoxFeedback(box.Box_id)">纠错</view>
 						<text class="box-card-type" :class="getBoxTypeClass(box.Box_type)">
 							{{ getBoxTypeText(box.Box_type) }}
 						</text>
@@ -261,7 +268,7 @@
 			<text class="update-info" v-if="localUpdateTime">方舟通行证谷子查询工具</text>
 			<text class="update-info" v-if="cloudUpdateTime">本工具为玩家自制，与官方无关</text>
 			<text class="version-info" v-if="currentVersion">数据版本: {{ currentVersion }}</text>
-			<text class="update-info" v-if="showMarketPrice">千岛市价不定期更新 · 参考价固定 · 仅供参考</text>
+			<text class="update-info" v-if="showMarketPrice">市价信息不定期更新 · 参考价固定 · 仅供参考</text>
 		</view>
 		
 		<!-- 盒内干员收藏模态框 -->
@@ -748,8 +755,9 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			},
 
 			// 翻页后的误触窗口（600ms）：此期间列表内点击热点一律忽略
+			// pageSwitchLock 期间同样视为守卫中（与 .paging-lock 同一时段）
 			isPageSwitchGuarded() {
-				return Date.now() - (this.lastPageSwitchAt || 0) < 600;
+				return !!this.pageSwitchLock || Date.now() - (this.lastPageSwitchAt || 0) < 600;
 			},
 
 			// 切换官方大图展开/收起
@@ -806,6 +814,20 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			    	if (boxId) q.push('box=' + encodeURIComponent(String(boxId)));
 			    	uni.navigateTo({
 			    		url: '/packageB/pages/gacha_next/gacha_next?' + q.join('&'),
+			    		fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
+			    	});
+			    },
+			    /* 盒号卡片头部「本盒卡面」：进 Next 预览页，可选本盒内全部可预览干员 */
+			    openBoxPassport(boxId, boxType) {
+			    	if (this.isPageSwitchGuarded && this.isPageSwitchGuarded()) return;
+			    	const id = String(boxId || '').trim();
+			    	if (!id) return;
+			    	if (!this.supportsPassportPreview(boxType)) {
+			    		uni.showToast({ title: '该类型盒号暂不支持通行证卡面', icon: 'none' });
+			    		return;
+			    	}
+			    	uni.navigateTo({
+			    		url: '/packageB/pages/gacha_next/gacha_next?preview=1&roster=1&box=' + encodeURIComponent(id),
 			    		fail() { uni.showToast({ title: '打不开卡面预览', icon: 'none' }); }
 			    	});
 			    },
@@ -2062,7 +2084,8 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				this.lastPageSwitchAt = Date.now();
 				this.currentPage = target;
 				// 兜底解锁：即使 nextTick 那步抛异常，列表也不会永久点不动
-				setTimeout(() => { this.pageSwitchLock = false; }, 600);
+				// 页面锁 300ms（快速连点下一页仍然跟手），卡片热点另有 600ms 守卫
+				setTimeout(() => { this.pageSwitchLock = false; }, 300);
 				// 回到顶部，抹掉两页高度差带来的滚动锚定漂移
 				this.$nextTick(() => {
 					try {
@@ -4031,6 +4054,54 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		align-items: center;
 		gap: 12rpx;
 		flex-shrink: 0;
+	}
+	.box-card-header-left {
+		display: flex;
+		align-items: center;
+		gap: 12rpx;
+		min-width: 0;
+		flex-wrap: wrap;
+	}
+	/* 盒号标题旁「本盒卡面」入口（PC 上也补了悬停手型） */
+	.box-face-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6rpx;
+		padding: 6rpx 16rpx;
+		border-radius: 20rpx;
+		font-size: 22rpx;
+		line-height: 1.4;
+		color: #409EFF;
+		background-color: #ecf5ff;
+		border: 1rpx solid #b3d8ff;
+		white-space: nowrap;
+	}
+	.box-face-icon {
+		width: 18rpx;
+		height: 24rpx;
+		border: 2rpx solid currentColor;
+		border-radius: 4rpx;
+		box-sizing: border-box;
+		position: relative;
+		flex-shrink: 0;
+	}
+	.box-face-icon::after {
+		content: '';
+		position: absolute;
+		left: 3rpx;
+		right: 3rpx;
+		top: 6rpx;
+		height: 2rpx;
+		background: currentColor;
+		box-shadow: 0 5rpx 0 currentColor;
+	}
+	.box-face-btn-t { color: inherit; }
+	html.is-win-shell .box-face-btn { cursor: pointer; }
+	html.is-win-shell .theme-ark .box-face-btn,
+	html.is-win-shell .theme-liquidDark .box-face-btn {
+		background-color: rgba(64, 158, 255, 0.16);
+		border-color: rgba(64, 158, 255, 0.4);
+		color: #8cc4ff;
 	}
 	.box-fav-btn {
 		display: inline-flex;

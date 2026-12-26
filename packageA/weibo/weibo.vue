@@ -66,7 +66,12 @@
 		<view class="wb-state" v-else-if="!filtered.length">
 			<text class="wb-state-t">{{ hasFilter ? '没有符合条件的博文' : '暂无官博消息' }}</text>
 			<text class="wb-state-s" v-if="hasFilter">换个关键字，或者放宽时间范围试试</text>
+			<!-- #ifdef MP-TOUTIAO -->
+			<text class="wb-state-s" v-else>暂无官博消息，请稍后刷新</text>
+			<!-- #endif -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<text class="wb-state-s" v-else>服务端还没收到采集数据：先在微博页装上「微博采集」油猴脚本并填好采集令牌</text>
+			<!-- #endif -->
 			<view class="wb-retry" v-if="hasFilter" @click="resetAll"><text class="wb-retry-text">清除筛选</text></view>
 			<view class="wb-retry" v-else @click="refresh(true)"><text class="wb-retry-text">刷新</text></view>
 		</view>
@@ -124,9 +129,11 @@
 						</view>
 					</block>
 					<view class="wb-card-foot">
+						<!-- #ifndef MP-TOUTIAO -->
 						<view class="wb-copy" @click.stop="copyLink(p)">
 							<text class="wb-copy-text">复制链接</text>
 						</view>
+						<!-- #endif -->
 						<view class="wb-foot-right">
 							<view class="wb-toggle" @click.stop="toggleExpand(p)">
 								<text class="wb-toggle-text">{{ isExpanded(p) ? '收起' : '展开' }}</text>
@@ -139,12 +146,18 @@
 		</view>
 
 		<view class="wb-note" v-if="cards.length">
+			<!-- #ifdef MP-TOUTIAO -->
+			<text class="wb-note-text">内容来自服务端采集存档（保留 120 天）。点击卡片在站内查看全文与配图。</text>
+			<!-- #endif -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<text class="wb-note-text">内容来自服务端采集存档（保留 120 天）。点击卡片在站内查看全文与配图，或复制链接到微博打开原博。</text>
+			<!-- #endif -->
 		</view>
 	</view>
 </template>
 
 <script>
+import { IS_DOUYIN } from "@/utils/platform.js";
 import {
 	fetchWeiboHome,
 	peekWeiboHome,
@@ -223,7 +236,8 @@ function decoratePost(p, nowMs) {
 
 	const cd = p.targetTime ? countdownOf(p.targetTime, nowMs) : "";
 	return Object.assign({}, p, {
-		cardTitle: title,
+		// 后台「人工提炼」填了标题时优先展示（如 CP33场贩）
+		cardTitle: p.label || title,
 		desc,
 		badge: p.isTop ? "置顶" : (p.isNew ? "上新" : ""),
 		dateText: dateOfPost(p),
@@ -398,6 +412,7 @@ export default {
 			});
 		},
 		copyLink(p) {
+			if (IS_DOUYIN) return;
 			const link = (p && p.link) || "";
 			if (!link) return;
 			uni.setClipboardData({

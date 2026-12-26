@@ -398,21 +398,18 @@ export default {
 		},
 		getBoxTypeText(t) {
 			const map = {
-				whitelist: '白名单凭证',
-				sp: 'SP系列款',
-				special: '特别通行认证',
-				cooperation: '联动款',
-				ambience: '音律联觉',
-				normal: '常规款'
+				normal: '管理员凭证系列',
+				whitelist: '常规款',
+				sp: 'SP系列款'
 			};
-			return map[t] || '常规款';
+			return map[t] || '管理员凭证系列';
 		},
 		boxDisplayName(box) {
 			const id = String((box && box.Box_id) || '');
 			if (!id) return '';
 			if (id.indexOf('管理员凭证') === 0) return id;
 			if (id.indexOf('SP') !== -1) return id + '系列';
-			return '白名单凭证 ' + id;
+			return '常规款 ' + id;
 		},
 		getBoxCharacters(box) {
 			const list = [];

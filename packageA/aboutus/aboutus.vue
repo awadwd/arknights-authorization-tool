@@ -6,10 +6,12 @@
 				<image class="app-logo" src="/static/app-logo.png" mode="aspectFit"></image>
 			</view>
 			<text class="app-name">方舟通行证谷子查询工具</text>
+			<!-- #ifndef MP-TOUTIAO -->
 			<image class="qq-logo" src="/static/tencent-channel.png"></image><text class="app-version-link" @click="gotofeedbackQQgroup()">QQ交流频道</text>
 			<p></p>
 			<image class="qq-logo" src="/static/QQ.png"></image><text class="app-version">反馈群：128568825</text>
 			<p></p>
+			<!-- #endif -->
 			<text class="app-version-link" @click="gotoNotice('697a057b1f9139d2e7b9b6a7')">免责声明</text>
 			<text class="app-version-link" @click="gotoNotice('697a059bf07d9206ee9a9550')">长期公告</text>
 			<text class="app-version-link" @click="gotoNotice('697a04d052987431f1b5d5a7')">隐私政策</text>
@@ -17,6 +19,7 @@
 			
 		</view>
 
+		<!-- #ifndef MP-TOUTIAO -->
 		<!-- 开源贡献 -->
 		<view class="section">
 			<view class="section-header section-header-toggle" @click="githubSectionOpen = !githubSectionOpen">
@@ -74,6 +77,7 @@
 			</view>
 		</view>
 
+		<!-- #endif -->
 		<!-- 玩家贡献 -->
 		<view class="section">
 			<view class="section-header">
@@ -93,6 +97,7 @@
 						<text class="contributor-role">{{ contributor.contribution }}</text>
 					</view>
 					
+					<!-- #ifndef MP-TOUTIAO -->
 					<view class="contributor-item"  @click="onCarouselItemClick()">
 						<view class="avatar-container">
 							<image class="contributor-avatar avatar-glyph" src="/static/add.png" mode="aspectFit"></image>
@@ -100,6 +105,7 @@
 						<text class="contributor-name">加入贡献</text>
 						<text class="contributor-role">加入玩家贡献</text>
 					</view>
+					<!-- #endif -->
 				</view>
 				<view class="expand-section" v-if="allContributors.length > 4">
 					<text class="expand-text" @click="toggleExpand('contributors')">
@@ -124,6 +130,7 @@
 						<text class="support-name">问题反馈</text>
 						<text class="support-desc">遇到问题或有好建议？欢迎反馈</text>
 					</view>
+					<!-- #ifndef MP-TOUTIAO -->
 					<view class="support-item" @click="gotoquestionnaire()">
 						<view class="support-icon-container">
 							<image class="support-icon" src="/static/notice-icon.png" mode="aspectFit"></image>
@@ -138,6 +145,7 @@
 						<text class="support-name">外号搜索词征集</text>
 						<text class="support-desc">参与征集干员搜索外号词问卷</text>
 					</view>
+					<!-- #endif -->
 					<!-- <view class="support-item">
 						<view class="support-icon-container">
 							<image class="support-icon" src="/static/support-icon.png" mode="aspectFit"></image>
@@ -179,6 +187,7 @@
 
 		
 
+		<!-- #ifndef MP-TOUTIAO -->
 		<!-- 特别鸣谢 -->
 		<view class="section">
 			<view class="section-header">
@@ -207,11 +216,13 @@
 			</view>
 		</view>
 
+		<!-- #endif -->
 		<!-- 版权信息 -->
 		<view class="footer-section">
 			<text class="copyright-text">方舟通行证谷子查询工具</text>
 			<text class="copyright-text">本工具为玩家自制，与官方无关</text>
 		</view>
+		<!-- #ifndef MP-TOUTIAO -->
 		<!-- QQ 交流频道弹窗 -->
 		<view class="qq-modal-mask" v-if="showQQModal" @tap="closeQQModal" @touchmove.stop.prevent>
 			<view class="qq-modal" @tap.stop>
@@ -228,6 +239,7 @@
 				<text class="qq-modal-tip">长按保存图片 并前往神秘企鹅软件识别加入</text>
 			</view>
 		</view>
+		<!-- #endif -->
 		<ak-music-bar />
 	</view>
 </template>
@@ -236,6 +248,7 @@
 	import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 	export default {
 		data() {
@@ -268,16 +281,16 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 				// GitHub 开源贡献数据
 				githubRepos: [
 					{
-						full: 'awadwd/arknights-authorization-tool',
-						name: 'arknights-authorization-tool',
+						full: 'awadwd/Arknights-Authorization-Tool',
+						name: 'Arknights-Authorization-Tool',
 						desc: '谷子查询工具主程序仓库',
-						url: 'https://github.com/awadwd/arknights-authorization-tool',
+						url: 'https://github.com/awadwd/Arknights-Authorization-Tool',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					},
 					{
 						full: 'awadwd/arknights-authorization-data',
-						name: 'arknights-authorization-data',
-						desc: '数据仓库（盒号 / 干员 / 市价 / 版本数据）',
+						name: 'Series-mirror',
+						desc: '数据仓库（Series 镜像）',
 						url: 'https://github.com/awadwd/arknights-authorization-data',
 						stats: { stars: '--', forks: '--', commits: '--', contributors: '--' }
 					}
@@ -544,6 +557,7 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			},
 			
 			gotoGithubRepo(repo) {
+				if (IS_DOUYIN) return;
 				openLink(repo && repo.url);
 			},
 			// 意见反馈：走站内表单，直接进服务端审核队列（不再跳腾讯问卷）
@@ -557,6 +571,7 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			},
 			
 			gotofeedbackQQgroup() {
+				if (IS_DOUYIN) return;
 				this.qqCopied = false;
 				this.showQQModal = true;
 			},
@@ -605,7 +620,7 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			},
 			
 			gotogithubmainrepo() {
-				openLink("https://github.com/awadwd/arknights-authorization-tool");
+				openLink("https://github.com/awadwd/Arknights-Authorization-Tool");
 			},
 			
 			gotogithubdatabaserepo() {
@@ -685,12 +700,14 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			
 			
 			onCarouselItemClick() {
+				if (IS_DOUYIN) return;
 				// 轮播图固定跳转链接（App / H5 直接打开，小程序复制）
 				openLink("https://afdian.com/a/AuthorizationSeries");
 			},
 			
 			//跳转至微信小程序问卷页面
 			gotoquestionnaire() {
+				if (IS_DOUYIN) return;
 				// #ifdef MP-WEIXIN
 				wx.openEmbeddedMiniProgram({
 				appId: 'wxebadf544ddae62cb',
@@ -706,6 +723,7 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 			},
 			
 			gotoCustomSerachWordquestionnaire(){
+				if (IS_DOUYIN) return;
 				// #ifdef MP-WEIXIN
 				wx.openEmbeddedMiniProgram({
 					appId: 'wxebadf544ddae62cb',

@@ -10,6 +10,7 @@
 			</view>
 		</view>
 
+		<!-- #ifndef MP-TOUTIAO -->
 		<!-- 推荐：有能力的博士可直接提 PR -->
 		<view class="pr-notice">
 			<view class="pr-notice-main">
@@ -21,6 +22,7 @@
 			</view>
 		</view>
 
+		<!-- #endif -->
 		<!-- 当前盒子：确认改的是哪一盒，并把「现在是什么样」摆在眼前 -->
 		<view class="box-card" v-if="boxId">
 			<view class="box-card-top">
@@ -75,7 +77,7 @@
 						<text class="field-cur">当前 {{ originData.barcodes || '暂无条码' }}</text>
 					</view>
 					<view class="bc-row">
-						<input class="field-input bc-input" @click.stop v-model="fieldData.barcode" placeholder="填正确条码，多个用逗号隔开" :disabled="!fieldOn.barcode"/>
+						<input class="field-input bc-input" @click.stop v-model="fieldData.barcode" placeholder="补充新条码，多个用逗号隔开（原有条码不会被覆盖）" :disabled="!fieldOn.barcode"/>
 					<!-- #ifndef H5 -->
 					<view class="bc-scan" @click.stop="scanBarcode('field')">
 						<view class="scan-frame">
@@ -316,7 +318,12 @@
 					</view>
 					<text class="ref-toggle">{{ showRefs ? '收起' : (references.length ? '继续添加' : '添加（建议填）') }}</text>
 				</view>
+				<!-- #ifdef MP-TOUTIAO -->
+				<text class="form-hint" v-if="showRefs">支持图片 / 文字 / 链接，最多 10 份。官方或公开渠道的记录都算。</text>
+				<!-- #endif -->
+				<!-- #ifndef MP-TOUTIAO -->
 				<text class="form-hint" v-if="showRefs">支持图片 / 文字 / 链接，最多 10 份。官方渠道或千岛、淘宝等公开记录都算。</text>
+				<!-- #endif -->
 				<text class="form-warning" v-if="showRefs">⚠️ 没有参考资料的单子审核时更容易被拒</text>
 
 				<view class="reference-list" v-if="showRefs">
@@ -338,9 +345,16 @@
 				</view>
 			</view>
 
+			<!-- #ifdef MP-TOUTIAO -->
+			<view class="reference-notice" v-if="showRefs">
+				<text class="notice-text">* 仅支持：官方发布或公开渠道记录的数据、图片与文章信息</text>
+			</view>
+			<!-- #endif -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<view class="reference-notice" v-if="showRefs">
 				<text class="notice-text">* 仅支持：明日方舟官方淘宝旗舰店、明日方舟朝陇山官方微博/抖音/森空岛账号、明日方舟官方微博及千岛等第三方app记录的数据或者文章信息</text>
 			</view>
+			<!-- #endif -->
 
 			<!-- 详细说明 -->
 			<view class="form-item">
@@ -370,19 +384,26 @@
 				</view>
 				<!-- 点「选微信昵称」后不再弹挡表单的 toast，改成贴在输入框下面的提示条：
 				     微信不允许程序读昵称，能一键填的入口就在键盘顶部那一行。 -->
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="name-tip" v-if="showNameTip">
 					<text class="name-tip-text" v-if="nicknameReady">↓ 键盘上方点「微信昵称」，一下就能填进来</text>
 					<!-- 后台隐私保护指引没声明「昵称」scope 时（errno:112），键盘上方那一行
 					     根本不会出现 —— 说清原因，别让用户对着一块空键盘找。 -->
 					<text class="name-tip-text" v-else>当前小程序未开通「微信昵称」读取，手动输入一次，下次自动填</text>
 				</view>
+				<!-- #endif -->
 				<text class="form-hint name-hint">随反馈一起提交；有效贡献满 3 次会自动出现在「关于我们 → 玩家贡献」</text>
 			</view>
 
 			<!-- 联系方式 -->
 			<view class="form-item">
 				<text class="form-label">联系方式（可选）</text>
+				<!-- #ifdef MP-TOUTIAO -->
+				<input class="form-input" v-model="feedbackForm.contact" placeholder="邮箱或其他联系方式，便于我们联系您确认信息"/>
+				<!-- #endif -->
+				<!-- #ifndef MP-TOUTIAO -->
 				<input class="form-input" v-model="feedbackForm.contact" placeholder="QQ/微信/邮箱，便于我们联系您确认信息"/>
+				<!-- #endif -->
 			</view>
 
 			<!-- 隐私政策 -->
@@ -442,6 +463,20 @@
 			<view class="modal-content" @tap.stop>
 				<text class="modal-title">隐私政策</text>
 				<scroll-view class="modal-body" scroll-y>
+					<!-- #ifdef MP-TOUTIAO -->
+					<text class="modal-text">感谢您使用方舟通行证谷子查询工具。我们收集的信息仅用于审核反馈，不会分享给第三方。
+
+1. 收集的信息：盒号、修改数据、参考资料、联系方式（选填），以及提交时的 IP 归属地与设备信息（用于防刷与封禁恶意提交）。
+
+2. 信息的使用：审核反馈、改进数据质量、必要时联系您。
+
+3. 用户名与公开署名：用户名必填，仅用于审核署名与回信；只有在反馈页勾选「同意公开署名」、且有效贡献满 3 次时，才会把用户名展示在「关于我们 → 玩家贡献」。不勾选不影响提交。
+
+4. 联系方式：可留邮箱或其他联系方式，便于回信。
+
+感谢您的信任！</text>
+					<!-- #endif -->
+					<!-- #ifndef MP-TOUTIAO -->
 					<text class="modal-text">感谢您使用方舟通行证谷子查询工具。我们收集的信息仅用于审核反馈，不会分享给第三方。
 
 1. 收集的信息：盒号、修改数据、参考资料、联系方式（选填），以及提交时的 IP 归属地与设备信息（用于防刷与封禁恶意提交）。
@@ -453,6 +488,7 @@
 4. 联系方式：可留 QQ / 微信 / 邮箱，便于回信；也可通过 GitHub 仓库提交 Issue。
 
 感谢您的信任！</text>
+					<!-- #endif -->
 				</scroll-view>
 				<button class="modal-btn" @tap="closePrivacyPolicy">关闭</button>
 			</view>
@@ -479,12 +515,17 @@
 						<view class="notice-tx">
 							<text class="notice-h">一般 48 小时内给回音</text>
 							<text class="notice-p">通道正常受理时，修改不会超过 48 小时。</text>
+							<!-- #ifdef MP-TOUTIAO -->
+							<text class="notice-p">超过这个时间还没收到回复，也没看到受理通知，可以在「我的反馈工单」里查看审核进度。</text>
+							<!-- #endif -->
+							<!-- #ifndef MP-TOUTIAO -->
 							<text class="notice-p">超过这个时间还没收到回复，也没看到受理通知，就到 QQ 频道催一下：</text>
 							<view class="notice-copy" @tap="copyChannel">
 								<text class="copy-label">QQ 频道</text>
 								<text class="copy-val">pd46148437</text>
 								<text class="copy-btn">{{ copied ? '已复制' : '点我复制' }}</text>
 							</view>
+							<!-- #endif -->
 						</view>
 					</view>
 					<view class="notice-item">
@@ -520,6 +561,8 @@ import { openLink } from "@/utils/openLink.js";
 import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavailable } from "@/utils/mpNickname.js";
 	import { peek, SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 	import { submitFeedback } from "@/utils/feedbackSubmit.js";
+	import { validateNewBarcodes, validateBarcodeFormat } from "@/utils/barcodeRules.js";
+	import { IS_DOUYIN } from "@/utils/platform.js";
 	import { uploadFeedbackImage } from "@/utils/feedbackUpload.js";
 	export default {
 		data() {
@@ -1230,6 +1273,32 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 			showPrivacyPolicy() { this.showPrivacyModal = true; },
 			closePrivacyPolicy() { this.showPrivacyModal = false; },
 			
+			/**
+			 * 提交前条码硬校验：
+			 * - 不符合条码规则（13 位数字 + EAN-13 校验位）→ 拦截
+			 * - 数据仓里已经存在的条码 → 拦截（条码只允许新增）
+			 * 「条码对应错误」的条码本来就已收录，只校验格式。
+			 */
+			async validateBarcodesBeforeSubmit(type) {
+				const splitCodes = (v) => String(v || '').split(/[,，;；\s]+/).map((s) => s.trim()).filter(Boolean);
+				if (type === '数据错误') {
+					if (this.selectedFields.indexOf('barcode') === -1) return { ok: true };
+					return await validateNewBarcodes(splitCodes(this.fieldData.barcode));
+				}
+				if (type === '条码问题') {
+					const code = String(this.barcodeForm.code || '').trim();
+					if (!code) return { ok: false, message: '请先填写条码' };
+					if (this.barcodeTypeIndex === 1) return validateBarcodeFormat(code);
+					return await validateNewBarcodes([code]);
+				}
+				if (type === '数据缺失' || type === '新增数据') {
+					const code = String(this.barcodeForm.code || '').trim();
+					if (!code) return { ok: true };
+					return await validateNewBarcodes([code]);
+				}
+				return { ok: true };
+			},
+
 			async submitFeedback(force) {
 				if (!this.isFormValid || this.submitting) return;
 				// 首次提交先看告知；同意后带着 force=true 再回来
@@ -1240,6 +1309,12 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 				this.submitting = true;
 				try {
 					const type = this.feedbackTypes[this.typeIndex];
+					// 条码不合规 / 数据仓已有重复条码：直接拦下，不生成工单
+					const bcCheck = await this.validateBarcodesBeforeSubmit(type);
+					if (bcCheck && !bcCheck.ok) {
+						uni.showToast({ title: bcCheck.message || '条码不符合规则，无法提交', icon: 'none', duration: 3200 });
+						return;
+					}
 					const modifyData = {};
 
 					for (const field of this.selectedFields) {
@@ -1254,9 +1329,15 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 							.split(/[,，;；\s]+/)
 							.map((s) => s.trim())
 							.filter(Boolean);
-						if (list.length) {
-							modifyData.barcodes = list;
-							modifyData.barcode = list[0];
+						// 条码只增不改：只提交原来没有的新条码，服务端还会再并集兜底
+						const origin = this.originBarcodes || [];
+						const additions = [];
+						list.forEach((c) => {
+							if (origin.indexOf(c) === -1 && additions.indexOf(c) === -1) additions.push(c);
+						});
+						if (additions.length) {
+							modifyData.barcodes = additions;
+							if (!origin.length) modifyData.barcode = additions[0];
 						}
 					}
 
@@ -1299,10 +1380,11 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 
 						const sameBox = !boxName || boxName === this.boxId;
 						if (this.barcodeTypeIndex === 0 && this.dataLoaded && this.boxId && sameBox) {
-							const list = (this.originBarcodes || []).slice();
-							if (list.indexOf(code) === -1) list.push(code);
-							modifyData.barcodes = list;
-							if (!this.originBarcodes.length) modifyData.barcode = code;
+							const origin = this.originBarcodes || [];
+							if (code && origin.indexOf(code) === -1) {
+								modifyData.barcodes = [code];
+								if (!origin.length) modifyData.barcode = code;
+							}
 						}
 						description = lines.join('\n') + (description ? '\n' + description : '');
 					} else if (type === '数据缺失' || type === '新增数据') {
@@ -1313,10 +1395,11 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 						if (code) lines.push('条码：' + code);
 						if (boxName) lines.push('盒子名称：' + boxName);
 						if (code && this.dataLoaded && this.boxId) {
-							const list = (this.originBarcodes || []).slice();
-							if (list.indexOf(code) === -1) list.push(code);
-							modifyData.barcodes = list;
-							if (!this.originBarcodes.length) modifyData.barcode = code;
+							const origin = this.originBarcodes || [];
+							if (origin.indexOf(code) === -1) {
+								modifyData.barcodes = [code];
+								if (!origin.length) modifyData.barcode = code;
+							}
 						}
 						if (lines.length) description = lines.join('\n') + (description ? '\n' + description : '');
 					} else if (type === '卡面样式') {
@@ -1408,6 +1491,7 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 			},
 
 			copyDataRepoLink() {
+				if (IS_DOUYIN) return;
 				const url = 'https://github.com/awadwd/arknights-authorization-data';
 				uni.setClipboardData({
 					data: url,
@@ -1424,6 +1508,7 @@ import { getSdkVersion, sdkAtLeast, ensurePrivacyAuthorized, watchNicknameUnavai
 			},
 
 			copyChannel() {
+				if (IS_DOUYIN) return;
 				const done = () => {
 					this.copied = true;
 					setTimeout(() => { this.copied = false; }, 2500);

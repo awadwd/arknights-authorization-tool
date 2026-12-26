@@ -79,6 +79,10 @@ export function fetchWeiboHome(opts) {
                 link: String((p && p.link) || ""),
                 targetTime: Number(p && p.targetTime) || 0,
                 targetLabel: String((p && p.targetLabel) || ""),
+                label: String((p && p.label) || ""),
+                passBox: String((p && p.passBox) || ""),
+                passCategory: String((p && p.passCategory) || ""),
+                isHomeNotice: !!(p && p.isHomeNotice),
               })).filter((p) => p.mid && (p.text || p.pics.length)),
             };
             _mem = { at: Date.now(), data };
@@ -178,6 +182,12 @@ export function matchPostForNotice(posts, notice) {
   const arr = Array.isArray(posts) ? posts : [];
   if (!arr.length || !notice) return null;
   const sorted = arr.slice().sort(comparePosts);
+
+  // ⓪ 后台把某条博文设为首页近期消息时，直接按 mid 锁定
+  if (notice.mid) {
+    const byMid = sorted.find((p) => String(p.mid) === String(notice.mid) || (p.mblogid && String(p.mblogid) === String(notice.mid)));
+    if (byMid) return byMid;
+  }
 
   // ① 链接直接对应微博正文
   const url = String(notice.url || "");

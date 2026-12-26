@@ -1,5 +1,12 @@
 <template>
 	<view :class="['container', 'theme-' + themeMode]">
+		<!-- #ifdef MP-TOUTIAO -->
+		<view class="douyin-empty">
+			<text class="douyin-empty-title">该功能暂未开放</text>
+			<text class="douyin-empty-desc">请返回首页使用其他功能</text>
+		</view>
+		<!-- #endif -->
+		<!-- #ifndef MP-TOUTIAO -->
 
 		<!-- 页面说明 -->
 		<view class="page-intro">
@@ -45,6 +52,7 @@
 			<view class="disclaimer-line">个人玩家自制，用于聚合明日方舟同人类工具，仅供爱好者交流使用；以上网页或小程序内的内容与本小程序无关</view>
 			<view class="disclaimer-line">部分资源来源于网络，如有侵权请联系 2726269007@qq.com 删除</view>
 		</view>
+		<!-- #endif -->
 		<ak-music-bar />
 	</view>
 </template>
@@ -52,6 +60,7 @@
 <script>
 import errorLog from "@/utils/errorLog.js";
 import { openLink } from "@/utils/openLink.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 // ============================================
 // 友情链接数据配置区 - 在此添加/修改链接
 // ============================================
@@ -127,6 +136,7 @@ export default {
 
 		// 处理链接点击
 		handleLinkClick(item) {
+			if (IS_DOUYIN) return;
 			if (item.type === 0) {
 				// 网址链接：App / H5 直接打开，小程序复制
 				this.openWebLink(item);
@@ -433,4 +443,22 @@ export default {
 		font-size: 22rpx;
 		color: #999;
 		line-height: 1.8;
-	}</style>
+	}
+.douyin-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 180rpx 48rpx;
+	gap: 18rpx;
+}
+.douyin-empty-title {
+	font-size: 36rpx;
+	font-weight: 600;
+	color: #333;
+}
+.douyin-empty-desc {
+	font-size: 26rpx;
+	color: #999;
+}
+</style>

@@ -18,7 +18,7 @@
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 千岛市价不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
+		  <text class="hint-text">💡 市价信息不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
 		</view>
 
 		<!-- 分类选项 -->

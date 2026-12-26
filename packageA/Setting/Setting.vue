@@ -3165,6 +3165,7 @@
 					自定义基座等），用户就彻底找不到填 token 的地方 —— v1.50.54 就是这个毛病。
 					现在只要「通知总开关」开着就显示，只有小程序端隐藏（请求域名不在白名单里，填了也发不出去）。
 				-->
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="setting-item" v-if="notifyCfg.enabled && notifyCaps.kind !== 'mp'">
 					<view class="setting-info">
 						<text class="setting-name">PushPlus 第三方推送</text>
@@ -3187,6 +3188,7 @@
 				<view class="notify-token-hint" v-if="notifyCfg.enabled && notifyCaps.kind !== 'mp'">
 					<text class="notify-token-hint-txt">{{ notifyCfg.pushToken ? '已保存，换 token 后失焦即自动保存' : '还没有填 token，这条通道现在是关闭状态' }}</text>
 				</view>
+				<!-- #endif -->
 
 				<view class="setting-item" v-if="notifyCfg.enabled && notifyCaps.subscribe" @click="onMpSubscribe">
 					<view class="setting-info">
@@ -7233,7 +7235,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 			sendPushPlus('通行证工具 · 测试推送', 'PushPlus 通道正常。', token).then((r) => {
 				this.pushTesting = false;
 				uni.showToast({
-					title: r.ok ? '已发送，去微信看看' : (r.error || '发送失败'),
+					title: r.ok ? '已发送，请查看通知' : (r.error || '发送失败'),
 					icon: r.ok ? 'success' : 'none'
 				});
 			});

@@ -166,7 +166,7 @@
               <text class="pnl-value">{{ pnlDrawCount }}</text>
             </view>
           </view>
-          <text class="pnl-note">每抽￥25 · 日重置￥1000 · 无市价免费 · 收益按参考价计算，缺参考价按千岛价，仅供参考</text>
+          <text class="pnl-note">每抽￥25 · 日重置￥1000 · 无市价免费 · 收益按参考价计算，缺参考价按市价，仅供参考</text>
         </view>
 
         <!-- 抽卡按钮区域 -->
@@ -652,6 +652,7 @@ import { referencePrice } from "@/utils/marketPrice.js";
 import { SELF_HOSTED_BASE, peek as peekBoxSync, isEnabled as isBoxSyncEnabled } from "@/utils/boxDataSync.js";
 import { intPrice, priceRow, readPriceTable, refreshPriceTable } from "@/utils/priceTable.js";
 import wideLayout, { isShell } from "@/utils/wideLayout.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 
 export default {
   mixins: [wideLayout],
@@ -866,6 +867,9 @@ export default {
       if (this.isShell) return 'Windows';
       // #ifdef MP-WEIXIN
       return '微信小程序';
+      // #endif
+      // #ifdef MP-TOUTIAO
+      return '抖音小程序';
       // #endif
       // #ifdef APP-PLUS
       return 'App';
@@ -1666,7 +1670,7 @@ export default {
           shareText += `(${record.boxId}) ${record.time}\n`;
         }
       });
-      shareText += '微信搜索"方舟通行证谷子查询工具"获取更多哟~\n';
+      if (!IS_DOUYIN) shareText += '微信搜索"方舟通行证谷子查询工具"获取更多哟~\n';
       uni.setClipboardData({
         data: shareText,
         success: () => uni.showToast({ title: '记录已复制到剪贴板', icon: 'success' }),

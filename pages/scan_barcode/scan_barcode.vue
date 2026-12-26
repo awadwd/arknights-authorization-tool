@@ -4,7 +4,7 @@
         <!-- 内测提示横幅 -->
     <view class="beta-banner" v-if="showBetaBanner">
       <text class="beta-icon">🧪</text>
-      <text class="beta-text">该功能尚在内测阶段，数据暂时不全，欢迎各位博士们提交问卷反馈~</text>
+      <text class="beta-text">该功能尚在内测阶段，数据暂时不全，欢迎各位博士们通过站内反馈补充~</text>
       <text class="beta-close" @click="showBetaBanner = false">✕</text>
     </view>
 
@@ -104,7 +104,7 @@
         
         <view class="result-body">
           <text class="barcode-text">条码: {{ scanResult.barcode }}</text>
-          <text class="not-found-tip">该条码暂未收录，请通过问卷反馈</text>
+          <text class="not-found-tip">该条码暂未收录，请通过站内反馈补充</text>
         </view>
 
         <view class="result-actions">

@@ -666,6 +666,7 @@
 	import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 	import { normalizeBoxImageUrls, normalizeImageUrl } from "../utils/imageProxy.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
 		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/searchWord.json'
@@ -711,15 +712,12 @@ import { openLink, linkActionText } from "@/utils/openLink.js";
 				
 				// 筛选相关数据
 				filterIndex: 0,
-				filterOptions: ['全部盒类型', '常规款', '白名单凭证', 'SP系列款', '特别通行认证', '联动款', '音律联觉通行证'],
+				filterOptions: ['全部盒类型', '管理员凭证系列', '常规款', 'SP系列款'],
 				filterMap: {
 					0: 'all',
 					1: 'normal',
 					2: 'whitelist',
-					3: 'sp',
-					4: 'special',
-					5: 'cooperation',
-					6: 'ambience'
+					3: 'sp'
 				},
 				
 				// 搜索设置
@@ -1700,7 +1698,7 @@ validateSearchWords(searchWords) {
 						isMatch = true;
 					} 
 					// 常规盒号匹配
-					else if (boxType === 'normal' || !boxType) {
+					else if (boxType === 'normal' || boxType === 'whitelist' || !boxType) {
 						const boxNumberMatch = boxId.match(/^(\d+(?:\.\d+)?)$/);
 						if (boxNumberMatch) {
 							const boxNumber = boxNumberMatch[1];
@@ -1959,24 +1957,18 @@ validateSearchWords(searchWords) {
 			
 			getBoxTypeText(boxType) {
 				const typeMap = {
-					'whitelist': '白名单凭证',
-					'sp': 'SP系列款',
-					'special': '特别通行认证',
-					'cooperation': '联动款',
-					'ambience': '音律联觉通行证',
-					'normal': '常规款'
+					'normal': '管理员凭证系列',
+					'whitelist': '常规款',
+					'sp': 'SP系列款'
 				};
-				return typeMap[boxType] || '常规款';
+				return typeMap[boxType] || '管理员凭证系列';
 			},
 			
 			getBoxTypeClass(boxType) {
 				const classMap = {
+					'normal': 'type-normal',
 					'whitelist': 'type-whitelist',
-					'sp': 'type-sp',
-					'special': 'type-special',
-					'cooperation': 'type-cooperation',
-					'ambience': 'type-ambience',
-					'normal': 'type-normal'
+					'sp': 'type-sp'
 				};
 				return classMap[boxType] || 'type-normal';
 			},
@@ -2136,6 +2128,13 @@ validateSearchWords(searchWords) {
 		},
 
 		showQuestionnaire(barcode) {
+			if (IS_DOUYIN) {
+				uni.navigateTo({
+					url: '/pages/box_feedback_new/box_feedback_new?type=barcode&barcode=' + encodeURIComponent(barcode || ''),
+					fail: () => uni.showToast({ title: '打开失败，请稍后重试', icon: 'none' })
+				});
+				return;
+			}
 			const url = 'https://wj.qq.com/s2/27523743/l0g2/';
 			uni.showModal({
 				title: '条码未收录',
@@ -3003,17 +3002,8 @@ validateSearchWords(searchWords) {
 		background-color: #E6A23C;
 	}
 	
-	.suggestion-tag.type-special {
-		background-color: #F56C6C;
-	}
 	
-	.suggestion-tag.type-cooperation {
-		background-color: #e4e4e7;
-	}
 	
-	.suggestion-tag.type-ambience {
-		background-color: #FBFB45;
-	}
 	
 	.suggestion-type {
 		font-size: 24rpx;
@@ -3391,17 +3381,8 @@ validateSearchWords(searchWords) {
 		color: #fff;
 	}
 	
-	.type-special {
-		background-color: #F56C6C;
-	}
 	
-	.type-cooperation {
-		background-color: #e4e4e7;
-	}
 	
-	.type-ambience {
-		background-color: #FBFB45;
-	}
 	
 	.box-header-right {
 		display: flex;
@@ -8003,12 +7984,6 @@ validateSearchWords(searchWords) {
 .box-detail-type-tag.tag-sp {
 	background-color: #8B5CF6;
 	color: #fff;
-}
-.box-detail-type-tag.tag-special {
-	background-color: #e6a23c;
-}
-.box-detail-type-tag.tag-ambience {
-	background-color: #e4e4e7;
 }
 
 /* .box-detail-title unified above */

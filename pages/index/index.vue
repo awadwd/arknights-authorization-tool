@@ -161,11 +161,13 @@
 			<!-- 旗舰店入口挪进卡片：压在主图上会挡住人物立绘，放在这里既不遮画面，
 			     又用「←」明确告诉用户左边那张主图就是逛店入口 —— 点这行也直接进店。
 			     banner 被关掉时（is-solo）没有主图可指，箭头去掉，这行自己当入口。 -->
+			<!-- #ifndef MP-TOUTIAO -->
 			<view class="rc-shop" @click.stop="onRecentEventClick">
 				<text class="rc-shop-arrow" v-if="mShow('banner') && carouselImages.length > 0">←</text>
 				<text class="rc-shop-text">{{ (mShow('banner') && carouselImages.length > 0) ? '点主图逛旗舰店' : '逛旗舰店' }}</text>
 				<view class="rc-chevron" v-if="!(mShow('banner') && carouselImages.length > 0)"></view>
 			</view>
+			<!-- #endif -->
 		</view>
 
 		<!-- 近期消息 · 横条版：标签 | 标题+日期 | 倒计时+入口 -->
@@ -489,6 +491,7 @@
 		</view>
 
 		<!-- 调研问卷模态框 -->
+		<!-- #ifndef MP-TOUTIAO -->
 		<view class="modal-mask" v-if="showQuestionnaireModal" @click="closeQuestionnaireModal">
 			<view class="modal-content questionnaire-modal" @click.stop>
 				<view class="modal-header">
@@ -527,6 +530,7 @@
 				</scroll-view>
 			</view>
 		</view>
+		<!-- #endif -->
 	</view>
 
 	<!-- #ifndef MP-WEIXIN -->
@@ -546,6 +550,7 @@ import { fireMarketPriceUpdate } from "@/utils/notify.js";
 import { parsePrefCode, applyPrefCode, codeHash } from "@/utils/prefBackup.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 import { fetchWeiboHome, matchPostForNotice } from "@/utils/weiboHome.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { onUpdateReady, applyUpdate, consumePrompt, checkUpdate } from "@/utils/mpUpdate.js";
@@ -590,6 +595,22 @@ const KNOW_CLOUD_CONFIG = {
 };
 // 活动横幅归属的小程序（点击横幅的跳转目标，需在微信公众平台「可跳转小程序名单」中登记）
 const ACTIVITY_BANNER_APPID = "wx01bb1ef166cd3f4e";
+
+// 抖音端合规：公告文本来自云端，可能带外链/QQ群/微信号等引流信息，展示前净化掉
+function sanitizeNoticeForDouyin(text) {
+  const raw = String(text == null ? "" : text);
+  if (!IS_DOUYIN) return raw;
+  return raw
+    .replace(/https?:\/\/[^\s，。；、）)】]+/gi, "")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
+    .replace(/(反馈群|交流群|QQ群|qq群|Q群|群号|频道号|企鹅群)\s*[：:]?\s*[0-9A-Za-z]{5,}/g, "")
+    .replace(/(微信|公众号|vx|VX|QQ|qq)\s*[：:]?\s*[A-Za-z0-9_-]{5,}/g, "")
+    .replace(/(关注|添加|加入|搜索)\s*[「“"]?\s*(微信公众号|公众号|微信|QQ群|QQ频道|小红书|微博|抖音号)/g, "")
+    .trim();
+}
+const DEFAULT_MORE_NOTICE = IS_DOUYIN
+  ? "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在「关于我们 → 问题反馈」提交反馈，感谢您的理解与支持！"
+  : "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！";
 
 
 export default {
@@ -899,7 +920,7 @@ export default {
     // 近期消息卡的两种行：知晓云活动（原本独立的横幅） + 上新/复刻倒计时
     homeNotices() {
       const list = [];
-      const act = this.activityBanner;
+      const act = IS_DOUYIN ? null : this.activityBanner;
       if (act && act.text) {
         list.push({
           key: "act",
@@ -914,8 +935,10 @@ export default {
       const ev = this.recentEvent;
       if (ev) {
         const wbPost = ev && this.weiboAllPosts && this.weiboAllPosts.length
-          ? matchPostForNotice(this.weiboAllPosts, { title: ev.title, dateKey: ev.dateKey || "", url: ev.url || "" })
+          ? matchPostForNotice(this.weiboAllPosts, { mid: ev.mid || "", title: ev.title, dateKey: ev.dateKey || "", url: ev.url || "" })
           : null;
+        // 后台标记为「首页近期消息」的博文会带 mid：即使博文列表还没拉回来也直接算可跳详情
+        const wbMid = wbPost ? wbPost.mid : (ev.mid || "");
         list.push({
           key: "evt",
           badge: ev.badge || (ev.kind === "replicate" ? "复刻" : "上新"),
@@ -929,12 +952,12 @@ export default {
           hot: Math.abs(Number(ev.diff) || 0) <= 3,
           sub: ev.sub || "",
           // 「看详情」优先跳到服务端采集到的官博博文详情（都采集好了当然得用上）：
-          //   · 消息与某条博文对得上（链接 / 同一天 / 标题关键词）→ 站内博文详情页
+          //   · 消息与某条博文对得上（mid / 链接 / 同一天 / 标题关键词）→ 站内博文详情页
           //   · 否则人工消息配了 url → 直接开外链（原逻辑）
           //   · 都没有 → 走日历把近期上新 / 复刻一次性排开
-          cta: wbPost || (ev.url && String(ev.url).indexOf("http") === 0) ? "看详情" : "看其他活动",
-          action: wbPost ? "weibo" : (ev.url && String(ev.url).indexOf("http") === 0 ? "link" : "calendar"),
-          mid: wbPost ? wbPost.mid : "",
+          cta: wbMid || (!IS_DOUYIN && ev.url && String(ev.url).indexOf("http") === 0) ? "看详情" : "看其他活动",
+          action: wbMid ? "weibo" : (!IS_DOUYIN && ev.url && String(ev.url).indexOf("http") === 0 ? "link" : "calendar"),
+          mid: wbMid,
           url: ev.url || ""
         });
       }
@@ -1296,6 +1319,11 @@ export default {
     },
     // 跳转到指定问卷小程序
     goToQuestionnaireItem(item) {
+      if (IS_DOUYIN) {
+        this.closeQuestionnaireModal();
+        uni.showToast({ title: "该功能暂不支持", icon: "none" });
+        return;
+      }
       if (!item.appId || !item.path) {
         uni.showToast({ title: "问卷路径信息不完整", icon: "none" });
         return;
@@ -1539,6 +1567,11 @@ export default {
     // 字段：enable 开关（false = 彻底隐藏，默认隐藏）、text 文案、page 跳转路径
     // 该记录归属另一小程序（wx01bb1ef166cd3f4e），点击走跨小程序跳转
     async fetchActivityBanner() {
+      // 抖音端合规：活动横幅会跳转其它小程序/复制活动文案，直接不展示
+      if (IS_DOUYIN) {
+        this.activityBanner = null;
+        return;
+      }
       try {
         const res = await this.knowCloudRequest("224660", {
           data: { limit: 10, offset: 0 }
@@ -1566,6 +1599,7 @@ export default {
     },
     // 点击活动横幅：优先跨小程序跳转，未登记可跳转名单时降级为复制文案
     onActivityBannerClick() {
+      if (IS_DOUYIN) return;
       const banner = this.activityBanner;
       if (!banner) return;
       if (!banner.page) {
@@ -1601,6 +1635,8 @@ export default {
     // 轮播图点击：配了 linkUrl 就走链接；没配的（官方主图）落到旗舰店，
     // 因为状态卡上的「去旗舰店」已经撤了，主图是现在唯一的逛店入口。
     onCarouselItemClick(item) {
+      // 抖音端：轮播图不跳外链/不进店
+      if (IS_DOUYIN) return;
       const url = item && item.linkUrl;
       if (!url) {
         this.onRecentEventClick();
@@ -1612,6 +1648,7 @@ export default {
     },
     // 跳转至PRTS工具小程序
     gotoaitools() {
+      if (IS_DOUYIN) return;
       uni.openEmbeddedMiniProgram({
         appId: "wxd5201eb08d2fa15c",
         path: "pages/agentChat/index?showAuthDirectly=1&agentId=0aRyBMBEs8rL"
@@ -1639,19 +1676,19 @@ export default {
         console.log( "获取更多公告响应:", res);
         if (res.statusCode === 200 && res.data && res.data.objects && res.data.objects.length > 0) {
           const noticeData = res.data.objects[0];
-          this.moreNoticeContent = noticeData.content || "";
+          this.moreNoticeContent = sanitizeNoticeForDouyin(noticeData.content || "");
           this.moreNoticeId = noticeData.id || "";
           console.log( "获取更多公告成功:", this.moreNoticeContent);
           this.updateScrollNotice();
         } else {
           console.log( "未找到公告数据或数据格式不正确");
-          this.moreNoticeContent = "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！";
+          this.moreNoticeContent = DEFAULT_MORE_NOTICE;
           this.moreNoticeId = "";
         }
       } catch (error) {
       	this.logError(error);
         console.error( "获取更多公告失败:", error);
-        this.moreNoticeContent = "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！";
+        this.moreNoticeContent = DEFAULT_MORE_NOTICE;
         this.moreNoticeId = "";
       }
     },
@@ -1696,7 +1733,7 @@ export default {
             uni.removeStorageSync("noticeClosedUntilUpdate");
             uni.removeStorageSync("noticeClosed");
           }
-          this.noticeContent = newNoticeContent;
+          this.noticeContent = sanitizeNoticeForDouyin(newNoticeContent);
           console.log( "获取公告成功:", this.noticeContent);
           this.$nextTick(() => {
             setTimeout(() => {
@@ -2609,7 +2646,8 @@ export default {
           title: String(d.title),
           date: String(d.date),
           sub: String(d.sub || ""),
-          url: String(d.url || "")
+          url: String(d.url || ""),
+          mid: String(d.mid || "")
         };
         this.applyManualNotice();
       } catch (e) {
@@ -2637,6 +2675,8 @@ export default {
         deltaText: deltaText,
         diff: diff,
         sub: m.sub,
+        // 后台把某条博文设为首页近期消息时带 mid，直接定位站内博文详情
+        mid: m.mid || "",
         // 后台没配链接就留空：空 → 状态卡走日历（看其他活动），
         // 不再默认指向旗舰店（旗舰店入口在左侧 Banner 上）。
         url: m.url || ""
@@ -2676,7 +2716,7 @@ export default {
         this.openWeiboPostDetail(mid);
         return;
       }
-      if (n.action === "link") {
+      if (n.action === "link" && !IS_DOUYIN) {
         // 后台人工消息显式配了 url 但没匹配到博文时才走外链
         openLink(n.url);
         return;
@@ -2698,6 +2738,8 @@ export default {
 
     /** 小程序复制旗舰店链接，App 直接调起系统浏览器 */
     onRecentEventClick() {
+      // 抖音端：不引导至第三方电商平台
+      if (IS_DOUYIN) return;
       const url = (this.recentEvent && this.recentEvent.url) || SHOP_URL;
       // #ifdef APP-PLUS
       try {
@@ -3302,9 +3344,10 @@ export default {
         }
       ];
       // #ifdef MP-TOUTIAO
-      // 抖音小程序暂不支持 PRTS帮查 与 前往元宝小程序帮查，首页完全隐藏该入口
-      // （连编辑/管理列表里也不出现，缓存里的旧配置也会在合并前被移除）
-      defaultTools = defaultTools.filter((tool) => tool.id !== "questionnaire");
+      // 抖音合规：隐藏所有可能涉及第三方引流的入口（PRTS帮查/元宝、友情外链、问卷）
+      // 编辑/管理列表与缓存里的旧配置也在合并前统一移除
+      const DOUYIN_BLOCKED_TOOLS = ["questionnaire", "friendLinks", "survey"];
+      defaultTools = defaultTools.filter((tool) => DOUYIN_BLOCKED_TOOLS.indexOf(tool.id) === -1);
       // #endif
       // 极简模式下默认留在一级菜单的核心功能
       const DEFAULT_PINNED_IDS = ["search", "list", "setting"];

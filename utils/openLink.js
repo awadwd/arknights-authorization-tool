@@ -23,6 +23,8 @@
  *    会被**静默丢弃**，功能直接失效且编译不报错。默认分支没有这个风险。
  */
 
+import { IS_DOUYIN } from '@/utils/platform.js'
+
 /** 复制到剪贴板（内部使用，永不抛错） */
 function copyToClipboard(link, tip) {
 	try {
@@ -52,6 +54,11 @@ function copyToClipboard(link, tip) {
  * @returns {boolean} 是否已受理（true = 已打开或已复制）
  */
 export function openLink(url, options = {}) {
+	// 抖音端合规：不允许引导用户到其他网站/服务
+	if (IS_DOUYIN) {
+		uni.showToast({ title: options.blockedTip || '该功能暂不支持', icon: 'none' })
+		return false
+	}
 	const link = String(url == null ? '' : url).trim()
 	if (!link) {
 		uni.showToast({ title: options.emptyTip || '暂无链接', icon: 'none' })

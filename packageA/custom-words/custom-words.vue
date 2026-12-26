@@ -150,7 +150,7 @@
 
 		<!-- 操作提示 -->
 		<view class="tip-section">
-			<text class="tip-text">• 固定外号来自问卷征集，无法修改或删除</text>
+			<text class="tip-text">• 固定外号来自公开征集，无法修改或删除</text>
 			<text class="tip-text">• 每个干员最多可添加5个自定义搜索词</text>
 			<text class="tip-text">• 自定义搜索词将在"外号搜索"启用时生效</text>
 		</view>

@@ -49,35 +49,11 @@
           <view class="mix-filter-options" v-if="isSuperMixPool">
             <view class="filter-title">过滤选项：</view>
             <view class="filter-grid">
-              <view class="filter-item">
-                <checkbox-group @change="onFilterChange('ambience', $event)">
+              <view class="filter-item" v-for="filter in filterOptions" :key="filter.key">
+                <checkbox-group @change="onFilterChange(filter.key, $event)">
                   <label class="filter-label">
-                    <checkbox :value="1" :checked="!superMixFilters.excludeAmbience" color="#67C23A" />
-                    <text class="filter-text">包含音律联觉</text>
-                  </label>
-                </checkbox-group>
-              </view>
-              <view class="filter-item">
-                <checkbox-group @change="onFilterChange('special', $event)">
-                  <label class="filter-label">
-                    <checkbox :value="1" :checked="!superMixFilters.excludeSpecial" color="#E6A23C" />
-                    <text class="filter-text">包含特别通行证</text>
-                  </label>
-                </checkbox-group>
-              </view>
-              <view class="filter-item">
-                <checkbox-group @change="onFilterChange('cooperation', $event)">
-                  <label class="filter-label">
-                    <checkbox :value="1" :checked="!superMixFilters.excludeCooperation" color="#FBFB45" />
-                    <text class="filter-text">包含联动款</text>
-                  </label>
-                </checkbox-group>
-              </view>
-              <view class="filter-item">
-                <checkbox-group @change="onFilterChange('whitelist', $event)">
-                  <label class="filter-label">
-                    <checkbox :value="1" :checked="!superMixFilters.excludeWhitelist" color="#F56C6C" />
-                    <text class="filter-text">包含白名单凭证</text>
+                    <checkbox :value="1" :checked="!superMixFilters[filter.excludeKey]" :color="filter.color" />
+                    <text class="filter-text">{{ filter.label }}</text>
                   </label>
                 </checkbox-group>
               </view>
@@ -335,7 +311,7 @@
                 </view>
                 <view class="luck-display" v-else>
                   <text class="no-data-text">暂无有效记录</text>
-                  <text class="no-data-text">(音律联觉、特别通行证、白名单凭证不计入)</text>
+                  <text class="no-data-text">(常规款、SP系列款不计入)</text>
                 </view>
               </view>
 
@@ -410,6 +386,7 @@
 <script>
 import errorLog from "@/utils/errorLog.js";
 import { normalizeBoxImageUrls } from "../utils/imageProxy.js";
+import { IS_DOUYIN } from "@/utils/platform.js";
 export default {
   data() {
     return {
@@ -419,11 +396,9 @@ export default {
       availableBoxes: [],
       typeOptions: [
         { label: '全部盒类型', value: 'all' },
-        { label: '常规款', value: 'normal' },
-        { label: 'SP系列款', value: 'sp' },
-        // { label: '白名单凭证', value: 'whitelist' },
-        // { label: '联动款', value: 'cooperation' },
-        // { label: '音律联觉通行证', value: 'ambience' }
+        { label: '管理员凭证系列', value: 'normal' },
+        { label: '常规款', value: 'whitelist' },
+        { label: 'SP系列款', value: 'sp' }
       ],
       selectedTypeIndex: 0,
       selectedType: null,
@@ -445,10 +420,9 @@ export default {
       superMixAllCards: [],
       superMixTotalCards: 0,
       superMixFilters: {
-        excludeAmbience: false,
-        excludeSpecial: false,
-        excludeCooperation: false,
-        excludeWhitelist: false
+        excludeNormal: false,
+        excludeWhitelist: false,
+        excludeSp: false
       },
       filteredBoxCount: 0,
       tenGachaResults: [],
@@ -464,10 +438,9 @@ export default {
       battleSelectedBox: null,
       battleFilteredBoxes: [],
       battleSuperMixFilters: {
-        excludeAmbience: false,
-        excludeSpecial: false,
-        excludeCooperation: false,
-        excludeWhitelist: false
+        excludeNormal: false,
+        excludeWhitelist: false,
+        excludeSp: false
       },
       battleSuperMixAllCards: [],
       battlePool: [],
@@ -477,10 +450,9 @@ export default {
       player2: { lastResult: null, drew: false, remainingCount: 0, totalCount: 0 },
       battleRoundResult: null,
       filterOptions: [
-        { key: 'ambience', excludeKey: 'excludeAmbience', label: '音律联觉', color: '#67C23A' },
-        { key: 'special', excludeKey: 'excludeSpecial', label: '特别通行证', color: '#E6A23C' },
-        { key: 'cooperation', excludeKey: 'excludeCooperation', label: '联动款', color: '#FBFB45' },
-        { key: 'whitelist', excludeKey: 'excludeWhitelist', label: '白名单凭证', color: '#F56C6C' }
+        { key: 'normal', excludeKey: 'excludeNormal', label: '包含管理员凭证系列', color: '#67C23A' },
+        { key: 'whitelist', excludeKey: 'excludeWhitelist', label: '包含常规款', color: '#F56C6C' },
+        { key: 'sp', excludeKey: 'excludeSp', label: '包含SP系列款', color: '#8B5CF6' }
       ]
     }
   },
@@ -515,10 +487,10 @@ export default {
     superMixDraws() { return this.gachaHistory.filter(r => r.isSuperMixPool).length; },
     normalDraws() { return this.gachaHistory.filter(r => !r.isSuperMixPool).length; },
     qualifiedDraws() {
-      return this.gachaHistory.filter(r => !['ambience','special','whitelist','sp'].includes(r.boxType)).length;
+      return this.gachaHistory.filter(r => !['whitelist','sp'].includes(r.boxType)).length;
     },
     qualifiedHotDraws() {
-      return this.gachaHistory.filter(r => !['ambience','special','whitelist','sp'].includes(r.boxType) && r.character.hotcharacter).length;
+      return this.gachaHistory.filter(r => !['whitelist','sp'].includes(r.boxType) && r.character.hotcharacter).length;
     },
     hotDrawsRate() { return this.totalDraws ? ((this.hotDraws / this.totalDraws) * 100).toFixed(2) : 0; },
     luckRatio() { return this.qualifiedDraws ? ((this.qualifiedHotDraws / this.qualifiedDraws) * 100).toFixed(2) : 0; },
@@ -627,7 +599,7 @@ export default {
     
     // 判断记录是否不计入统计
     isExcludedFromStats(record) {
-      return ['ambience', 'special', 'whitelist', 'sp'].includes(record.boxType);
+      return ['whitelist', 'sp'].includes(record.boxType);
     },
 
     // 加载本地数据
@@ -761,10 +733,9 @@ export default {
     prepareSuperMixAllCards() {
       this.superMixAllCards = [];
       let filteredBoxes = [...this.availableBoxes];
-      if (this.superMixFilters.excludeAmbience) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'ambience');
-      if (this.superMixFilters.excludeSpecial) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'special');
-      if (this.superMixFilters.excludeCooperation) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'cooperation');
+      if (this.superMixFilters.excludeNormal) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'normal');
       if (this.superMixFilters.excludeWhitelist) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'whitelist');
+      if (this.superMixFilters.excludeSp) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'sp');
       this.filteredBoxCount = filteredBoxes.length;
 
       filteredBoxes.forEach(box => {
@@ -1078,7 +1049,7 @@ export default {
           shareText += `(${record.boxId}) ${record.time}\n`;
         }
       });
-      shareText += '微信搜索"方舟通行证谷子查询工具"获取更多哟~\n';
+      if (!IS_DOUYIN) shareText += '微信搜索"方舟通行证谷子查询工具"获取更多哟~\n';
       uni.setClipboardData({
         data: shareText,
         success: () => uni.showToast({ title: '记录已复制到剪贴板', icon: 'success' }),
@@ -1133,15 +1104,12 @@ export default {
 
     getBoxTypeText(boxType) {
       const typeMap = {
-        // 'whitelist': '白名单凭证',
+        'normal': '管理员凭证系列',
+        'whitelist': '常规款',
         'sp': 'SP系列款',
-        'special': '特别通行认证',
-        // 'cooperation': '联动款',
-        // 'ambience': '音律联觉通行证',
-        'normal': '常规款',
         'mixed': '超级大混池'
       };
-      return typeMap[boxType] || '常规款';
+      return typeMap[boxType] || '管理员凭证系列';
     },
 
     // ---------- 对战模式方法 ----------
@@ -1161,7 +1129,7 @@ export default {
       this.battleSelectedType = this.typeOptions[0];
       this.battleSelectedBoxIndex = 0;
       this.battleSelectedBox = null;
-      this.battleSuperMixFilters = { excludeAmbience: false, excludeSpecial: false, excludeCooperation: false, excludeWhitelist: false };
+      this.battleSuperMixFilters = { excludeNormal: false, excludeWhitelist: false, excludeSp: false };
       this.battleSuperMixAllCards = [];
       this.battlePool = [];
       this.battleIndex = 0;
@@ -1221,10 +1189,9 @@ export default {
 
     prepareBattleSuperMix() {
       let filteredBoxes = [...this.availableBoxes];
-      if (this.battleSuperMixFilters.excludeAmbience) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'ambience');
-      if (this.battleSuperMixFilters.excludeSpecial) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'special');
-      if (this.battleSuperMixFilters.excludeCooperation) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'cooperation');
+      if (this.battleSuperMixFilters.excludeNormal) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'normal');
       if (this.battleSuperMixFilters.excludeWhitelist) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'whitelist');
+      if (this.battleSuperMixFilters.excludeSp) filteredBoxes = filteredBoxes.filter(b => b.Box_type !== 'sp');
 
       const cards = [];
       filteredBoxes.forEach(box => {

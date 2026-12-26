@@ -24,9 +24,11 @@
 					<text class="hero-quota-num">{{ quotaLabel }}</text>
 					<text class="hero-quota-hint">{{ quotaHint }}</text>
 				</view>
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="hero-unlock" v-if="!quota.unlimited" @click="openQuotaSheet">
 					<text>次数不够？点这里</text>
 				</view>
+				<!-- #endif -->
 			</view>
 
 			<view class="game-list">
@@ -50,7 +52,12 @@
 			</view>
 
 			<view class="home-foot">
+				<!-- #ifdef MP-TOUTIAO -->
+				<text class="foot-line">每天 {{ basePlays }} 次基础机会，最多 {{ maxPlays }} 次</text>
+				<!-- #endif -->
+				<!-- #ifndef MP-TOUTIAO -->
 				<text class="foot-line">每天 {{ basePlays }} 次基础机会，分享战绩 / 当日首胜各 +1，最多 {{ maxPlays }} 次</text>
+				<!-- #endif -->
 				<text class="foot-line">多玩不宜 —— 次日 0 点自动重置</text>
 				<text class="foot-line foot-credit">题目数据来源：本工具收录的通行证盒号数据</text>
 			</view>
@@ -218,6 +225,7 @@
 				<view class="result-badge" v-if="result.newBest"><text>新纪录</text></view>
 
 				<view class="result-actions">
+					<!-- #ifndef MP-TOUTIAO -->
 					<!-- #ifdef MP-WEIXIN -->
 					<button class="btn-ghost btn-share" open-type="share" @click="onShareTap">
 						<text>分享战绩 +1 次</text>
@@ -228,15 +236,18 @@
 						<text>复制战绩 +1 次</text>
 					</view>
 					<!-- #endif -->
+					<!-- #endif -->
 
 					<view class="btn-solid" :class="{ disabled: quotaLeft <= 0 }" @click="playAgain">
 						<text>{{ quotaLeft > 0 ? '再来一局' : '今日次数已用完' }}</text>
 					</view>
 				</view>
 
+				<!-- #ifndef MP-TOUTIAO -->
 				<view class="result-more" v-if="quotaLeft <= 0 && !quota.unlimited" @click="openQuotaSheet">
 					<text>看广告解锁今日不限次数</text>
 				</view>
+				<!-- #endif -->
 
 				<view class="result-back" @click="backHome"><text>返回游乐场</text></view>
 			</view>
@@ -251,8 +262,13 @@
 					<text class="fb-line">{{ feedback.text }}</text>
 				</view>
 				<view class="sheet-actions">
+					<!-- #ifdef MP-TOUTIAO -->
+					<view class="btn-solid" @click="closeFeedback"><text>知道了</text></view>
+					<!-- #endif -->
+					<!-- #ifndef MP-TOUTIAO -->
 					<view class="btn-ghost" @click="copyFeedback"><text>复制题目</text></view>
 					<view class="btn-solid" @click="goSurvey"><text>{{ surveyReady ? '去填写问卷' : '知道了' }}</text></view>
+					<!-- #endif -->
 				</view>
 			</view>
 		</view>
@@ -268,10 +284,12 @@
 						<text class="quota-row-k">基础</text>
 						<text class="quota-row-v">{{ basePlays }} 次</text>
 					</view>
+					<!-- #ifndef MP-TOUTIAO -->
 					<view class="quota-row">
 						<text class="quota-row-k">今日分享</text>
 						<text class="quota-row-v">{{ quota.shareUsed ? '已领 +1' : '完成分享 +1' }}</text>
 					</view>
+					<!-- #endif -->
 					<view class="quota-row">
 						<text class="quota-row-k">今日首胜</text>
 						<text class="quota-row-v">{{ quota.winUsed ? '已领 +1' : '赢一局 +1' }}</text>
@@ -284,9 +302,13 @@
 
 				<view class="sheet-actions">
 					<view class="btn-ghost" @click="closeQuotaSheet"><text>关闭</text></view>
+					<!-- #ifndef MP-TOUTIAO -->
 					<view class="btn-solid" v-if="!quota.unlimited" @click="watchAd"><text>看广告 · 今日不限</text></view>
+					<!-- #endif -->
 				</view>
+				<!-- #ifndef MP-TOUTIAO -->
 				<text class="sheet-note" v-if="!quota.unlimited">广告仅在微信小程序内可用，其他端可以等明天。</text>
+				<!-- #endif -->
 			</view>
 		</view>
 
@@ -298,6 +320,7 @@
 <script>
 	import { loadBoxData } from '@/utils/firstRunData.js';
 	import { openLink, copyText } from '@/utils/openLink.js';
+	import { IS_DOUYIN } from '@/utils/platform.js';
 	import errorLog from '@/utils/errorLog.js';
 	import {
 		buildIndex,
@@ -334,7 +357,7 @@
 				scene: 'home',
 				basePlays: BASE_PLAYS,
 				maxPlays: MAX_PLAYS,
-				surveyReady: !!SURVEY_URL,
+				surveyReady: !IS_DOUYIN && !!SURVEY_URL,
 				letters: ['A', 'B', 'C', 'D'],
 
 				quota: { total: BASE_PLAYS, remaining: BASE_PLAYS, unlimited: false, shareUsed: false, winUsed: false },
@@ -403,7 +426,8 @@
 				return '今日剩 ' + (this.quota.remaining > 0 ? this.quota.remaining : 0) + ' 次';
 			},
 			quotaHint() {
-				if (this.quota.unlimited) return '广告已解锁，随便玩';
+				if (this.quota.unlimited) return IS_DOUYIN ? '今日不限次' : '广告已解锁，随便玩';
+				if (IS_DOUYIN) return '共 ' + this.quota.total + ' 次 · 多玩不宜';
 				return '共 ' + this.quota.total + ' 次 · 多玩不宜';
 			},
 			quotaLeft() {
@@ -463,7 +487,7 @@
 
 		onShareAppMessage() {
 			// 只在结算页分享时才给奖励次数，避免从菜单随手转发也刷次数
-			if (this.result) {
+			if (!IS_DOUYIN && this.result) {
 				grantBonus('share');
 				this.refreshQuota();
 			}
@@ -578,6 +602,7 @@
 				this.adLoading = false;
 			},
 			watchAd() {
+				if (IS_DOUYIN) return;
 				if (this.quota.unlimited) {
 					uni.showToast({ title: '今日已解锁不限次', icon: 'none' });
 					return;
@@ -917,6 +942,7 @@
 			},
 
 			shareFallback() {
+				if (IS_DOUYIN) return;
 				const text = this.shareTitle() + '\n' + '方舟通行证谷子查询工具 · 通行证游乐场';
 				copyText(text, '战绩已复制，去分享吧');
 				if (grantBonus('share')) {
@@ -944,10 +970,15 @@
 			},
 
 			copyFeedback() {
+				if (IS_DOUYIN) return;
 				copyText(this.feedback.text, '题目已复制，粘贴到问卷即可');
 			},
 
 			goSurvey() {
+				if (IS_DOUYIN) {
+					this.feedback.open = false;
+					return;
+				}
 				if (!SURVEY_URL) {
 					copyText(this.feedback.text, '题目已复制');
 					this.feedback.open = false;
