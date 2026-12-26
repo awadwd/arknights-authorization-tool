@@ -68,22 +68,38 @@ export function fetchWeiboHome(opts) {
                 linkUrl: String(it.linkUrl || obj.profile || ""),
                 title: String(it.title || ""),
               })),
-              posts: obj.posts.map((p) => ({
-                mid: String((p && p.mid) || ""),
-                mblogid: String((p && p.mblogid) || ""),
-                text: String((p && p.text) || ""),
-                pics: Array.isArray(p && p.pics) ? p.pics.filter((u) => !!u) : [],
-                createdAt: Number(p && p.createdAt) || 0,
-                isTop: !!(p && p.isTop),
-                isNew: !!(p && p.isNew),
-                link: String((p && p.link) || ""),
-                targetTime: Number(p && p.targetTime) || 0,
-                targetLabel: String((p && p.targetLabel) || ""),
-                label: String((p && p.label) || ""),
-                passBox: String((p && p.passBox) || ""),
-                passCategory: String((p && p.passCategory) || ""),
-                isHomeNotice: !!(p && p.isHomeNotice),
-              })).filter((p) => p.mid && (p.text || p.pics.length)),
+              posts: obj.posts.map((p) => {
+                // 关联通行证：后台可配置多条 [{ box, category }]；老接口只有单个 passBox/passCategory
+                let passLinks = (Array.isArray(p && p.passLinks) ? p.passLinks : [])
+                  .map((it) => ({
+                    box: String((it && it.box) || "").trim(),
+                    category: String((it && it.category) || "").trim(),
+                  }))
+                  .filter((it) => it.box || it.category);
+                if (!passLinks.length) {
+                  const b = String((p && p.passBox) || "").trim();
+                  const c = String((p && p.passCategory) || "").trim();
+                  if (b || c) passLinks = [{ box: b, category: c }];
+                }
+                const firstLink = passLinks[0] || { box: "", category: "" };
+                return {
+                  mid: String((p && p.mid) || ""),
+                  mblogid: String((p && p.mblogid) || ""),
+                  text: String((p && p.text) || ""),
+                  pics: Array.isArray(p && p.pics) ? p.pics.filter((u) => !!u) : [],
+                  createdAt: Number(p && p.createdAt) || 0,
+                  isTop: !!(p && p.isTop),
+                  isNew: !!(p && p.isNew),
+                  link: String((p && p.link) || ""),
+                  targetTime: Number(p && p.targetTime) || 0,
+                  targetLabel: String((p && p.targetLabel) || ""),
+                  label: String((p && p.label) || ""),
+                  passLinks,
+                  passBox: firstLink.box,
+                  passCategory: firstLink.category,
+                  isHomeNotice: !!(p && p.isHomeNotice),
+                };
+              }).filter((p) => p.mid && (p.text || p.pics.length)),
             };
             _mem = { at: Date.now(), data };
             finish(data);

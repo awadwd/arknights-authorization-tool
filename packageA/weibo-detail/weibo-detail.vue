@@ -26,10 +26,15 @@
 		<!-- 博文详情 -->
 		<block v-else>
 			<view class="wbd-card">
-				<!-- 后台标记的通行证消息：盒号 / 消息类别 以气泡显示在详情顶部 -->
-				<view class="wbd-bubbles" v-if="post.passBox || post.passCategory">
-					<text class="wbd-bubble" v-if="post.passBox">{{ post.passBox }}</text>
-					<text class="wbd-bubble is-cat" v-if="post.passCategory">{{ post.passCategory }}</text>
+				<!-- 后台标记的通行证消息：盒号 / 消息类别 逐条以气泡显示在详情顶部；点盒号看该盒详细信息 -->
+				<view class="wbd-bubbles" v-if="postLinks.length">
+					<view class="wbd-bubble-group" v-for="(lk, li) in postLinks" :key="li">
+						<view class="wbd-bubble is-link" v-if="lk.box" @click="openBoxModal(lk.box)">
+							<text class="wbd-bubble-t">{{ lk.box }}</text>
+							<text class="wbd-bubble-arrow">›</text>
+						</view>
+						<text class="wbd-bubble is-cat" v-if="lk.category">{{ lk.category }}</text>
+					</view>
 				</view>
 				<view class="wbd-head">
 					<text class="wbd-tag tag-top" v-if="post.isTop">置顶</text>
@@ -109,6 +114,77 @@
 			</view>
 			<!-- #endif -->
 		</block>
+
+		<!-- 关联通行证盒号详情模态框 -->
+		<view class="wbd-modal-mask" v-if="boxModalVisible" @click="closeBoxModal">
+			<view class="wbd-modal" @click.stop>
+				<view class="wbd-modal-head">
+					<view class="wbd-modal-title-wrap">
+						<text class="wbd-modal-title">通行认证 {{ boxModalData ? boxModalData.boxId : boxModalId }}</text>
+						<text class="wbd-modal-type" v-if="boxModalData">{{ boxModalData.boxTypeText }}</text>
+					</view>
+					<view class="wbd-modal-close" @click="closeBoxModal"><text>×</text></view>
+				</view>
+				<scroll-view class="wbd-modal-body" scroll-y>
+					<view class="wbd-modal-state" v-if="boxModalLoading">
+						<text class="wbd-modal-state-t">正在加载盒号信息…</text>
+					</view>
+					<view class="wbd-modal-state" v-else-if="!boxModalData">
+						<text class="wbd-modal-state-t">{{ boxModalError || '未找到该盒号信息' }}</text>
+						<view class="wbd-modal-btn ghost" @click="openFullBoxInfo(boxModalId)">
+							<text>去完整详情页看看</text>
+						</view>
+					</view>
+					<block v-else>
+						<view class="wbd-modal-img" v-if="boxModalData.Box_ImageUrl" @click="previewBoxImage">
+							<image class="wbd-modal-img-el" :src="imgSrc(boxModalData.Box_ImageUrl)" mode="aspectFit"></image>
+							<text class="wbd-modal-img-tip">点击查看大图</text>
+						</view>
+						<view class="wbd-modal-grid">
+							<view class="wbd-modal-cell">
+								<text class="wbd-modal-k">发售日期</text>
+								<text class="wbd-modal-v">{{ boxModalData.release_date || '暂无记录' }}</text>
+							</view>
+							<view class="wbd-modal-cell">
+								<text class="wbd-modal-k">零售价格</text>
+								<text class="wbd-modal-v">{{ boxModalData.retail_price || '暂无记录' }}</text>
+							</view>
+							<view class="wbd-modal-cell">
+								<text class="wbd-modal-k">类型</text>
+								<text class="wbd-modal-v">{{ boxModalData.typeText }}</text>
+							</view>
+							<view class="wbd-modal-cell">
+								<text class="wbd-modal-k">尺寸</text>
+								<text class="wbd-modal-v">{{ boxModalData.size || '暂无记录' }}</text>
+							</view>
+							<view class="wbd-modal-cell">
+								<text class="wbd-modal-k">材质</text>
+								<text class="wbd-modal-v">{{ boxModalData.material || '暂无记录' }}</text>
+							</view>
+							<view class="wbd-modal-cell wbd-modal-cell-wide">
+								<text class="wbd-modal-k">复刻记录</text>
+								<text class="wbd-modal-v" v-for="(rec, ri) in boxModalData.replicateRecords" :key="ri">{{ rec }}</text>
+								<text class="wbd-modal-v is-dim" v-if="!boxModalData.replicateRecords.length">暂无记录</text>
+							</view>
+						</view>
+						<view class="wbd-modal-chars" v-if="boxModalData.characters.length">
+							<text class="wbd-modal-sec">盒内干员（{{ boxModalData.characters.length }} 位）</text>
+							<view class="wbd-modal-char-grid">
+								<view class="wbd-modal-char" v-for="(c, ci) in boxModalData.characters" :key="ci">
+									<image class="wbd-modal-char-avatar" v-if="c.avatar" :src="imgSrc(c.avatar)" mode="aspectFill"></image>
+									<view class="wbd-modal-char-avatar is-fallback" v-else><text>{{ c.name.slice(0, 1) }}</text></view>
+									<text class="wbd-modal-char-name">{{ c.name }}</text>
+								</view>
+							</view>
+						</view>
+					</block>
+				</scroll-view>
+				<view class="wbd-modal-foot">
+					<view class="wbd-modal-btn ghost" @click="closeBoxModal"><text>关闭</text></view>
+					<view class="wbd-modal-btn primary" @click="openFullBoxInfo(boxModalId)"><text>查看完整详情 ›</text></view>
+				</view>
+			</view>
+		</view>
 	</view>
 </template>
 
@@ -116,6 +192,7 @@
 import { fetchWeiboHome, findWeiboPost, formatWeiboTime, countdownOf } from "@/utils/weiboHome.js";
 import { openLink } from "@/utils/openLink.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
+import { loadBoxes, peekBoxes } from "@/utils/boxLoader.js";
 
 export default {
 	data() {
@@ -128,10 +205,32 @@ export default {
 			// 长文 / 多图默认收起，点按钮再展开
 			TEXT_COLLAPSE_CHARS: 120,
 			textOpen: false,
-			picsOpen: false
+			picsOpen: false,
+			// 关联通行证盒号详情模态框
+			boxModalVisible: false,
+			boxModalLoading: false,
+			boxModalError: "",
+			boxModalId: "",
+			boxModalData: null
 		};
 	},
 	computed: {
+		// 后台为这条博文配置的关联通行证（支持多条）：[{ box, category }]
+		postLinks() {
+			const p = this.post || {};
+			let links = (Array.isArray(p.passLinks) ? p.passLinks : [])
+				.map((it) => ({
+					box: String((it && it.box) || "").trim(),
+					category: String((it && it.category) || "").trim()
+				}))
+				.filter((it) => it.box || it.category);
+			if (!links.length) {
+				const b = String(p.passBox || "").trim();
+				const c = String(p.passCategory || "").trim();
+				if (b || c) links = [{ box: b, category: c }];
+			}
+			return links;
+		},
 		createdText() {
 			return this.post ? "发布于 " + formatWeiboTime(this.post.createdAt) : "";
 		},
@@ -236,6 +335,106 @@ export default {
 		openProfile() {
 			if (IS_DOUYIN) return;
 			openLink("https://weibo.com/u/6441489862", { copyTip: "微博主页链接已复制，去浏览器打开" });
+		},
+		getBoxTypeText(boxType) {
+			const typeMap = {
+				whitelist: "白名单凭证",
+				special: "特别通行认证",
+				cooperation: "联动款",
+				ambience: "音律联觉通行证",
+				normal: "常规款"
+			};
+			return typeMap[String(boxType || "").trim()] || "常规款";
+		},
+		buildBoxModalData(box) {
+			const characters = [];
+			for (let i = 1; i <= 10; i++) {
+				const c = box["character" + i];
+				if (!c) continue;
+				if (typeof c === "string") {
+					if (c.trim()) characters.push({ name: c.trim(), avatar: "" });
+				} else if (typeof c === "object") {
+					const name = String(c.name || "").trim();
+					if (name) characters.push({ name, avatar: c.imageUrl || c.avatar || "" });
+				}
+			}
+			const replicateRecords = [];
+			if (box.replicate_date) replicateRecords.push(String(box.replicate_date) + " 第一次复刻");
+			["replicate_date_01", "replicate_date_02", "replicate_date_03", "replicate_date_04", "replicate_date_05"].forEach((k, idx) => {
+				if (box[k]) replicateRecords.push(String(box[k]) + " 第" + (idx + 2) + "次复刻");
+			});
+			const rawType = String(box.type == null ? "" : box.type).trim().toLowerCase();
+			let typeText = "暂无记录";
+			if (rawType === "true" || rawType === "盲抽") typeText = "盲抽";
+			else if (rawType === "false" || rawType === "单领") typeText = "单领";
+			else if (rawType) typeText = String(box.type);
+			return {
+				boxId: String(box.Box_id || this.boxModalId),
+				boxType: String(box.Box_type || ""),
+				boxTypeText: this.getBoxTypeText(box.Box_type),
+				Box_ImageUrl: box.Box_ImageUrl || "",
+				release_date: box.release_date || "",
+				retail_price: box.retail_price || "",
+				size: box.size || "",
+				material: box.material || "",
+				typeText: typeText,
+				replicateRecords: replicateRecords,
+				characters: characters
+			};
+		},
+		async openBoxModal(boxId) {
+			const id = String(boxId || "").trim();
+			if (!id) return;
+			this.boxModalId = id;
+			this.boxModalData = null;
+			this.boxModalError = "";
+			this.boxModalVisible = true;
+			// 先用本地缓存秒开，没有再去联网拉整包数据
+			let found = null;
+			try {
+				const cached = peekBoxes();
+				if (cached && cached.length) {
+					found = cached.find((b) => String((b && b.Box_id) || "").trim() === id) || null;
+				}
+			} catch (e) { /* 忽略缓存异常，走联网 */ }
+			if (found) {
+				this.boxModalData = this.buildBoxModalData(found);
+				this.boxModalLoading = false;
+				return;
+			}
+			this.boxModalLoading = true;
+			try {
+				const r = await loadBoxes();
+				const list = (r && Array.isArray(r.data)) ? r.data : [];
+				found = list.find((b) => String((b && b.Box_id) || "").trim() === id) || null;
+				if (!this.boxModalVisible || this.boxModalId !== id) return;
+				if (found) this.boxModalData = this.buildBoxModalData(found);
+				else this.boxModalError = "没有找到盒号 " + id + " 的数据";
+			} catch (e) {
+				if (this.boxModalId === id) this.boxModalError = "盒号数据加载失败，请检查网络后重试";
+			} finally {
+				if (this.boxModalId === id) this.boxModalLoading = false;
+			}
+		},
+		closeBoxModal() {
+			this.boxModalVisible = false;
+			this.boxModalData = null;
+			this.boxModalError = "";
+			this.boxModalLoading = false;
+		},
+		previewBoxImage() {
+			const url = this.boxModalData && this.boxModalData.Box_ImageUrl;
+			if (!url) return;
+			uni.previewImage({ current: url, urls: [url] });
+		},
+		openFullBoxInfo(boxId) {
+			const id = String(boxId || "").trim();
+			if (!id) return;
+			this.closeBoxModal();
+			uni.navigateTo({
+				url: "/pages/box_info/box_info?boxId=" + encodeURIComponent(id),
+				fail: () => uni.showToast({ title: "盒号详情页打开失败", icon: "none" })
+			});
 		},
 		previewPic(idx) {
 			const urls = (this.post && this.post.pics) || [];
@@ -406,8 +605,15 @@ export default {
 	gap: 10rpx;
 	margin-bottom: 16rpx;
 }
+.wbd-bubble-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+}
 .wbd-bubble {
-	display: inline-block;
+	display: inline-flex;
+	align-items: center;
+	gap: 4rpx;
 	padding: 6rpx 20rpx;
 	border-radius: 999rpx;
 	background: var(--wb-chip);
@@ -417,10 +623,20 @@ export default {
 	line-height: 1.5;
 	border: 1px solid var(--wb-card-border);
 }
-.wbd-bubble.is-cat {
+.wbd-bubble.is-link {
 	background: var(--wb-accent-soft);
 	color: var(--wb-accent);
 	border-color: transparent;
+}
+.wbd-bubble-arrow {
+	font-size: 26rpx;
+	line-height: 1;
+	opacity: 0.75;
+}
+.wbd-bubble.is-cat {
+	background: var(--wb-chip);
+	color: var(--wb-chip-fg);
+	border-color: var(--wb-card-border);
 }
 .wbd-head {
 	display: flex;
@@ -631,5 +847,220 @@ export default {
 .wbd-btn-text {
 	font-size: 13px;
 	font-weight: 600;
+}
+
+/* ===== 关联通行证盒号详情模态框 ===== */
+.wbd-modal-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32rpx;
+	box-sizing: border-box;
+	background: rgba(0, 0, 0, 0.55);
+}
+.wbd-modal {
+	width: 100%;
+	max-width: 660rpx;
+	max-height: 82vh;
+	display: flex;
+	flex-direction: column;
+	border-radius: 24rpx;
+	background: var(--wb-bg);
+	border: 1px solid var(--wb-card-border);
+	box-shadow: 0 18rpx 60rpx rgba(0, 0, 0, 0.28);
+	overflow: hidden;
+}
+.wbd-modal-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	padding: 24rpx 24rpx 18rpx;
+	border-bottom: 1px solid var(--wb-card-border);
+}
+.wbd-modal-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+.wbd-modal-title {
+	font-size: 32rpx;
+	font-weight: 800;
+	color: var(--wb-fg);
+}
+.wbd-modal-type {
+	padding: 2rpx 14rpx;
+	border-radius: 999rpx;
+	font-size: 20rpx;
+	font-weight: 700;
+	line-height: 1.6;
+	background: var(--wb-accent-soft);
+	color: var(--wb-accent);
+}
+.wbd-modal-close {
+	width: 56rpx;
+	height: 56rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--wb-chip);
+	color: var(--wb-chip-fg);
+	font-size: 36rpx;
+	line-height: 1;
+	flex-shrink: 0;
+}
+.wbd-modal-body {
+	flex: 1;
+	min-height: 0;
+	max-height: 64vh;
+	padding: 20rpx 24rpx;
+	box-sizing: border-box;
+}
+.wbd-modal-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18rpx;
+	padding: 60rpx 0;
+}
+.wbd-modal-state-t {
+	font-size: 26rpx;
+	color: var(--wb-sub);
+	text-align: center;
+}
+.wbd-modal-img {
+	position: relative;
+	height: 340rpx;
+	margin-bottom: 18rpx;
+	border-radius: 16rpx;
+	background: var(--wb-chip);
+	overflow: hidden;
+}
+.wbd-modal-img-el {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+.wbd-modal-img-tip {
+	position: absolute;
+	right: 14rpx;
+	bottom: 12rpx;
+	padding: 2rpx 14rpx;
+	border-radius: 999rpx;
+	font-size: 20rpx;
+	color: #ffffff;
+	background: rgba(0, 0, 0, 0.45);
+}
+.wbd-modal-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12rpx;
+	margin-bottom: 18rpx;
+}
+.wbd-modal-cell {
+	width: calc(50% - 6rpx);
+	box-sizing: border-box;
+	padding: 16rpx 18rpx;
+	border-radius: 14rpx;
+	background: var(--wb-card);
+	border: 1px solid var(--wb-card-border);
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+.wbd-modal-cell-wide {
+	width: 100%;
+}
+.wbd-modal-k {
+	font-size: 21rpx;
+	color: var(--wb-sub);
+	line-height: 1.4;
+}
+.wbd-modal-v {
+	font-size: 26rpx;
+	font-weight: 600;
+	color: var(--wb-fg);
+	line-height: 1.5;
+	word-break: break-all;
+}
+.wbd-modal-v.is-dim {
+	color: var(--wb-sub);
+	font-weight: 400;
+}
+.wbd-modal-chars {
+	margin-bottom: 12rpx;
+}
+.wbd-modal-sec {
+	display: block;
+	font-size: 24rpx;
+	font-weight: 700;
+	color: var(--wb-fg);
+	margin-bottom: 12rpx;
+}
+.wbd-modal-char-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14rpx;
+}
+.wbd-modal-char {
+	width: 108rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8rpx;
+}
+.wbd-modal-char-avatar {
+	width: 80rpx;
+	height: 80rpx;
+	border-radius: 50%;
+	background: var(--wb-chip);
+}
+.wbd-modal-char-avatar.is-fallback {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--wb-chip-fg);
+}
+.wbd-modal-char-name {
+	font-size: 22rpx;
+	color: var(--wb-text);
+	line-height: 1.3;
+	text-align: center;
+	word-break: break-all;
+}
+.wbd-modal-foot {
+	display: flex;
+	gap: 12rpx;
+	padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--wb-card-border);
+}
+.wbd-modal-btn {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16rpx 12rpx;
+	border-radius: 999rpx;
+	font-size: 27rpx;
+	font-weight: 700;
+}
+.wbd-modal-btn.ghost {
+	background: var(--wb-chip);
+	color: var(--wb-chip-fg);
+}
+.wbd-modal-btn.primary {
+	background: var(--wb-accent);
+	color: #ffffff;
 }
 </style>
