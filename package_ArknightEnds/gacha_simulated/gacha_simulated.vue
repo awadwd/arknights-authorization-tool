@@ -265,6 +265,9 @@
       <view class="modal-content">
         <view class="modal-header">
           <text class="modal-title">抽卡历史&统计</text>
+          <!-- #ifdef MP-WEIXIN -->
+          <text class="account-sync-tag" :class="{ on: accountSync }">{{ accountSync ? '已同步账号' : '登录后同步账号' }}</text>
+          <!-- #endif -->
           <button class="close-btn" @click="showHistory = false">×</button>
         </view>
 
@@ -387,6 +390,7 @@
 import errorLog from "@/utils/errorLog.js";
 import { normalizeBoxImageUrls } from "../utils/imageProxy.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
+import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount } from "@/utils/mpAccount.js";
 export default {
   data() {
     return {
@@ -408,6 +412,7 @@ export default {
       currentResult: null,
       gachaHistory: [],
       showHistory: false,
+      accountSync: false,
       defaultAvatar: '/static/endfield/default-avatar.png',
       currentBoxPool: [],
       drawnCards: [],
@@ -519,9 +524,15 @@ export default {
     uni.setNavigationBarTitle({ title: '终末地白名单凭证模拟抽卡工具' });
     this.loadLocalData();
     this.loadGachaHistory();
+    this.pullAccountHistory();
     this.selectedType = this.typeOptions[0];
     this.battleSelectedType = this.typeOptions[0];
     wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
+  },
+
+  onShow() {
+    // 登录状态可能变化：每次进入都尝试与账号合并一次（未登录直接跳过）
+    this.pullAccountHistory();
   },
   
   onShareAppMessage() {
@@ -989,6 +1000,8 @@ export default {
       this.gachaHistory.unshift(record);
       if (this.gachaHistory.length > 100) this.gachaHistory = this.gachaHistory.slice(0, 100);
       this.saveGachaHistory();
+      // 已登录微信则同步到账号（未登录时为空操作）
+      pushGachaToAccount('ae', this.gachaHistory);
     },
 
     loadGachaHistory() {
@@ -1009,10 +1022,29 @@ export default {
       uni.setStorageSync('ae_super_mix_filters', this.superMixFilters);
     },
 
+    // 登录微信后：把本机记录与账号记录取并集，本机为空时直接恢复账号里的历史
+    async pullAccountHistory() {
+      this.accountSync = isMpLoggedIn();
+      if (!this.accountSync) return;
+      try {
+        const r = await syncGachaWithAccount('ae', this.gachaHistory);
+        if (r && r.ok && r.list) {
+          if (r.changed) {
+            this.gachaHistory = r.list;
+            uni.setStorageSync('ae_gacha_history', this.gachaHistory);
+          }
+        } else if (r && (r.guest || r.unauthorized)) {
+          this.accountSync = isMpLoggedIn();
+        }
+      } catch (e) {
+        this.logError(e, 'ae_gacha_simulated.pullAccountHistory');
+      }
+    },
+
     clearHistory() {
       uni.showModal({
         title: '确认清空',
-        content: '确定要清空所有抽卡历史记录吗？',
+        content: '确定要清空所有抽卡历史记录吗？' + (this.accountSync ? '已登录微信，账号里的抽卡记录也会一并清空。' : ''),
         success: (res) => {
           if (res.confirm) {
             this.gachaHistory = [];
@@ -1020,6 +1052,7 @@ export default {
             this.boxEndMarkers = {};
             uni.removeStorageSync('ae_gacha_history');
             uni.removeStorageSync('ae_gacha_box_markers');
+            pushGachaToAccount('ae', []);
             uni.showToast({ title: '历史记录已清空', icon: 'success' });
           }
         }
@@ -1939,6 +1972,20 @@ export default {
   font-size: 32rpx;
   font-weight: bold;
   color: #fff;
+}
+.account-sync-tag {
+  margin-left: 16rpx;
+  margin-right: auto;
+  padding: 4rpx 14rpx;
+  border-radius: 20rpx;
+  font-size: 20rpx;
+  color: #3a3a00;
+  background: rgba(0, 0, 0, 0.08);
+}
+.account-sync-tag.on {
+  color: #fff;
+  background: #409EFF;
+  font-weight: bold;
 }
 .close-btn {
   width: 60rpx;

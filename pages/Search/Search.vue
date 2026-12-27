@@ -26,8 +26,21 @@
 				</view>
 			</view>
 
+			<!-- 查询记录：本地保存最近 7 天，任何用户都能用 -->
+			<view class="search-history-row" v-if="searchHistory.length && !toolbarCollapsed">
+				<text class="search-history-title">最近查询：</text>
+				<scroll-view class="search-history-scroll" scroll-x :show-scrollbar="false">
+					<view class="search-history-chips">
+						<view class="search-history-chip" v-for="(h, hi) in searchHistory" :key="hi" @click="useSearchHistory(h)">
+							<text class="search-history-type">{{ h.type === 'box' ? '盒号' : '干员' }}</text>
+							<text class="search-history-q">{{ h.q }}</text>
+						</view>
+					</view>
+				</scroll-view>
+				<text class="search-history-clear" @click="clearSearchHistory">清空</text>
+			</view>
+
 			<view class="search-grid">
-				<!-- 左栏：干员 → 盒号 -->
 				<view class="search-pane" v-show="wideLayout || mobilePane === 'character'">
 					<view class="pane-head">
 						<text class="pane-title">干员查询</text>
@@ -794,6 +807,12 @@ import { loadBoxes } from "@/utils/boxLoader.js";
 import { resolveMarketPrice } from "@/utils/marketPrice.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
 import { hasPassportArt as artExists } from "@/utils/passportArt.js";
+import { isMpLoggedIn, syncFavoritesWithAccount, pushFavoritesToAccount } from "@/utils/mpAccount.js";
+
+// 查询记录（搜索历史）：只存本机，7 天自动过期，可手动清空
+const SEARCH_HISTORY_KEY = 'searchHistoryRecords';
+const SEARCH_HISTORY_DAYS = 7;
+const SEARCH_HISTORY_MAX = 20;
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
 		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data/refs/heads/main/searchWord.json'
@@ -908,6 +927,8 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				// 收藏数据
 				favoriteBoxIds: [],
 				favoriteCharacterNames: [],
+				// 最近查询记录 [{ type:'character'|'box', q:'关键词', at:时间戳 }]
+				searchHistory: [],
 				
 				// 知晓云重试计数
 				retryCount: 0,
@@ -1063,6 +1084,8 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		    this.loadLocalData();
 		    this.loadSearchSettings();
 		    this.loadFavorites();
+		    this.loadSearchHistory();
+		    this.syncAccountFavorites();
 		    
 		    // 先尝试从本地加载搜索词数据
 		    this.loadSearchWordsFromLocal();
@@ -1087,6 +1110,8 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 		    // 每次页面显示时重新加载搜索设置和收藏数据
 		    this.loadSearchSettings();
 		    this.loadFavorites();
+		    this.loadSearchHistory();
+		    this.syncAccountFavorites();
 		    
 		    // 强制重新加载搜索词数据
 		    this.loadSearchWordsFromLocal();
@@ -1823,6 +1848,7 @@ validateSearchWords(searchWords) {
 				}
 				this.hasSearched = true;
 				this.showSearchSuggestions = false;
+				this.recordSearchHistory(this.searchType, this.searchText);
 				if (this.searchType === 'character') {
 					// 每日任务打点
 					markDailyTask('search_operator');
@@ -2592,6 +2618,104 @@ validateSearchWords(searchWords) {
 					this.favoriteCharacterNames = [];
 				}
 			},
+
+			/* ---------------- 查询记录（本地，7 天自动过期） ---------------- */
+			loadSearchHistory() {
+				let list = [];
+				try { list = uni.getStorageSync(SEARCH_HISTORY_KEY) || []; } catch (e) { list = []; }
+				if (!Array.isArray(list)) list = [];
+				const cutoff = Date.now() - SEARCH_HISTORY_DAYS * 86400000;
+				const clean = [];
+				list.forEach((it) => {
+					if (!it || typeof it !== 'object') return;
+					const q = String(it.q || '').trim();
+					const at = Number(it.at) || 0;
+					if (!q || !at || at < cutoff) return;
+					clean.push({ type: it.type === 'box' ? 'box' : 'character', q, at });
+				});
+				// 去重：同类型 + 同关键词只保留最新一条
+				const seen = Object.create(null);
+				const dedup = [];
+				clean.forEach((it) => {
+					const k = it.type + '|' + it.q.toLowerCase();
+					if (seen[k]) return;
+					seen[k] = 1;
+					dedup.push(it);
+				});
+				const next = dedup.slice(0, SEARCH_HISTORY_MAX);
+				this.searchHistory = next;
+				try { uni.setStorageSync(SEARCH_HISTORY_KEY, next); } catch (e) { /* 写不进去不阻塞搜索 */ }
+			},
+
+			recordSearchHistory(type, keyword) {
+				const q = String(keyword || '').trim();
+				if (!q) return;
+				const t = type === 'box' ? 'box' : 'character';
+				const now = Date.now();
+				const cutoff = now - SEARCH_HISTORY_DAYS * 86400000;
+				const rest = (this.searchHistory || []).filter((it) => (
+					it && it.q && it.at >= cutoff && !(it.type === t && String(it.q).toLowerCase() === q.toLowerCase())
+				));
+				const next = [{ type: t, q, at: now }].concat(rest).slice(0, SEARCH_HISTORY_MAX);
+				this.searchHistory = next;
+				try { uni.setStorageSync(SEARCH_HISTORY_KEY, next); } catch (e) { /* 忽略 */ }
+			},
+
+			useSearchHistory(item) {
+				if (!item || !item.q) return;
+				this.showSearchSuggestions = false;
+				if (item.type === 'box') {
+					this.boxQuery = item.q;
+					this.mobilePane = 'box';
+					this.activeField = 'box';
+					this.searchType = 'box';
+					this.searchText = item.q;
+					this.searchBox();
+				} else {
+					this.charQuery = item.q;
+					this.mobilePane = 'character';
+					this.activeField = 'character';
+					this.searchType = 'character';
+					this.searchText = item.q;
+					this.searchCharacter();
+				}
+			},
+
+			clearSearchHistory() {
+				if (!this.searchHistory || !this.searchHistory.length) return;
+				uni.showModal({
+					title: '清空查询记录',
+					content: '确定清空最近的查询记录吗？',
+					confirmText: '清空',
+					success: (res) => {
+						if (!res.confirm) return;
+						this.searchHistory = [];
+						try { uni.removeStorageSync(SEARCH_HISTORY_KEY); } catch (e) { /* 忽略 */ }
+						uni.showToast({ title: '查询记录已清空', icon: 'success' });
+					}
+				});
+			},
+
+			// 登录微信后把收藏与账号合并（未登录直接跳过）
+			async syncAccountFavorites() {
+				if (!isMpLoggedIn()) return;
+				try {
+					const r = await syncFavoritesWithAccount('ak', this.favoriteBoxIds, this.favoriteCharacterNames);
+					if (r && r.ok && r.changed) {
+						this.favoriteBoxIds = r.boxIds;
+						this.favoriteCharacterNames = r.charNames;
+						try {
+							uni.setStorageSync('favoriteBoxIds', this.favoriteBoxIds);
+							uni.setStorageSync('favoriteCharacterNames', this.favoriteCharacterNames);
+						} catch (e) { /* 忽略 */ }
+					}
+				} catch (e) { this.logError(e, 'Search.syncAccountFavorites'); }
+			},
+
+			pushAccountFavorites() {
+				if (!isMpLoggedIn()) return;
+				pushFavoritesToAccount('ak', this.favoriteBoxIds, this.favoriteCharacterNames);
+			},
 			
 			toggleFavorite(boxId) {
 				try {
@@ -2610,6 +2734,7 @@ validateSearchWords(searchWords) {
 						});
 					}
 					uni.setStorageSync('favoriteBoxIds', this.favoriteBoxIds);
+					this.pushAccountFavorites();
 					this.$forceUpdate();
 				} catch (error) {
 					this.logError(error);
@@ -2641,6 +2766,7 @@ validateSearchWords(searchWords) {
 						});
 					}
 					uni.setStorageSync('favoriteCharacterNames', this.favoriteCharacterNames);
+					this.pushAccountFavorites();
 					this.$forceUpdate();
 				} catch (error) {
 					this.logError(error);
@@ -2683,6 +2809,7 @@ validateSearchWords(searchWords) {
 					});
 				}
 				uni.setStorageSync('favoriteCharacterNames', this.favoriteCharacterNames);
+				this.pushAccountFavorites();
 				this.$forceUpdate();
 			},
 			
@@ -9542,6 +9669,28 @@ validateSearchWords(searchWords) {
 	.fav-quick-check { font-size: 24rpx; color: #909399; font-weight: 700; }
 	.fav-quick-chip.on .fav-quick-check { color: #409EFF; }
 	.fav-quick-label { font-size: 24rpx; color: #303133; }
+	/* 最近查询记录（本地 7 天） */
+	.search-history-row {
+		display: flex;
+		align-items: center;
+		gap: 10rpx;
+		margin-bottom: 18rpx;
+	}
+	.search-history-title { font-size: 24rpx; color: #666; flex-shrink: 0; }
+	.search-history-scroll { flex: 1; min-width: 0; white-space: nowrap; }
+	.search-history-chips { display: inline-flex; align-items: center; gap: 10rpx; }
+	.search-history-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6rpx;
+		padding: 8rpx 14rpx;
+		border-radius: 10rpx;
+		background-color: #f5f7fa;
+		border: 1rpx solid #e4e7ed;
+	}
+	.search-history-type { font-size: 20rpx; color: #409EFF; }
+	.search-history-q { font-size: 24rpx; color: #303133; }
+	.search-history-clear { font-size: 24rpx; color: #909399; flex-shrink: 0; padding: 6rpx 4rpx; }
 	/* 干员查询卡片：收藏按钮放在干员名字一行靠右 */
 	.character-name-row {
 		display: flex;

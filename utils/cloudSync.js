@@ -18,6 +18,15 @@ const DK_KEY = 'cloudDeviceKey';
 const PENDING_KEY = 'cloudQuotaPending';
 const STATE_KEY = 'cloudQuotaState';
 
+/** 小程序端登录后请求头带上 Bearer token；服务端据此按账号计次（未登录不带） */
+function authHeader() {
+	try {
+		const a = uni.getStorageSync('mpProfileAuth');
+		if (a && typeof a === 'object' && a.token) return { Authorization: 'Bearer ' + a.token };
+	} catch (e) { /* 未登录 */ }
+	return {};
+}
+
 /** 本地缓存的最近一次云端状态，用于首屏同步渲染（真正的值以服务端为准） */
 export function getCachedState() {
 	try {
@@ -110,7 +119,7 @@ function request(path, options) {
 				url: API_BASE + path,
 				method: (options && options.method) || 'GET',
 				data: options && options.data,
-				header: { 'Content-Type': 'application/json' },
+				header: Object.assign({ 'Content-Type': 'application/json' }, authHeader(), (options && options.header) || {}),
 				timeout: (options && options.timeout) || 6000,
 				success: (res) => {
 					clearTimeout(timer);

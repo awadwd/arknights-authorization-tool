@@ -18,10 +18,18 @@ import { fetchQuota, postQuota, makeRid, todayStr } from './cloudSync.js';
 const STATE_KEY = 'passportGameState';
 const BEST_KEY = 'passportGameBest';
 
-/** 每日基础次数 */
+/** 每日基础次数（未登录） */
 export const BASE_PLAYS = 3;
-/** 每日上限（多玩不宜） */
+/** 每日上限（未登录，多玩不宜） */
 export const MAX_PLAYS = 5;
+/** 登录微信后的每日基础次数 / 上限（2026-12-27 起：账号体系决定次数） */
+export const ACCOUNT_BASE_PLAYS = 10;
+export const ACCOUNT_MAX_PLAYS = 12;
+
+/** 当前身份（登录 / 未登录）对应的每日基础次数与上限 */
+export function playsPolicy(account) {
+	return account ? { base: ACCOUNT_BASE_PLAYS, max: ACCOUNT_MAX_PLAYS } : { base: BASE_PLAYS, max: MAX_PLAYS };
+}
 
 /**
  * 错题反馈问卷（腾讯问卷）。
@@ -500,12 +508,12 @@ function writeJson(key, value) {
 	}
 }
 
-/** 读取当日状态，跨天自动重置 */
+/** 读取当日状态，跨天自动重置。account 表示这次次数记在登录账号名下（额度更高） */
 export function getState() {
 	const today = todayKey();
 	const s = readJson(STATE_KEY, null);
 	if (!s || s.date !== today) {
-		const fresh = { date: today, used: 0, share: 0, win: 0, unlimited: false };
+		const fresh = { date: today, used: 0, share: 0, win: 0, unlimited: false, account: false };
 		writeJson(STATE_KEY, fresh);
 		return fresh;
 	}
@@ -514,7 +522,8 @@ export function getState() {
 		used: Math.max(0, Number(s.used) || 0),
 		share: s.share ? 1 : 0,
 		win: s.win ? 1 : 0,
-		unlimited: !!s.unlimited
+		unlimited: !!s.unlimited,
+		account: !!s.account
 	};
 }
 
@@ -528,7 +537,8 @@ function saveState(patch) {
 export function getQuota() {
 	const s = getState();
 	const bonus = s.share + s.win;
-	const total = Math.min(MAX_PLAYS, BASE_PLAYS + bonus);
+	const policy = playsPolicy(s.account);
+	const total = Math.min(policy.max, policy.base + bonus);
 	const remaining = s.unlimited ? Infinity : Math.max(0, total - s.used);
 	return {
 		date: s.date,
@@ -538,7 +548,10 @@ export function getQuota() {
 		unlimited: s.unlimited,
 		bonus: bonus,
 		shareUsed: !!s.share,
-		winUsed: !!s.win
+		winUsed: !!s.win,
+		account: !!s.account,
+		base: policy.base,
+		max: policy.max
 	};
 }
 
@@ -563,15 +576,20 @@ function mergeRemote(remote) {
 	const local = getState();
 	const serverUsed = Math.max(0, Number(remote.game.used) || 0);
 	const serverBonus = Math.max(0, Number(remote.game.bonus) || 0);
+	const serverAccount = remote.account === true;
+	// 登录 / 退出后计次桶从设备切到账号（或反过来），旧桶的 used 不能带过来
+	const sameBucket = local.account === serverAccount;
 	const patch = {
-		used: Math.max(local.used, serverUsed),
-		unlimited: local.unlimited || remote.game.unlimited === true
+		used: sameBucket ? Math.max(local.used, serverUsed) : serverUsed,
+		unlimited: local.unlimited || remote.game.unlimited === true,
+		account: serverAccount
 	};
 	// 云端只有 bonus 总数，本地是 share / win 两个位；缺多少补多少，先补分享再补首胜
 	let missing = serverBonus - (local.share + local.win);
 	if (missing > 0 && !local.share) { patch.share = 1; missing--; }
 	if (missing > 0 && !local.win) { patch.win = 1; }
 	if (patch.used !== local.used || patch.unlimited !== local.unlimited ||
+		patch.account !== local.account ||
 		patch.share !== undefined || patch.win !== undefined) {
 		saveState(patch);
 	}
@@ -597,7 +615,8 @@ export function grantBonus(kind) {
 	const s = getState();
 	if (kind === 'share' && s.share) return false;
 	if (kind === 'win' && s.win) return false;
-	if (BASE_PLAYS + s.share + s.win >= MAX_PLAYS) return false;
+	const policy = playsPolicy(s.account);
+	if (policy.base + s.share + s.win >= policy.max) return false;
 	const patch = {};
 	patch[kind] = 1;
 	saveState(patch);
@@ -656,5 +675,8 @@ export default {
 	saveBest,
 	BASE_PLAYS,
 	MAX_PLAYS,
+	ACCOUNT_BASE_PLAYS,
+	ACCOUNT_MAX_PLAYS,
+	playsPolicy,
 	SURVEY_URL
 };

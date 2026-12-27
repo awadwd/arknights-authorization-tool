@@ -59,6 +59,10 @@
 				<text class="foot-line">每天 {{ basePlays }} 次基础机会，分享战绩 / 当日首胜各 +1，最多 {{ maxPlays }} 次</text>
 				<!-- #endif -->
 				<text class="foot-line">多玩不宜 —— 次日 0 点自动重置</text>
+				<!-- #ifdef MP-WEIXIN -->
+				<text class="foot-line" v-if="quota.account">已登录微信 · 每天 10 次基础机会</text>
+				<text class="foot-line" v-else>登录微信后每天 10 次基础机会（未登录 3 次）</text>
+				<!-- #endif -->
 				<text class="foot-line foot-credit">题目数据来源：本工具收录的通行证盒号数据</text>
 			</view>
 		</view>
@@ -472,6 +476,8 @@
 
 		onShow() {
 			this.refreshQuota();
+			// 登录状态可能刚在设置页切过：重新按账号 / 设备同步一次额度与展示
+			this.syncCloudQuota();
 			// 从广告 / 外部返回时，计时器不该继续跑
 			if (this.scene !== 'duel') this.stopDuelTimer();
 		},
@@ -510,7 +516,11 @@
 			async syncCloudQuota() {
 				try {
 					const q = await syncQuota();
-					if (q) this.quota = q;
+					if (q) {
+						this.quota = q;
+						if (q.base) this.basePlays = q.base;
+						if (q.max) this.maxPlays = q.max;
+					}
 				} catch (e) {
 					this.logError(e, 'passport_game.syncCloudQuota');
 				}
@@ -545,6 +555,8 @@
 			refreshQuota() {
 				try {
 					this.quota = getQuota();
+					if (this.quota.base) this.basePlays = this.quota.base;
+					if (this.quota.max) this.maxPlays = this.quota.max;
 				} catch (e) {
 					this.logError(e, 'passport_game.refreshQuota');
 				}

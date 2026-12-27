@@ -713,7 +713,7 @@ export async function mpPull(auth) {
 	const body = res.data || {};
 	if (res.status === 401) return mpUnauthorized(auth, res);
 	if (body.ok) {
-		return { ok: true, uid: body.uid || (auth && auth.uid) || '', has: !!body.has, p: body.p || '', at: Number(body.at) || 0 };
+		return { ok: true, uid: body.uid || (auth && auth.uid) || '', has: !!body.has, p: body.p || '', at: Number(body.at) || 0, deleteAt: Number(body.deleteAt) || 0 };
 	}
 	return { ok: false, msg: body.msg || '读取云端设置失败' };
 }

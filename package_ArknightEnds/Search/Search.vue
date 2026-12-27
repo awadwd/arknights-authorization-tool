@@ -667,6 +667,7 @@
 	import { normalizeBoxImageUrls, normalizeImageUrl } from "../utils/imageProxy.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
+import { isMpLoggedIn, syncFavoritesWithAccount, pushFavoritesToAccount } from "@/utils/mpAccount.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 	const GITHUB_DATA_SOURCES = {
 		searchWordUrl: 'https://raw.githubusercontent.com/awadwd/arknights-authorization-data-end/refs/heads/main/searchWord.json'
@@ -886,6 +887,7 @@ import { IS_DOUYIN } from "@/utils/platform.js";
 		    this.loadLocalData();
 		    this.loadSearchSettings();
 		    this.loadFavorites();
+		    this.syncAccountFavorites();
 		    
 		    // 先尝试从本地加载搜索词数据
 		    this.loadSearchWordsFromLocal();
@@ -909,6 +911,7 @@ import { IS_DOUYIN } from "@/utils/platform.js";
 		    // 每次页面显示时重新加载搜索设置和收藏数据
 		    this.loadSearchSettings();
 		    this.loadFavorites();
+		    this.syncAccountFavorites();
 		    
 		    // 强制重新加载搜索词数据
 		    this.loadSearchWordsFromLocal();
@@ -2258,6 +2261,27 @@ validateSearchWords(searchWords) {
 					this.favoriteCharacterNames = [];
 				}
 			},
+
+			// 登录微信后把收藏与账号合并（未登录直接跳过）
+			async syncAccountFavorites() {
+				if (!isMpLoggedIn()) return;
+				try {
+					const r = await syncFavoritesWithAccount('ae', this.favoriteBoxIds, this.favoriteCharacterNames);
+					if (r && r.ok && r.changed) {
+						this.favoriteBoxIds = r.boxIds;
+						this.favoriteCharacterNames = r.charNames;
+						try {
+							uni.setStorageSync('ae_favoriteBoxIds', this.favoriteBoxIds);
+							uni.setStorageSync('ae_favoriteCharacterNames', this.favoriteCharacterNames);
+						} catch (e) { /* 忽略 */ }
+					}
+				} catch (e) { this.logError(e, 'ae_Search.syncAccountFavorites'); }
+			},
+
+			pushAccountFavorites() {
+				if (!isMpLoggedIn()) return;
+				pushFavoritesToAccount('ae', this.favoriteBoxIds, this.favoriteCharacterNames);
+			},
 			
 			toggleFavorite(boxId) {
 				try {
@@ -2276,6 +2300,7 @@ validateSearchWords(searchWords) {
 						});
 					}
 					uni.setStorageSync('ae_favoriteBoxIds', this.favoriteBoxIds);
+					this.pushAccountFavorites();
 					this.$forceUpdate();
 				} catch (error) {
 					this.logError(error);
@@ -2307,6 +2332,7 @@ validateSearchWords(searchWords) {
 						});
 					}
 					uni.setStorageSync('ae_favoriteCharacterNames', this.favoriteCharacterNames);
+					this.pushAccountFavorites();
 					this.$forceUpdate();
 				} catch (error) {
 					this.logError(error);
@@ -2349,6 +2375,7 @@ validateSearchWords(searchWords) {
 					});
 				}
 				uni.setStorageSync('ae_favoriteCharacterNames', this.favoriteCharacterNames);
+				this.pushAccountFavorites();
 				this.$forceUpdate();
 			},
 			

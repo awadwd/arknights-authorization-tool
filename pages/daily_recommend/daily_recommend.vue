@@ -275,7 +275,7 @@
 			</view>
 
 			<view class="task-rule">
-				<text class="task-rule-text">完成任意任务 +1 次重测机会，当天任务全部完成再 +1 次；看完一次激励视频广告，今日内不限次数</text>
+				<text class="task-rule-text">登录微信基础 3 次（未登录 2 次）；完成任意任务 +1 次重测机会，当天任务全部完成再 +1 次；看完一次激励视频广告，今日内不限次数</text>
 			</view>
 
 			<view class="task-list">
@@ -334,9 +334,11 @@ export default {
 			currentResult: null,
 			allBoxes: [],
 			boxesLoaded: false,
-			// 每日限制: 1 次正式 + 1 次额外, 次日重置
+			// 每日限制: 未登录 1 次正式 + 1 次额外，登录微信后基础 3 次，次日重置
 			todayDate: '',
-			usedToday: 0, // 今日已使用次数 (0/1/2)
+			usedToday: 0, // 今日已使用次数
+			quotaAccount: false, // 当前次数是否记在微信账号名下（来自云端 account 标记）
+			quotaAccountKnown: false,
 			isDouyin: IS_DOUYIN, // 抖音端：去掉引流/平台相关展示
 			extraUsed: false, // 今日是否已用过额外 1 次
 			luckyBoost: 0, // 额外抽取时临时提高彩蛋概率
@@ -817,7 +819,7 @@ export default {
 		// 每日任务进度（依赖 taskVersion，任务完成或广告解锁后自动重算）
 		dailyProgress() {
 			this.taskVersion; // 建立响应式依赖
-			return getDailyProgress(this.usedToday);
+			return getDailyProgress(this.usedToday, this.quotaAccount);
 		},
 		dailyTasks() {
 			return this.dailyProgress.tasks;
@@ -951,6 +953,8 @@ loadThemeSetting() {
 
 		loadDailyState() {
 			try {
+				const savedAuth = uni.getStorageSync('mpProfileAuth');
+				this.quotaAccount = !!(savedAuth && savedAuth.token);
 				const rec = uni.getStorageSync('dailyRecState') || {};
 				const today = this.getTodayKey();
 				if (rec.date === today) {
@@ -958,7 +962,7 @@ loadThemeSetting() {
 					this.usedToday = rec.usedToday || 0;
 					this.extraUsed = !!rec.extraUsed;
 					// 已无剩余次数才直接回到结果页；若通过任务 / 广告获得了新次数，则回到选择页
-					if (getDailyProgress(this.usedToday).remaining <= 0) {
+					if (getDailyProgress(this.usedToday, this.quotaAccount).remaining <= 0) {
 						this.selectedOption = rec.selectedOption || '';
 						this.currentResult = rec.lastResult || { special: 'lucky', note: '今日已抽完啦' };
 						this.currentStep = 'result';
@@ -983,7 +987,12 @@ loadThemeSetting() {
 			try {
 				const remote = await syncDailyQuota();
 				if (!remote) return;
-				if (remote.used > this.usedToday) {
+				const nextAccount = remote.account === true;
+				const switched = this.quotaAccountKnown && nextAccount !== this.quotaAccount;
+				this.quotaAccount = nextAccount;
+				this.quotaAccountKnown = true;
+				// 服务端是计次真源；切换到账号 / 设备桶时以目标桶的用量为准
+				if (remote.used > this.usedToday || switched) {
 					this.usedToday = remote.used;
 					this.extraUsed = this.usedToday >= 2;
 					const prev = uni.getStorageSync('dailyRecState') || {};

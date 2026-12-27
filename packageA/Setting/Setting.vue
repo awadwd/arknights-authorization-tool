@@ -2418,6 +2418,40 @@
 			</view>
 		</view>
 
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- 账号与数据：登录状态 / 注销账号（3 天冷静期） -->
+		<view class="section" id="section-account">
+			<view class="section-header">
+				<text class="section-title">账号与数据</text>
+			</view>
+			<view class="section-content">
+				<view class="setting-item">
+					<view class="setting-info">
+						<text class="setting-name">微信账号</text>
+						<text class="setting-desc" v-if="mpAcctLogged">已登录 · 用户 {{ mpAcctUid }}；个性化设置、抽卡记录、收藏会同步到这个账号，每日次数按账号计算</text>
+						<text class="setting-desc" v-else>未登录；登录后每日次数按账号计算，抽卡记录与收藏可跨设备同步</text>
+					</view>
+					<text class="setting-action" v-if="!mpAcctLogged" @click="mpAcctLogin">{{ mpAcctBusy ? '登录中…' : '登录' }}</text>
+				</view>
+				<view class="setting-item" v-if="mpDeleteAt > 0">
+					<view class="setting-info">
+						<text class="setting-name" style="color:#e64340">账号注销处理中</text>
+						<text class="setting-desc">将于 {{ formatMpTime(mpDeleteAt) }} 自动完成注销；在此之前重新登录可撤销</text>
+					</view>
+					<text class="setting-action" v-if="mpAcctLogged" @click="mpAcctCancelDelete">{{ mpAcctBusy ? '处理中…' : '撤销注销' }}</text>
+					<text class="setting-action" v-else @click="mpAcctLogin">{{ mpAcctBusy ? '登录中…' : '登录后撤销' }}</text>
+				</view>
+				<view class="setting-item" v-else @click="confirmMpDeleteAccount">
+					<view class="setting-info">
+						<text class="setting-name" style="color:#e64340">注销账号</text>
+						<text class="setting-desc">注销后个性化配置、抽卡记录、收藏等数据将无法恢复；提交后账号会在 3 天内自动完成注销，期间可撤销</text>
+					</view>
+					<text class="setting-action" style="color:#e64340">注销</text>
+				</view>
+			</view>
+		</view>
+		<!-- #endif -->
+
 		<!-- 界面主题设置 -->
 
 
@@ -4236,6 +4270,13 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 	// #endif
 
 	import { pruneStoredGuessData } from "@/utils/guessData.js";
+	import {
+		currentAuth,
+		mpLoginWithWx,
+		mpAccountStatus,
+		mpAccountDelete,
+		mpAccountCancelDelete
+	} from "@/utils/mpAccount.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
 
 
@@ -4640,6 +4681,11 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 			appUpdateChecking: false,
 			// #ifdef MP-WEIXIN
 			mpVersion: '',
+			// 账号中心：登录态 / 注销冷静期
+			mpAcctLogged: false,
+			mpAcctUid: '',
+			mpAcctBusy: false,
+			mpDeleteAt: 0,
 			// #endif
 
 			// #ifdef APP-PLUS
@@ -5813,6 +5859,9 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 				const mp = uni.getStorageSync('showMarketPrice');
 				this.showMarketPriceOn = mp === true || mp === 1 || mp === '1' || mp === 'true';
 			} catch (e) {}
+			// #ifdef MP-WEIXIN
+			this.refreshMpAccount();
+			// #endif
 		},
 		onLoad(options) {
 			this.initNotify();
@@ -6719,6 +6768,122 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 			openProfileShare() {
 				uni.navigateTo({ url: '/packageA/profile_share/profile_share' });
+			},
+
+			/* ---------------- 小程序端账号：登录 / 注销（3 天冷静期） ---------------- */
+			formatMpTime(ts) {
+				const n = Number(ts) || 0;
+				if (!n) return '';
+				const d = new Date(n);
+				if (isNaN(d.getTime())) return '';
+				const p = (x) => (x < 10 ? '0' + x : '' + x);
+				return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+			},
+
+			async refreshMpAccount() {
+				const auth = currentAuth();
+				if (!auth) {
+					this.mpAcctLogged = false;
+					this.mpAcctUid = '';
+					return;
+				}
+				try {
+					const r = await mpAccountStatus(auth);
+					if (r && r.ok) {
+						this.mpAcctLogged = true;
+						this.mpAcctUid = r.uid || auth.uid || '';
+						this.mpDeleteAt = Number(r.deleteAt) || 0;
+					} else if (r && r.unauthorized) {
+						this.mpAcctLogged = false;
+						this.mpAcctUid = '';
+					}
+				} catch (e) { /* 静默失败，不阻塞设置页 */ }
+			},
+
+			async mpAcctLogin() {
+				if (this.mpAcctBusy) return;
+				this.mpAcctBusy = true;
+				try {
+					const r = await mpLoginWithWx();
+					if (!r || !r.ok) {
+						uni.showToast({ title: (r && r.msg) || '登录失败，请重试', icon: 'none' });
+						return;
+					}
+					this.mpAcctLogged = true;
+					this.mpAcctUid = (r.auth && r.auth.uid) || '';
+					uni.showToast({ title: '登录成功', icon: 'success' });
+					await this.refreshMpAccount();
+				} catch (e) {
+					uni.showToast({ title: '登录失败，请重试', icon: 'none' });
+				} finally {
+					this.mpAcctBusy = false;
+				}
+			},
+
+			confirmMpDeleteAccount() {
+				if (this.mpAcctBusy) return;
+				if (!currentAuth()) {
+					uni.showModal({
+						title: '注销账号',
+						content: '注销账号需要先登录微信账号，是否现在登录？',
+						confirmText: '去登录',
+						success: (m) => { if (m.confirm) this.mpAcctLogin(); }
+					});
+					return;
+				}
+				uni.showModal({
+					title: '注销账号',
+					content: '注销后，你的个性化配置、抽卡记录、收藏等账号数据将被清除且无法恢复。提交后账号会在 3 天内自动完成注销，期间重新登录可撤销。确定申请注销吗？',
+					confirmText: '申请注销',
+					confirmColor: '#e64340',
+					cancelText: '再想想',
+					success: (res) => {
+						if (res.confirm) this.doMpDeleteAccount();
+					}
+				});
+			},
+
+			async doMpDeleteAccount() {
+				if (this.mpAcctBusy) return;
+				const auth = currentAuth();
+				if (!auth) { this.mpAcctLogin(); return; }
+				this.mpAcctBusy = true;
+				try {
+					const r = await mpAccountDelete(auth);
+					if (!r || !r.ok) {
+						uni.showToast({ title: (r && r.msg) || '提交注销失败，请稍后再试', icon: 'none' });
+						return;
+					}
+					this.mpDeleteAt = Number(r.deleteAt) || 0;
+					this.mpAcctLogged = false;
+					this.mpAcctUid = '';
+					uni.showToast({ title: '已提交注销，3 天内可撤销', icon: 'none', duration: 2500 });
+				} catch (e) {
+					uni.showToast({ title: '提交注销失败，请稍后再试', icon: 'none' });
+				} finally {
+					this.mpAcctBusy = false;
+				}
+			},
+
+			async mpAcctCancelDelete() {
+				if (this.mpAcctBusy) return;
+				const auth = currentAuth();
+				if (!auth) { this.mpAcctLogin(); return; }
+				this.mpAcctBusy = true;
+				try {
+					const r = await mpAccountCancelDelete(auth);
+					if (!r || !r.ok) {
+						uni.showToast({ title: (r && r.msg) || '撤销失败，请稍后再试', icon: 'none' });
+						return;
+					}
+					this.mpDeleteAt = 0;
+					uni.showToast({ title: '已撤销注销', icon: 'success' });
+					await this.refreshMpAccount();
+				} catch (e) {
+					uni.showToast({ title: '撤销失败，请稍后再试', icon: 'none' });
+				} finally {
+					this.mpAcctBusy = false;
+				}
 			},
 
 			openBackupIo(mode) {

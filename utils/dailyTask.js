@@ -23,8 +23,15 @@ import { postQuota, fetchQuota, makeRid, todayStr } from './cloudSync.js';
 const FLAG_KEY = 'dailyTaskFlags';
 const STATE_KEY = 'dailyTaskState';
 
-/** 基础次数：1 次正式 + 1 次额外 */
+/** 基础次数：1 次正式 + 1 次额外（未登录） */
 export const BASE_DRAWS = 2;
+/** 登录微信账号后的基础次数（2026-12-27 起：账号体系决定次数） */
+export const ACCOUNT_BASE_DRAWS = 3;
+
+/** 当前身份对应的基础重测次数 */
+export function baseDrawsFor(account) {
+	return account ? ACCOUNT_BASE_DRAWS : BASE_DRAWS;
+}
 
 /** 任务池：与全站功能一一对应 */
 export const TASK_POOL = [
@@ -229,7 +236,8 @@ export async function syncDailyQuota() {
 	return {
 		used: Math.max(0, Number(d.used) || 0),
 		unlimited: d.unlimited === true,
-		tasks: Math.max(0, Number(d.tasks) || 0)
+		tasks: Math.max(0, Number(d.tasks) || 0),
+		account: remote.account === true
 	};
 }
 
@@ -241,11 +249,13 @@ export function reportDailyConsume() {
 /**
  * 汇总当日进度：任务清单 + 已完成数 + 奖励次数 + 可用次数
  * @param {number} usedDraws 今日已用次数（来自 dailyRecState.usedToday）
+ * @param {boolean} account 是否已登录微信账号（登录后基础次数 3，未登录 2）
  */
-export function getDailyProgress(usedDraws) {
+export function getDailyProgress(usedDraws, account) {
 	const state = getDailyState();
 	const done = getDoneFlags();
 	const used = Math.max(0, Number(usedDraws) || 0);
+	const base = baseDrawsFor(!!account);
 
 	const tasks = state.taskIds.map(id => {
 		const def = TASK_MAP[id] || { id: id, title: id, desc: '', path: '' };
@@ -257,7 +267,7 @@ export function getDailyProgress(usedDraws) {
 
 	// 奖励推导：每完成 1 个 +1 次；全部完成再 +1 次
 	const rewardDraws = doneCount + (allDone ? 1 : 0);
-	const availableDraws = BASE_DRAWS + rewardDraws;
+	const availableDraws = base + rewardDraws;
 	const unlimited = !!state.unlimited;
 	const remaining = unlimited ? Infinity : Math.max(0, availableDraws - used);
 
@@ -268,6 +278,8 @@ export function getDailyProgress(usedDraws) {
 		doneCount: doneCount,
 		allDone: allDone,
 		rewardDraws: rewardDraws,
+		baseDraws: base,
+		account: !!account,
 		availableDraws: availableDraws,
 		usedDraws: used,
 		unlimited: unlimited,
@@ -285,6 +297,8 @@ export function unlockUnlimited() {
 
 export default {
 	BASE_DRAWS,
+	ACCOUNT_BASE_DRAWS,
+	baseDrawsFor,
 	TASK_POOL,
 	getTodayKey,
 	getDailyState,
