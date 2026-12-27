@@ -93,7 +93,7 @@ export const PREF_FIELDS = [
 export const PREF_KEYS = PREF_FIELDS.map((f) => f.key);
 
 /** 云端短码接口（与盒号增量接口同一个 Cloudflare Pages 项目） */
-export const PROFILE_API = 'https://arknightauthorizationseriesdata-editor.pages.dev/api/profile';
+export const PROFILE_API = 'https://arknightsauthorizationseriesdata-editor.pages.dev/api/profile';
 
 const TOKEN_HEAD = 'AKP1';
 
@@ -649,7 +649,7 @@ export function choosePrefsFile() {
  * 自己名下的那一份设置，服务端不生成任何可转赠 / 可分享的码。
  * ========================================================================= */
 
-export const MP_PROFILE_API = 'https://arknightauthorizationseriesdata-editor.pages.dev/api/mp-profile';
+export const MP_PROFILE_API = 'https://arknightsauthorizationseriesdata-editor.pages.dev/api/mp-profile';
 const MP_AUTH_KEY = 'mpProfileAuth';
 
 export function readMpAuth() {

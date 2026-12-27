@@ -101,7 +101,7 @@ import uniCalendar from '@/uni_modules/uni-calendar/components/uni-calendar/uni-
 import { openLink } from '@/utils/openLink.js';
 
 // 通行证日历活动：服务端后台手工配置（GET /api/app/activities）
-const ACTIVITY_API = 'https://arknightauthorizationseriesdata-editor.pages.dev/api/app/activities';
+const ACTIVITY_API = 'https://arknightsauthorizationseriesdata-editor.pages.dev/api/app/activities';
 const ACTIVITY_CACHE_KEY = 'ae_calendar_activities_v1';
 
 export default {
