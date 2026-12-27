@@ -2,14 +2,14 @@
     "version" : "1",
     "prompt" : "template",
     "title" : "隐私与个人信息保护提示",
-    "message" : "　　欢迎使用「方舟通行证谷子查询工具」！我们非常重视您的个人信息和隐私保护。<br/>　　请您在使用前仔细阅读<a href=\"https://arknightsauthorizationseriesdata-editor.pages.dev/privacy.html\">《隐私政策》</a>，了解我们收集哪些信息、为什么收集、如何使用与保存以及您享有的权利。基础查询、收藏、本地模拟抽卡与统计等功能无需登录即可使用，相关记录默认仅保存在您的设备本地；只有在您主动选择微信登录后，我们才会以 OpenID 为标识在云端同步您的个性化配置、收藏、抽卡记录等账号数据。相机、相册等系统权限仅在您主动使用对应功能时申请，本工具不会收集与功能无关的信息。<br/>　　点击「同意并继续」即表示您已阅读并同意《隐私政策》；如不同意，可选择「暂不同意」。",
+    "message" : "　　欢迎使用「方舟通行证谷子查询工具」！我们非常重视您的个人信息和隐私保护。<br/>　　请您在使用前仔细阅读<a href=\"https://arknightsauthorizationseriesdata-editor.pages.dev/privacy\">《隐私政策》</a>，了解我们收集哪些信息、为什么收集、如何使用与保存以及您享有的权利。基础查询、收藏、本地模拟抽卡与统计等功能无需登录即可使用，相关记录默认仅保存在您的设备本地；只有在您主动选择微信登录后，我们才会以 OpenID 为标识在云端同步您的个性化配置、收藏、抽卡记录等账号数据。相机、相册等系统权限仅在您主动使用对应功能时申请，本工具不会收集与功能无关的信息。<br/>　　点击「同意并继续」即表示您已阅读并同意《隐私政策》；如不同意，可选择「暂不同意」。",
     "buttonAccept" : "同意并继续",
     "buttonRefuse" : "暂不同意",
     "hrefLoader" : "system",
     "backToExit" : "false",
     "second" : {
         "title" : "确认提示",
-        "message" : "　　进入应用前，您需先同意<a href=\"https://arknightsauthorizationseriesdata-editor.pages.dev/privacy.html\">《隐私政策》</a>，否则将退出应用。您仍可在系统设置中管理已授予的权限。",
+        "message" : "　　进入应用前，您需先同意<a href=\"https://arknightsauthorizationseriesdata-editor.pages.dev/privacy\">《隐私政策》</a>，否则将退出应用。您仍可在系统设置中管理已授予的权限。",
         "buttonAccept" : "同意并继续",
         "buttonRefuse" : "退出应用"
     },
