@@ -715,6 +715,7 @@ import { renderGalleryPoster } from "@/utils/posterCanvas.js";
 // #endif
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { loadBoxes } from "@/utils/boxLoader.js";
+import { isMpLoggedIn, syncShowcaseWithAccount, pushShowcaseToAccount } from "@/utils/mpAccount.js";
 export default {
 
 	data() {
@@ -1839,6 +1840,9 @@ loadThemeSetting() {
 
 			uni.setStorageSync('unlockedAchievements', this.unlockedAchievements);
 
+			// 成就是展柜数据的一部分，解锁后同步到账号
+			this.pushAccountShowcase();
+
 
 
 			this.currentAchievement = achievement;
@@ -2492,6 +2496,9 @@ loadThemeSetting() {
 
 				this.calculateStatistics();
 
+				// 登录微信时与账号里的展柜数据同步（未登录直接跳过）
+				this.syncAccountShowcase();
+
 			} catch (e) {
 				this.logError(e);
 
@@ -2607,6 +2614,9 @@ loadThemeSetting() {
 
 				console.log('用户数据保存成功');
 
+				// 已登录微信则把展柜同步到账号（未登录时为空操作）
+				this.pushAccountShowcase();
+
 			} catch (e) {
 				this.logError(e);
 
@@ -2614,6 +2624,54 @@ loadThemeSetting() {
 
 			}
 
+		},
+
+		// 登录微信后：展柜（持有 / 出物 / 想要 / 成就）与账号同步；未登录直接跳过
+		async syncAccountShowcase() {
+			if (!isMpLoggedIn()) return;
+			if (this._showcaseBusy) return;
+			const now = Date.now();
+			// 进页面 onLoad + onShow 会连着重载两次数据，3 秒内只同步一次
+			if (this._showcaseSyncedAt && now - this._showcaseSyncedAt < 3000) return;
+			this._showcaseBusy = true;
+			try {
+				const r = await syncShowcaseWithAccount({
+					owned: this.ownedCharacters || {},
+					wanted: this.wantedCharacters || [],
+					trade: this.tradeCharacters || {},
+					ach: Array.isArray(this.unlockedAchievements) ? this.unlockedAchievements : []
+				});
+				this._showcaseSyncedAt = Date.now();
+				if (r && r.ok && r.changed && r.data) {
+					this.ownedCharacters = r.data.owned || {};
+					this.wantedCharacters = r.data.wanted || [];
+					this.tradeCharacters = r.data.trade || {};
+					if (Array.isArray(r.data.ach)) this.unlockedAchievements = r.data.ach;
+					try {
+						uni.setStorageSync('ownedCharacters', this.ownedCharacters);
+						uni.setStorageSync('wantedCharacters', this.wantedCharacters);
+						uni.setStorageSync('tradeCharacters', this.tradeCharacters);
+						uni.setStorageSync('unlockedAchievements', this.unlockedAchievements);
+					} catch (e) { /* 忽略 */ }
+					this.calculateStatistics();
+				}
+			} catch (e) {
+				this.logError(e, 'card_share.syncAccountShowcase');
+			} finally {
+				this._showcaseBusy = false;
+			}
+		},
+
+		// 展柜有变动（点亮 / 出物 / 想要 / 成就 / 清空）后推给账号
+		pushAccountShowcase() {
+			if (!isMpLoggedIn()) return;
+			this._showcaseSyncedAt = Date.now();
+			pushShowcaseToAccount({
+				owned: this.ownedCharacters || {},
+				wanted: this.wantedCharacters || [],
+				trade: this.tradeCharacters || {},
+				ach: Array.isArray(this.unlockedAchievements) ? this.unlockedAchievements : []
+			});
 		},
 
 

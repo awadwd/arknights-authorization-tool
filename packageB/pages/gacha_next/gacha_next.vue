@@ -612,6 +612,7 @@ import { markDailyTask } from '@/utils/dailyTask.js';
 import * as preload from '@/utils/preload.js';
 import * as boxColors from '@/utils/boxColors.js';
 import wideLayout, { isShell } from '@/utils/wideLayout.js';
+import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount } from "@/utils/mpAccount.js";
 
 /* 价格统一取整（参考价/千岛价都可能带小数），无效值返回 undefined 表示「没有价」 */
 function rint(v) {
@@ -1147,6 +1148,8 @@ export default {
       const sel = uni.getStorageSync(STORE_SEL);
       if (sel && sel.boxId) { this.selBoxId = sel.boxId; this.selType = sel.type || 'normal'; }
     } catch (e) {}
+    // 已登录微信则与账号里的抽卡记录合并（预览模式只画卡面，不碰历史）
+    if (String(opt.preview || '') !== '1') this.pullAccountHistory();
 
     /* 从盒详情点「通行证卡面」进来：?preview=1&char=干员名&box=盒号
        只画这一张，不洗牌、不进牌桌、不写抽卡记录。 */
@@ -1861,6 +1864,20 @@ export default {
       });
       if (this.hist.length > 300) this.hist.length = 300;
       try { uni.setStorageSync(STORE_HIST, this.hist); } catch (e) {}
+      // 已登录微信则同步到账号（未登录时为空操作）
+      pushGachaToAccount('gn', this.hist);
+    },
+
+    // 登录微信后：把本机抽卡记录与账号记录取并集，本机为空时直接恢复账号里的记录
+    async pullAccountHistory() {
+      if (!isMpLoggedIn()) return;
+      try {
+        const r = await syncGachaWithAccount('gn', this.hist);
+        if (r && r.ok && r.list && r.changed) {
+          this.hist = r.list;
+          try { uni.setStorageSync(STORE_HIST, this.hist); } catch (e) {}
+        }
+      } catch (e) {}
     },
 
     again() {

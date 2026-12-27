@@ -390,7 +390,7 @@
 import errorLog from "@/utils/errorLog.js";
 import { normalizeBoxImageUrls } from "../utils/imageProxy.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
-import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount } from "@/utils/mpAccount.js";
+import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount, syncPnlWithAccount, pushPnlToAccount } from "@/utils/mpAccount.js";
 export default {
   data() {
     return {
@@ -525,6 +525,7 @@ export default {
     this.loadLocalData();
     this.loadGachaHistory();
     this.pullAccountHistory();
+    this.pullAccountMarkers();
     this.selectedType = this.typeOptions[0];
     this.battleSelectedType = this.typeOptions[0];
     wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
@@ -533,6 +534,7 @@ export default {
   onShow() {
     // 登录状态可能变化：每次进入都尝试与账号合并一次（未登录直接跳过）
     this.pullAccountHistory();
+    this.pullAccountMarkers();
   },
   
   onShareAppMessage() {
@@ -986,8 +988,39 @@ export default {
     startGachaAnimation() { this.isAnimating = true; this.showResult = true; },
     endGachaAnimation() { this.isAnimating = false; },
 
-    markBoxStart() { if (this.selectedBox) this.boxStartMarkers[this.selectedBox.Box_id] = true; },
-    markBoxEnd() { if (this.selectedBox) this.boxEndMarkers[this.selectedBox.Box_id] = true; },
+    markBoxStart() {
+      if (this.selectedBox) this.boxStartMarkers[this.selectedBox.Box_id] = true;
+      this.saveAccountMarkers();
+    },
+    markBoxEnd() {
+      if (this.selectedBox) this.boxEndMarkers[this.selectedBox.Box_id] = true;
+      this.saveAccountMarkers();
+    },
+    // 盒开始/结束标记落盘并同步到账号
+    saveAccountMarkers() {
+      try {
+        uni.setStorageSync('ae_gacha_box_markers', { startMarkers: this.boxStartMarkers, endMarkers: this.boxEndMarkers });
+      } catch (e) {}
+      if (isMpLoggedIn()) {
+        pushPnlToAccount('ae', { markers: { startMarkers: this.boxStartMarkers, endMarkers: this.boxEndMarkers } });
+      }
+    },
+    // 登录微信后：把本机盒标记与账号里的标记取并集（未登录直接跳过）
+    async pullAccountMarkers() {
+      if (!isMpLoggedIn()) return;
+      try {
+        const r = await syncPnlWithAccount('ae', { markers: { startMarkers: this.boxStartMarkers || {}, endMarkers: this.boxEndMarkers || {} } });
+        if (r && r.ok && r.changed && r.value && r.value.markers) {
+          this.boxStartMarkers = r.value.markers.startMarkers || {};
+          this.boxEndMarkers = r.value.markers.endMarkers || {};
+          try {
+            uni.setStorageSync('ae_gacha_box_markers', { startMarkers: this.boxStartMarkers, endMarkers: this.boxEndMarkers });
+          } catch (e) {}
+        }
+      } catch (e) {
+        this.logError(e, 'ae_gacha_simulated.pullAccountMarkers');
+      }
+    },
 
     addToHistory(result, isFirstInBox = false, isLastInBox = false, isSuperMixPool = false) {
       const record = {
@@ -1053,6 +1086,9 @@ export default {
             uni.removeStorageSync('ae_gacha_history');
             uni.removeStorageSync('ae_gacha_box_markers');
             pushGachaToAccount('ae', []);
+            if (isMpLoggedIn()) {
+              pushPnlToAccount('ae', { markers: { startMarkers: {}, endMarkers: {} } });
+            }
             uni.showToast({ title: '历史记录已清空', icon: 'success' });
           }
         }

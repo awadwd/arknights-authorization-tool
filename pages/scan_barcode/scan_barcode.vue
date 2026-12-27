@@ -200,6 +200,7 @@ import { markDailyTask } from "@/utils/dailyTask.js";
 import { askBarcodeSubmit } from "@/utils/feedbackSubmit.js";
   import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import { loadBoxes } from "@/utils/boxLoader.js";
+import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } from "@/utils/mpAccount.js";
   export default {
 
     mixins: [avatarMixin],
@@ -244,6 +245,8 @@ import { loadBoxes } from "@/utils/boxLoader.js";
       this.refreshAvatarPref();
       // 仅刷新调试信息，不重复下载
       this.refreshDebugInfo();
+      // 登录微信时把扫码历史与账号合并（未登录直接跳过）
+      this.syncAccountScanHistory();
     },
 
     methods: {
@@ -479,9 +482,25 @@ import { loadBoxes } from "@/utils/boxLoader.js";
       saveScanHistory() {
         try {
           uni.setStorageSync('barcodeScanHistory', this.scanHistory.slice(0, 20));
+          // 已登录微信则同步到账号（未登录时为空操作）
+          pushScanHistoryToAccount(this.scanHistory);
         } catch (e) {
         	this.logError(e);
         	
+        }
+      },
+
+      // 登录微信后：把本机扫码历史与账号记录合并（未登录直接跳过）
+      async syncAccountScanHistory() {
+        if (!isMpLoggedIn()) return;
+        try {
+          const r = await syncScanHistoryWithAccount(this.scanHistory);
+          if (r && r.ok && r.list && r.changed) {
+            this.scanHistory = r.list;
+            try { uni.setStorageSync('barcodeScanHistory', this.scanHistory.slice(0, 20)); } catch (e) {}
+          }
+        } catch (e) {
+          this.logError(e, 'scan_barcode.syncAccountScanHistory');
         }
       },
 

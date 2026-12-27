@@ -302,6 +302,7 @@
 	import errorLog from "@/utils/errorLog.js";
 	import avatarMixin from "@/utils/avatarMixin.js";
 	import { boxCtx } from "@/utils/avatarPref.js";
+	import { isMpLoggedIn, syncFavoritesWithAccount, pushFavoritesToAccount } from "@/utils/mpAccount.js";
 	export default {
 
 		mixins: [avatarMixin],
@@ -343,6 +344,7 @@
 		onShow() {
 			this.refreshAvatarPref();
 			this.loadFavorites();
+			this.syncAccountFavorites(); // 登录微信时与账号里的收藏合并
 			this.loadMarketPriceSetting(); // 确保每次显示都重新加载市价设置
 		},
 		onShareAppMessage() {
@@ -579,6 +581,30 @@
 					});
 				}
 			},
+
+			// 登录微信后把收藏与账号合并（未登录直接跳过）
+			async syncAccountFavorites() {
+				if (!isMpLoggedIn()) return;
+				try {
+					const boxIds = uni.getStorageSync('favoriteBoxIds') || [];
+					const charNames = uni.getStorageSync('favoriteCharacterNames') || [];
+					const r = await syncFavoritesWithAccount('ak', boxIds, charNames);
+					if (r && r.ok && r.changed) {
+						try {
+							uni.setStorageSync('favoriteBoxIds', r.boxIds);
+							uni.setStorageSync('favoriteCharacterNames', r.charNames);
+						} catch (e) { /* 忽略 */ }
+						this.loadFavorites();
+					}
+				} catch (e) { this.logError(e, 'mystarbox.syncAccountFavorites'); }
+			},
+
+			pushAccountFavorites() {
+				if (!isMpLoggedIn()) return;
+				const boxIds = uni.getStorageSync('favoriteBoxIds') || [];
+				const charNames = uni.getStorageSync('favoriteCharacterNames') || [];
+				pushFavoritesToAccount('ak', boxIds, charNames);
+			},
 			
 			// 构建收藏的干员数据（修改后版本，包含hasMarketPrice标记）
 			buildFavoriteCharacters(characterNames) {
@@ -731,6 +757,9 @@
 					// 重新加载收藏数据
 					this.loadFavorites();
 					
+					// 已登录微信则同步到账号（未登录时为空操作）
+					this.pushAccountFavorites();
+					
 				} catch (error) {
 					this.logError(error);
 					console.error('操作失败:', error);
@@ -772,6 +801,9 @@
 					
 					// 重新加载收藏数据
 					this.loadFavorites();
+					
+					// 已登录微信则同步到账号（未登录时为空操作）
+					this.pushAccountFavorites();
 					
 				} catch (error) {
 					this.logError(error);
@@ -875,6 +907,9 @@
 						uni.setStorageSync('favoriteCharacterNames', []);
 						this.favoriteCharacters = [];
 					}
+					
+					// 已登录微信则把清空后的收藏同步到账号
+					this.pushAccountFavorites();
 					
 					uni.showToast({
 						title: '已清空收藏',

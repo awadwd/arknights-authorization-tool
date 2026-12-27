@@ -656,7 +656,7 @@ import { SELF_HOSTED_BASE, peek as peekBoxSync, isEnabled as isBoxSyncEnabled } 
 import { intPrice, priceRow, readPriceTable, refreshPriceTable } from "@/utils/priceTable.js";
 import wideLayout, { isShell } from "@/utils/wideLayout.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
-import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount } from "@/utils/mpAccount.js";
+import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount, syncPnlWithAccount, pushPnlToAccount } from "@/utils/mpAccount.js";
 
 export default {
   mixins: [wideLayout],
@@ -930,6 +930,7 @@ export default {
     this.pullAccountHistory();
     this.loadPnl();
     this.loadPnlTotal();
+    this.pullAccountPnl();
     this.selectedType = this.typeOptions[0];
     this.battleSelectedType = this.typeOptions[0];
     // 默认分类已选中，盒号列表要同步筛出来，否则会显示「请先选择分类」
@@ -956,6 +957,8 @@ export default {
     } catch (e) {
       console.warn('[抽卡页] 合并小组件记录失败', e);
     }
+    // 盈亏与盒标记也走账号同步（未登录直接跳过）
+    this.pullAccountPnl();
   },
   
   onShareAppMessage() {
@@ -1588,8 +1591,63 @@ export default {
     startGachaAnimation() { this.isAnimating = true; this.showResult = true; },
     endGachaAnimation() { this.isAnimating = false; },
 
-    markBoxStart() { if (this.selectedBox) this.boxStartMarkers[this.selectedBox.Box_id] = true; },
-    markBoxEnd() { if (this.selectedBox) this.boxEndMarkers[this.selectedBox.Box_id] = true; },
+    markBoxStart() {
+      if (this.selectedBox) this.boxStartMarkers[this.selectedBox.Box_id] = true;
+      this.savePnlMarkers();
+    },
+    markBoxEnd() {
+      if (this.selectedBox) this.boxEndMarkers[this.selectedBox.Box_id] = true;
+      this.savePnlMarkers();
+    },
+    savePnlMarkers() {
+      try {
+        uni.setStorageSync('gacha_box_markers', { startMarkers: this.boxStartMarkers, endMarkers: this.boxEndMarkers });
+      } catch (e) {}
+      this.pushAccountPnl();
+    },
+
+    // 当前盈亏 / 标记快照（用于账号同步）
+    pnlSnapshot() {
+      return {
+        total: { cost: this.pnlTotal.cost || 0, gain: this.pnlTotal.gain || 0, count: this.pnlTotal.count || 0 },
+        daily: { date: this.getTodayStr(), balance: this.pnlBalance, today: this.pnlToday, drawCount: this.pnlDrawCount },
+        markers: { startMarkers: this.boxStartMarkers || {}, endMarkers: this.boxEndMarkers || {} }
+      };
+    },
+    // 盈亏 / 标记变动后推给账号（600ms 内多次变动只推一次，未登录直接跳过）
+    pushAccountPnl() {
+      if (!isMpLoggedIn()) return;
+      if (this._pnlPushTimer) clearTimeout(this._pnlPushTimer);
+      this._pnlPushTimer = setTimeout(() => {
+        this._pnlPushTimer = null;
+        pushPnlToAccount('ak', this.pnlSnapshot());
+      }, 600);
+    },
+    // 登录微信后：把本机盈亏 / 盒标记与账号合并（未登录直接跳过）
+    async pullAccountPnl() {
+      if (!isMpLoggedIn()) return;
+      try {
+        const r = await syncPnlWithAccount('ak', this.pnlSnapshot());
+        if (r && r.ok && r.changed && r.value) {
+          const v = r.value;
+          this.pnlTotal = { cost: v.total.cost, gain: v.total.gain, count: v.total.count };
+          this.pnlBalance = v.daily.balance;
+          this.pnlToday = v.daily.today;
+          this.pnlDrawCount = v.daily.drawCount;
+          this.boxStartMarkers = v.markers.startMarkers;
+          this.boxEndMarkers = v.markers.endMarkers;
+          try {
+            uni.setStorageSync('gacha_pnl_total', this.pnlTotal);
+            uni.setStorageSync('gacha_pnl_daily', {
+              date: this.getTodayStr(), balance: this.pnlBalance, today: this.pnlToday, drawCount: this.pnlDrawCount
+            });
+            uni.setStorageSync('gacha_box_markers', { startMarkers: this.boxStartMarkers, endMarkers: this.boxEndMarkers });
+          } catch (e) {}
+        }
+      } catch (e) {
+        this.logError(e, 'gacha_simulated.pullAccountPnl');
+      }
+    },
 
     addToHistory(result, isFirstInBox = false, isLastInBox = false, isSuperMixPool = false) {
       const record = {
@@ -1669,6 +1727,7 @@ export default {
             uni.removeStorageSync('gacha_history');
             uni.removeStorageSync('gacha_box_markers');
             pushGachaToAccount('ak', []);
+            this.pushAccountPnl();
             uni.showToast({ title: '历史记录已清空', icon: 'success' });
           }
         }
@@ -1802,6 +1861,7 @@ export default {
         today: this.pnlToday,
         drawCount: this.pnlDrawCount
       });
+      this.pushAccountPnl();
     },
     loadPnlTotal() {
       const rec = uni.getStorageSync('gacha_pnl_total');
@@ -1815,6 +1875,7 @@ export default {
     },
     savePnlTotal() {
       uni.setStorageSync('gacha_pnl_total', this.pnlTotal);
+      this.pushAccountPnl();
     },
     // 累计盈亏累加：cost/gain 为金额，count 为付费抽数
     addPnlTotal(cost, gain, count) {
@@ -1831,6 +1892,7 @@ export default {
           if (res.confirm) {
             this.pnlTotal = { cost: 0, gain: 0, count: 0 };
             uni.removeStorageSync('gacha_pnl_total');
+            this.pushAccountPnl();
             uni.showToast({ title: '累计盈亏已清空', icon: 'success' });
           }
         }
