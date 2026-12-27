@@ -130,7 +130,7 @@
 {
 					"path": "profile_share/profile_share",
 					"style": {
-						"navigationBarTitleText": "个性化设置分享",
+						"navigationBarTitleText": "设置备份与迁移",
 						"navigationBarBackgroundColor": "#F7F7F9",
 						"navigationBarTextStyle": "black",
 						"backgroundColor": "#F7F7F9"

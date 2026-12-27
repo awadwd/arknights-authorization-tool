@@ -3,15 +3,15 @@
 
 		<!-- ===================== 头部 ===================== -->
 		<view class="ps-head">
-			<text class="ps-kicker">PREFERENCES SYNC</text>
-			<text class="ps-title">个性化设置分享</text>
+			<text class="ps-kicker">SETTINGS BACKUP</text>
+			<text class="ps-title">设置备份与迁移</text>
 			<text class="ps-desc">
-				把主题、布局、头像规则、收藏这些偏好打包，换设备不用重新点一遍。
-				数据类内容（盒号、搜索词）不参与分享。
+				把主题、布局、头像规则、收藏这些本机偏好打包成备份码，换手机或重装时还原，不用重新点一遍。
+				仅包含个性化设置，不含盒号、搜索词等业务数据。
 			</text>
 		</view>
 
-		<!-- ===================== 待应用（从链接 / 短码进来） ===================== -->
+		<!-- ===================== 待应用（从链接 / 取回码进来） ===================== -->
 		<view class="card" v-if="incoming">
 			<view class="card-head">
 				<text class="card-title">{{ sourceLabel }}</text>
@@ -36,7 +36,7 @@
 			<view class="btn-ghost" @click="resetIncoming"><text>取消，回到我的设置</text></view>
 		</view>
 
-		<!-- ===================== 分享我的 ===================== -->
+		<!-- ===================== 我的备份 ===================== -->
 		<view class="card" v-else>
 			<view class="card-head">
 				<text class="card-title">我当前的偏好</text>
@@ -53,7 +53,7 @@
 			</view>
 
 			<view class="btn-solid" @click="generateToken">
-				<text>{{ token ? '重新生成口令' : '生成分享口令' }}</text>
+				<text>{{ token ? '重新生成备份码' : '生成备份码' }}</text>
 			</view>
 
 			<view class="token-box" v-if="token">
@@ -65,40 +65,32 @@
 			</view>
 
 			<view class="row-actions" v-if="token">
-				<!-- #ifndef MP-TOUTIAO -->
-				<view class="btn-ghost small" @click="copyShareLink"><text>复制链接</text></view>
-				<!-- #endif -->
 				<view class="btn-ghost small" :class="{ disabled: uploading }" @click="uploadCode">
-					<text>{{ uploading ? '上传中…' : '换 6 位短码' }}</text>
+					<text>{{ uploading ? '生成中…' : (code ? '重新生成取回码' : '生成取回码') }}</text>
 				</view>
 			</view>
 
 			<view class="code-box" v-if="code">
-				<text class="code-label">短码（30 天有效）</text>
+				<text class="code-label">取回码（30 天有效）</text>
 				<text class="code-value" selectable>{{ code }}</text>
 				<view class="code-foot">
-					<text class="code-del">撤销码 {{ delCode }}</text>
+					<text class="code-del">作废码 {{ delCode }}</text>
 					<text class="token-copy" @click="copyCode">复制</text>
 				</view>
-				<text class="code-hint">在新设备上输入短码即可恢复；撤销码只在你需要提前作废时用，别一起分享出去。</text>
+				<text class="code-hint">换手机或重装后，在新设备上输入取回码即可取回自己的设置；作废码用于提前让取回码失效，请与取回码分开保存。</text>
 			</view>
 		</view>
 
 		<!-- ===================== 恢复 ===================== -->
 		<view class="card">
 			<view class="card-head">
-				<text class="card-title">恢复别人的设置</text>
+				<text class="card-title">还原我的设置</text>
 			</view>
-			<!-- #ifdef MP-TOUTIAO -->
-			<text class="card-desc">粘贴口令或 6 位短码即可。</text>
-			<!-- #endif -->
-			<!-- #ifndef MP-TOUTIAO -->
-			<text class="card-desc">粘贴口令、6 位短码，或整条分享链接都可以。</text>
-			<!-- #endif -->
+			<text class="card-desc">粘贴之前保存的备份码或取回码，读回自己的设置。</text>
 			<textarea
 				class="input"
 				v-model="input"
-				:placeholder="isDouyin ? 'AKP1…  /  K7M2QX' : 'AKP1…  /  K7M2QX  /  https://…?p=AKP1…'"
+				placeholder="AKP1… 或 K7M2QX"
 				placeholder-class="input-ph"
 				:maxlength="-1"
 				auto-height
@@ -116,7 +108,7 @@
 				<text class="card-title">我的云存档</text>
 				<text class="card-tag" v-if="archiveCode">{{ archiveCode }}</text>
 			</view>
-			<text class="card-desc">换设备、重装系统时，用存档码把设置取回来。存档不会过期；填了 PIN 之后别人光有存档码也改不了。</text>
+			<text class="card-desc">换设备、重装系统时，用存档码把自己的设置取回来。存档不会过期；设置了 PIN 后，仅凭存档码无法修改存档。</text>
 			<input
 				class="input input-line"
 				v-model="archiveCode"
@@ -139,11 +131,11 @@
 			</view>
 			<view class="btn-ghost" @click="loadArchive"><text>从存档恢复</text></view>
 			<text class="card-note">
-				存档只含偏好设置和成绩摘要，不含缓存数据。上传会覆盖同码存档，所以设了 PIN 记得留住。
+				存档只含偏好设置和成绩摘要，不含缓存数据。上传会覆盖同码存档，设置了 PIN 请妥善保管。
 			</text>
 		</view>
 
-		<text class="ps-foot">口令在你和设备之间直接传递，不经过服务器；短码版会把口令存在云端 KV，30 天后自动删除。</text>
+		<text class="ps-foot">备份码由本机生成，不经过服务器；取回码会暂存在云端，30 天后自动删除。</text>
 	</view>
 </template>
 
@@ -155,7 +147,6 @@
 		diffPrefs,
 		encodePrefs,
 		decodePrefs,
-		buildShareLink,
 		uploadProfile,
 		fetchProfile,
 		isShortCode,
@@ -163,8 +154,7 @@
 		extractShortCode
 	} from '@/utils/profileShare.js';
 	import { invalidate } from '@/utils/avatarPref.js';
-	import { copyText, openLink } from '@/utils/openLink.js';
-	import { IS_DOUYIN } from '@/utils/platform.js';
+	import { copyText } from '@/utils/openLink.js';
 	import { archiveSave, archiveLoad } from '@/utils/cloudSync.js';
 	import errorLog from '@/utils/errorLog.js';
 
@@ -173,7 +163,6 @@
 	export default {
 		data() {
 			return {
-				isDouyin: IS_DOUYIN,
 				dark: false,
 				ownList: [],
 				token: '',
@@ -186,7 +175,7 @@
 				incoming: null,
 				diffList: [],
 				changeCount: 0,
-				sourceLabel: '从分享内容读取',
+				sourceLabel: '从备份内容读取',
 				archiveCode: '',
 				archivePin: '',
 				archiveBusy: false
@@ -194,6 +183,10 @@
 		},
 
 		onLoad(query) {
+			// 本页只用于本机设置备份与还原，不需要转发菜单
+			// #ifdef MP-WEIXIN
+			try { uni.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] }); } catch (e) { /* 低版本忽略 */ }
+			// #endif
 			this.loadTheme();
 			this.loadOwn();
 			try {
@@ -203,14 +196,14 @@
 			const q = query || {};
 			if (q.c) {
 				this.input = String(q.c);
-				this.sourceLabel = '短码 ' + String(q.c).toUpperCase();
+				this.sourceLabel = '取回码 ' + String(q.c).toUpperCase();
 				this.loading = true;
 				this.readShortCode(String(q.c));
 				return;
 			}
 			if (q.p) {
 				this.input = String(q.p);
-				this.sourceLabel = '来自分享链接';
+				this.sourceLabel = '来自链接';
 				this.previewToken(String(q.p));
 			}
 		},
@@ -320,41 +313,25 @@
 
 			copyToken() {
 				if (!this.token) return;
-				// 只复制一串口令，对方根本不知道这是什么、往哪粘 —— 带上说明再复制
+				// 备份码带一段说明，之后粘回来时也能从整段文字里认出来
 				const text = [
-					'【明日方舟通行证查询工具 · 个性化设置口令】',
-					'这是我打包好的界面偏好（主题 / 布局 / 收藏…），导入方法：',
-					'打开工具 →「我的」→「个性化设置分享」→ 粘贴到「恢复别人的设置」→ 读取并预览',
-					'----- 口令开始 -----',
+					'【明日方舟通行证查询工具 · 设置备份码】',
+					'这是本机偏好设置的备份（主题 / 布局 / 收藏…），换手机或重装后还原方法：',
+					'打开工具 →「设置」→「设置备份与迁移」→ 粘贴到「还原我的设置」→ 读取并预览',
+					'----- 备份码开始 -----',
 					this.token,
-					'----- 口令结束 -----'
+					'----- 备份码结束 -----'
 				].join('\n');
-				copyText(text, '口令已复制（含说明）');
-			},
-
-			copyShareLink() {
-				if (IS_DOUYIN || !this.token) return;
-				const link = buildShareLink(this.token);
-				if (!link) {
-					// 当前端拿不到网页地址，退化成直接复制口令（同样带说明）
-					this.copyToken();
-					return;
-				}
-				const text = [
-					'【明日方舟通行证查询工具 · 个性化设置分享】',
-					'点开链接就能导入我的界面偏好（主题 / 布局 / 收藏…）：',
-					link
-				].join('\n');
-				copyText(text, '链接已复制（含说明）');
+				copyText(text, '备份码已复制（含说明）');
 			},
 
 			copyCode() {
 				if (!this.code) return;
 				const text = [
-					'【明日方舟通行证查询工具 · 个性化设置短码】' + this.code,
-					'导入方法：打开工具 →「我的」→「个性化设置分享」→ 粘贴到「恢复别人的设置」→ 读取并预览（30 天内有效）'
+					'【明日方舟通行证查询工具 · 设置取回码】' + this.code,
+					'还原方法：打开工具 →「设置」→「设置备份与迁移」→ 粘贴到「还原我的设置」→ 读取并预览（30 天内有效）'
 				].join('\n');
-				copyText(text, '短码已复制（含说明）');
+				copyText(text, '取回码已复制（含说明）');
 			},
 
 			async uploadCode() {
@@ -366,8 +343,8 @@
 					const r = await uploadProfile(this.token);
 					if (!r.ok) {
 						uni.showModal({
-							title: '短码没生成',
-							content: r.msg + '。可以直接用上面的口令分享，效果一样。',
+							title: '取回码没生成',
+							content: r.msg + '。可以直接用上面的备份码还原，效果一样。',
 							showCancel: false,
 							confirmText: '知道了'
 						});
@@ -378,7 +355,7 @@
 					try {
 						uni.setStorageSync(CODE_CACHE, { code: r.code, del: r.del, at: Date.now() });
 					} catch (e) { /* 记不住不影响使用 */ }
-					uni.showToast({ title: '短码已生成', icon: 'success' });
+					uni.showToast({ title: '取回码已生成', icon: 'success' });
 				} catch (e) {
 					errorLog.logError(e, 'profile_share.uploadCode');
 					uni.showToast({ title: '上传失败', icon: 'none' });
@@ -391,7 +368,7 @@
 			async restore() {
 				const text = String(this.input || '').trim();
 				if (!text) {
-					uni.showToast({ title: '先粘贴口令或短码', icon: 'none' });
+					uni.showToast({ title: '先粘贴备份码或取回码', icon: 'none' });
 					return;
 				}
 				if (isShortCode(text)) {
@@ -399,7 +376,7 @@
 					await this.readShortCode(text);
 					return;
 				}
-				// 复制出去的口令带了一行说明，粘回来时要能从整段文字里认出来
+				// 复制出去的备份码带了一行说明，粘回来时要能从整段文字里认出来
 				const token = extractToken(text);
 				if (token) {
 					this.previewToken(token);
@@ -421,7 +398,7 @@
 						uni.showToast({ title: r.msg, icon: 'none' });
 						return;
 					}
-					this.sourceLabel = '短码 ' + String(code).toUpperCase();
+					this.sourceLabel = '取回码 ' + String(code).toUpperCase();
 					this.previewToken(r.p);
 				} catch (e) {
 					errorLog.logError(e, 'profile_share.readShortCode');
@@ -434,13 +411,13 @@
 			previewToken(token) {
 				const data = decodePrefs(token);
 				if (!data) {
-					uni.showToast({ title: '口令无效或已损坏', icon: 'none' });
+					uni.showToast({ title: '备份码无效或已损坏', icon: 'none' });
 					return;
 				}
 				const cur = collectPrefs();
 				const list = diffPrefs(data, cur);
 				if (!list.length) {
-					uni.showToast({ title: '这份口令里没有可识别的设置', icon: 'none' });
+					uni.showToast({ title: '这份备份码里没有可识别的设置', icon: 'none' });
 					return;
 				}
 				this.incoming = data;
@@ -486,11 +463,6 @@
 				this.diffList = [];
 				this.input = '';
 				this.loadOwn();
-			},
-
-			/* 兼容外部跳转（预留） */
-			openRaw(text) {
-				openLink(text);
 			}
 		}
 	};

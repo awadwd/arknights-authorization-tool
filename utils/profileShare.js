@@ -1,11 +1,11 @@
 /**
- * 个性化设置「分享 / 跨设备恢复」
+ * 个性化设置「备份 / 跨设备还原」
  * ==================================================================
  * 两条通道，都不增加服务器成本：
  *
  *   A. 设置口令（无服务端）
- *      把个性化设置压成一段可粘贴的口令 `AKP1…`，丢进聊天窗口、备忘录、
- *      二维码都行。对方在「设置 → 个性化分享」里粘贴即可还原。
+ *      把个性化设置压成一段可粘贴的备份码 `AKP1…`，存在备忘录或自己的
+ *      其他设备上即可。换机后在「设置 → 设置备份与迁移」里粘贴即可还原。
  *      纯本地能力，任何端都可用，断网也能用。
  *
  *   B. 六位短码（复用现有 Cloudflare Pages + KV）
@@ -18,7 +18,7 @@
  */
 
 /* =========================================================================
- * 参与分享的字段（顺序即编码下标，改动会导致旧口令失效，只能追加）
+ * 参与备份的字段（顺序即编码下标，改动会导致旧备份码失效，只能追加）
  * ========================================================================= */
 
 const onOff = (v) => (v === true || v === 'true' ? '开' : '关');
@@ -405,10 +405,10 @@ export async function uploadProfile(token) {
 		method: 'POST',
 		data: { p: token }
 	});
-	if (!res.ok) return { ok: false, msg: '网络不通，先复制口令用' };
+	if (!res.ok) return { ok: false, msg: '网络不通，可改用上面的备份码还原' };
 	const body = res.data || {};
 	if (body.ok && body.code) return { ok: true, code: body.code, del: body.del, days: body.days };
-	return { ok: false, msg: body.error || '短码服务暂不可用' };
+	return { ok: false, msg: body.error || '取回码服务暂不可用' };
 }
 
 /** 用短码换回口令 */
@@ -420,8 +420,8 @@ export async function fetchProfile(code) {
 	if (!res.ok) return { ok: false, msg: '网络不通' };
 	const body = res.data || {};
 	if (body.ok && body.p) return { ok: true, p: body.p, at: body.at };
-	if (body.error === 'expired' || body.error === 'not_found') return { ok: false, msg: '短码不存在或已过期' };
-	return { ok: false, msg: body.error || '短码读取失败' };
+	if (body.error === 'expired' || body.error === 'not_found') return { ok: false, msg: '取回码不存在或已过期' };
+	return { ok: false, msg: body.error || '取回码读取失败' };
 }
 
 /** 撤销短码 */

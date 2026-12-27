@@ -214,7 +214,7 @@
 
 
 
-							导出并分享数据
+							导出备份数据
 
 
 
@@ -2379,7 +2379,7 @@
 			</view>
 		</view>
 
-<!-- 个性化设置备份（整机迁移 / 分享） -->
+<!-- 个性化设置备份（整机迁移 / 换机还原） -->
 		<view class="section" id="section-pref-backup">
 			<view class="section-header">
 				<text class="section-title">个性化设置备份</text>
@@ -2388,7 +2388,7 @@
 				<view class="setting-item">
 					<view class="setting-info">
 						<text class="setting-name">导出 / 导入全部个性化设置</text>
-						<text class="setting-desc">主题、首页布局、搜索开关、头像优先级与名单、收藏等一次打包；换设备或分享给朋友时用它快速部署</text>
+						<text class="setting-desc">主题、首页布局、搜索开关、头像优先级与名单、收藏等一次打包；换设备或重装时用它快速恢复</text>
 					</view>
 				</view>
 				<view class="avp-io-row">
@@ -2397,8 +2397,8 @@
 				</view>
 				<view class="setting-item" @click="openProfileShare">
 					<view class="setting-info">
-						<text class="setting-name">口令 / 短码分享</text>
-						<text class="setting-desc">压成一段口令或 6 位短码，别人粘进去就能还原你的偏好；短码 30 天后自动失效</text>
+						<text class="setting-name">备份码 / 取回码还原</text>
+						<text class="setting-desc">把当前偏好打包成备份码，换设备时粘回去即可还原；取回码 30 天后自动失效</text>
 					</view>
 					<text class="avp-io-btn pref-share-entry">打开</text>
 				</view>
@@ -16702,7 +16702,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					itemList: ['保存为JSON文件', '分享数据给好友'],
+					itemList: ['保存为JSON文件', '发送备份文件'],
 
 
 
@@ -17255,7 +17255,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                title: '暂无数据可分享',
+			                title: '暂无数据可导出',
 
 
 
@@ -17536,7 +17536,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			            title: '分享失败',
+			            title: '发送失败',
 
 
 
@@ -17955,7 +17955,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                content: '数据已保存为' + (this.exportFileExt() === 'txt' ? 'TXT' : 'JSON') + '文件，是否要分享给好友？',
+			                content: '数据已保存为' + (this.exportFileExt() === 'txt' ? 'TXT' : 'JSON') + '文件，是否发送备份文件？',
 
 
 
@@ -17963,7 +17963,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                confirmText: '分享',
+			                confirmText: '发送',
 
 
 
@@ -19012,7 +19012,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                title: '分享失败',
+			                title: '发送失败',
 
 
 
@@ -19076,7 +19076,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			            title: '分享数据',
+			            title: '发送备份文件',
 
 
 
@@ -19084,7 +19084,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			            content: '当前环境不支持直接分享文件，是否复制数据文本？',
+			            content: '当前环境不支持直接发送文件，是否复制数据文本？',
 
 
 
@@ -19332,7 +19332,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                    title: '分享成功',
+			                    title: '发送成功',
 
 
 
@@ -19412,7 +19412,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                    title: '分享失败',
+			                    title: '发送失败',
 
 
 
@@ -19420,7 +19420,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-			                    content: '无法直接分享文件，请尝试手动发送文件',
+			                    content: '无法直接发送文件，请手动保存后发送',
 
 
 

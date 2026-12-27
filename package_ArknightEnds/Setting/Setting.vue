@@ -41,7 +41,7 @@
 							<text v-else>上传自定义JSON数据</text>
 						</button>
 						<button class="export-btn" @click="exportToLocal" :disabled="!hasDomesticData">
-							导出并分享数据
+							导出备份数据
 						</button>
 					</view>
 					
@@ -1593,7 +1593,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 				}
 				
 				uni.showActionSheet({
-					itemList: ['保存为JSON文件', '分享数据给好友'],
+					itemList: ['保存为JSON文件', '发送备份文件'],
 					success: (res) => {
 						if (res.tapIndex === 0) {
 							this.saveDataAsJsonFile();
@@ -1662,7 +1662,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			        
 			        if (!domesticData || !Array.isArray(domesticData)) {
 			            uni.showToast({
-			                title: '暂无数据可分享',
+			                title: '暂无数据可导出',
 			                icon: 'none'
 			            });
 			            return;
@@ -1697,7 +1697,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			        uni.hideLoading();
 			        console.error('分享数据失败:', e);
 			        uni.showToast({
-			            title: '分享失败',
+			            title: '发送失败',
 			            icon: 'none'
 			        });
 			    }
@@ -1765,8 +1765,8 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			            // 显示保存成功提示
 			            uni.showModal({
 			                title: '保存成功',
-			                content: '数据已保存为' + (this.exportFileExt() === 'txt' ? 'TXT' : 'JSON') + '文件，是否要分享给好友？',
-			                confirmText: '分享',
+			                content: '数据已保存为' + (this.exportFileExt() === 'txt' ? 'TXT' : 'JSON') + '文件，是否发送备份文件？',
+			                confirmText: '发送',
 			                cancelText: '查看文件',
 			                success: (modalRes) => {
 			                    if (modalRes.confirm) {
@@ -1897,7 +1897,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			            console.error('写入分享文件失败:', writeError);
 			            uni.hideLoading();
 			            uni.showToast({
-			                title: '分享失败',
+			                title: '发送失败',
 			                icon: 'none'
 			            });
 			        }
@@ -1905,8 +1905,8 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			        uni.hideLoading();
 			        // 非微信环境，提供复制数据选项
 			        uni.showModal({
-			            title: '分享数据',
-			            content: '当前环境不支持直接分享文件，是否复制数据文本？',
+			            title: '发送备份文件',
+			            content: '当前环境不支持直接发送文件，是否复制数据文本？',
 			            confirmText: '复制',
 			            cancelText: '取消',
 			            success: (res) => {
@@ -1937,7 +1937,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			            filePath: filePath,
 			            success: () => {
 			                uni.showToast({
-			                    title: '分享成功',
+			                    title: '发送成功',
 			                    icon: 'success',
 			                    duration: 2000
 			                });
@@ -1947,8 +1947,8 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 			                
 			                // 分享失败，提供备选方案
 			                uni.showModal({
-			                    title: '分享失败',
-			                    content: '无法直接分享文件，请尝试手动发送文件',
+			                    title: '发送失败',
+			                    content: '无法直接发送文件，请手动保存后发送',
 			                    showCancel: false,
 			                    success: () => {
 			                        this.showFileInfo(filePath);
