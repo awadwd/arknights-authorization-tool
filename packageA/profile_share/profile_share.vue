@@ -2,6 +2,17 @@
 	<view class="ps" :class="dark ? 'ps-dark' : 'ps-light'">
 
 		<!-- ===================== 头部 ===================== -->
+		<!-- #ifdef MP-WEIXIN -->
+		<view class="ps-head">
+			<text class="ps-kicker">SETTINGS SYNC</text>
+			<text class="ps-title">设置云同步</text>
+			<text class="ps-desc">
+				微信登录后，把主题、布局、头像规则、收藏这些本机偏好保存到自己的云端空间；换手机或重装后用同一个微信登录即可恢复。
+				仅自己可见，不支持转赠或分享；仅包含个性化设置，不含盒号、搜索词等业务数据。
+			</text>
+		</view>
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
 		<view class="ps-head">
 			<text class="ps-kicker">SETTINGS BACKUP</text>
 			<text class="ps-title">设置备份与迁移</text>
@@ -10,8 +21,9 @@
 				仅包含个性化设置，不含盒号、搜索词等业务数据。
 			</text>
 		</view>
+		<!-- #endif -->
 
-		<!-- ===================== 待应用（从链接 / 取回码进来） ===================== -->
+		<!-- ===================== 待应用（云端 / 配置文件 / 取回码） ===================== -->
 		<view class="card" v-if="incoming">
 			<view class="card-head">
 				<text class="card-title">{{ sourceLabel }}</text>
@@ -36,6 +48,71 @@
 			<view class="btn-ghost" @click="resetIncoming"><text>取消，回到我的设置</text></view>
 		</view>
 
+		<!-- #ifdef MP-WEIXIN -->
+		<!-- ===================== 未登录 ===================== -->
+		<view class="card" v-else-if="!mpAuth">
+			<view class="card-head">
+				<text class="card-title">微信登录</text>
+			</view>
+			<text class="card-desc">仅用于确认你的微信身份，用来保存和恢复自己的个性化设置；不会获取头像、昵称等资料。</text>
+			<view class="btn-solid" :class="{ disabled: mpBusy }" @click="doMpLogin">
+				<text>{{ mpBusy ? '登录中…' : '微信登录' }}</text>
+			</view>
+		</view>
+
+		<!-- ===================== 已登录 ===================== -->
+		<view class="card" v-else>
+			<view class="card-head">
+				<text class="card-title">已登录</text>
+				<text class="card-tag">用户 {{ mpAuth.uid }}</text>
+			</view>
+			<text class="card-desc">{{ mpStatusText }}</text>
+			<view class="btn-solid" :class="{ disabled: mpBusy }" @click="mpUpload">
+				<text>{{ mpBusy ? '处理中…' : (mpHas ? '更新我的云端设置' : '上传我的设置到云端') }}</text>
+			</view>
+			<view class="btn-ghost" :class="{ disabled: mpBusy || !mpHas }" @click="mpRestore">
+				<text>从云端恢复我的设置</text>
+			</view>
+			<view class="row-actions">
+				<view class="btn-ghost small" :class="{ disabled: mpBusy }" @click="doMpLogout"><text>退出登录</text></view>
+				<view class="btn-ghost small" :class="{ disabled: mpBusy || !mpHas }" @click="mpDeleteCloud"><text>删除云端存档</text></view>
+			</view>
+			<text class="card-note">云端只保存一份设置，再次上传会覆盖；只有你当前登录的微信能读取。</text>
+		</view>
+
+		<!-- ===================== 我当前的偏好 ===================== -->
+		<view class="card" v-if="mpAuth && !incoming">
+			<view class="card-head">
+				<text class="card-title">我当前的偏好</text>
+				<text class="card-tag">{{ ownList.length }} 项</text>
+			</view>
+			<view class="diff">
+				<view class="diff-row" v-for="(d, i) in ownList" :key="i">
+					<view class="diff-name">
+						<text class="diff-label">{{ d.label }}</text>
+						<text class="diff-group">{{ d.group }}</text>
+					</view>
+					<text class="diff-after">{{ d.text }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- ===================== 导入配置文件 ===================== -->
+		<view class="card">
+			<view class="card-head">
+				<text class="card-title">导入配置文件</text>
+			</view>
+			<text class="card-desc">在 App 或电脑端「设置 → 备份与迁移 → 导出配置文件」后，把文件发到微信；点下面按钮，从聊天记录里选中该文件即可导入。</text>
+			<view class="btn-solid" :class="{ disabled: mpImporting }" @click="importConfigFile">
+				<text>{{ mpImporting ? '读取中…' : '从微信聊天选择配置文件' }}</text>
+			</view>
+			<text class="card-note">导入只读取个性化偏好并覆盖同名项，不含盒号、搜索词等数据；小程序端不提供导出。</text>
+		</view>
+
+		<text class="ps-foot">设置只保存在你自己的微信账号下，其他微信用户看不到。</text>
+		<!-- #endif -->
+
+		<!-- #ifndef MP-WEIXIN -->
 		<!-- ===================== 我的备份 ===================== -->
 		<view class="card" v-else>
 			<view class="card-head">
@@ -135,7 +212,20 @@
 			</text>
 		</view>
 
+		<!-- ===================== 导出配置文件（App / 桌面端） ===================== -->
+		<view class="card">
+			<view class="card-head">
+				<text class="card-title">导出配置文件</text>
+			</view>
+			<text class="card-desc">把本机个性化设置导出成一个 .json 文件。发到微信后，可在小程序端「设置云同步 → 导入配置文件」里选中它导入，App 与小程序之间无缝切换。</text>
+			<view class="btn-solid" @click="exportConfigFile">
+				<text>导出为配置文件</text>
+			</view>
+			<text class="card-note">配置文件只含个性化偏好，不含盒号、搜索词等数据；小程序端不提供导出。</text>
+		</view>
+
 		<text class="ps-foot">备份码由本机生成，不经过服务器；取回码会暂存在云端，30 天后自动删除。</text>
+		<!-- #endif -->
 	</view>
 </template>
 
@@ -147,15 +237,30 @@
 		diffPrefs,
 		encodePrefs,
 		decodePrefs,
+		parsePrefsFile,
+		exportPrefsFile,
+		sharePrefsFile,
+		choosePrefsFile,
+		readMpAuth,
+		clearMpAuth,
+		mpLogin,
+		mpPull,
+		mpPush,
+		mpDelete,
+		mpLogout
+	} from '@/utils/profileShare.js';
+	// #ifndef MP-WEIXIN
+	import {
 		uploadProfile,
 		fetchProfile,
 		isShortCode,
 		extractToken,
 		extractShortCode
 	} from '@/utils/profileShare.js';
-	import { invalidate } from '@/utils/avatarPref.js';
 	import { copyText } from '@/utils/openLink.js';
 	import { archiveSave, archiveLoad } from '@/utils/cloudSync.js';
+	// #endif
+	import { invalidate } from '@/utils/avatarPref.js';
 	import errorLog from '@/utils/errorLog.js';
 
 	const CODE_CACHE = 'profileShareLast';
@@ -178,17 +283,41 @@
 				sourceLabel: '从备份内容读取',
 				archiveCode: '',
 				archivePin: '',
-				archiveBusy: false
+				archiveBusy: false,
+				// 小程序端：微信登录云同步
+				mpAuth: null,
+				mpBusy: false,
+				mpHas: false,
+				mpAt: 0,
+				mpImporting: false
 			};
 		},
 
+		computed: {
+			mpStatusText() {
+				if (this.mpHas) {
+					return '云端已有一份设置' + (this.mpAt ? '（' + this.formatMpTime(this.mpAt) + ' 保存）' : '') + '，可随时恢复到本机。';
+				}
+				return '云端还没有保存设置，点下面按钮把当前偏好上传上去。';
+			}
+		},
+
 		onLoad(query) {
-			// 本页只用于本机设置备份与还原，不需要转发菜单
-			// #ifdef MP-WEIXIN
-			try { uni.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] }); } catch (e) { /* 低版本忽略 */ }
-			// #endif
 			this.loadTheme();
 			this.loadOwn();
+
+			// #ifdef MP-WEIXIN
+			try { uni.setNavigationBarTitle({ title: '设置云同步' }); } catch (e) { /* 忽略 */ }
+			// 本页不需要转发菜单
+			try { uni.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] }); } catch (e) { /* 低版本忽略 */ }
+			this.mpAuth = readMpAuth();
+			if (this.mpAuth && this.mpAuth.token) this.syncMpStatus();
+			return;
+			// #endif
+
+			// #ifndef MP-WEIXIN
+			// 本页只用于本机设置备份与还原，不需要转发菜单
+			try { uni.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] }); } catch (e) { /* 低版本忽略 */ }
 			try {
 				this.archiveCode = uni.getStorageSync('archiveCode') || '';
 			} catch (e) { /* 读不到就算了 */ }
@@ -206,6 +335,7 @@
 				this.sourceLabel = '来自链接';
 				this.previewToken(String(q.p));
 			}
+			// #endif
 		},
 
 		methods: {
@@ -232,7 +362,281 @@
 				}
 			},
 
-			/* ---------------- 云存档 ---------------- */
+			formatMpTime(ts) {
+				const n = Number(ts) || 0;
+				if (!n) return '';
+				const d = new Date(n);
+				if (isNaN(d.getTime())) return '';
+				const p = (x) => (x < 10 ? '0' + x : '' + x);
+				return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+			},
+
+			/* ---------------- 小程序端：微信登录 · 云同步 ---------------- */
+			handleMpExpired(msg) {
+				clearMpAuth();
+				this.mpAuth = null;
+				this.mpHas = false;
+				this.mpAt = 0;
+				uni.showToast({ title: msg || '登录已过期，请重新登录', icon: 'none' });
+			},
+
+			async syncMpStatus() {
+				const auth = this.mpAuth;
+				if (!auth || !auth.token) return;
+				try {
+					const r = await mpPull(auth);
+					if (!this.mpAuth || this.mpAuth.token !== auth.token) return;
+					if (r.unauthorized) {
+						this.handleMpExpired(r.msg);
+						return;
+					}
+					if (!r.ok) return;
+					this.mpHas = !!r.has;
+					this.mpAt = r.at || 0;
+					if (r.uid && this.mpAuth.uid !== r.uid) {
+						this.mpAuth = { ...this.mpAuth, uid: r.uid };
+					}
+				} catch (e) { /* 静默失败，等下次操作再试 */ }
+			},
+
+			doMpLogin() {
+				if (this.mpBusy) return;
+				this.mpBusy = true;
+				uni.login({
+					provider: 'weixin',
+					success: async (res) => {
+						const code = res && res.code;
+						if (!code) {
+							this.mpBusy = false;
+							uni.showToast({ title: '没拿到微信登录凭证，请重试', icon: 'none' });
+							return;
+						}
+						try {
+							const r = await mpLogin(code);
+							if (!r.ok) {
+								uni.showToast({ title: r.msg || '登录失败，请重试', icon: 'none' });
+								return;
+							}
+							this.mpAuth = r.auth;
+							this.mpHas = false;
+							this.mpAt = 0;
+							uni.showToast({ title: '登录成功', icon: 'success' });
+							await this.syncMpStatus();
+						} catch (e) {
+							errorLog.logError(e, 'profile_share.doMpLogin');
+							uni.showToast({ title: '登录失败，请重试', icon: 'none' });
+						} finally {
+							this.mpBusy = false;
+						}
+					},
+					fail: () => {
+						this.mpBusy = false;
+						uni.showToast({ title: '微信登录未完成', icon: 'none' });
+					}
+				});
+			},
+
+			mpUpload() {
+				const auth = this.mpAuth;
+				if (!auth || this.mpBusy) return;
+				const doSave = async () => {
+					this.mpBusy = true;
+					try {
+						const p = encodePrefs(collectPrefs());
+						const r = await mpPush(auth, p);
+						if (r.unauthorized) {
+							this.handleMpExpired(r.msg);
+							return;
+						}
+						if (!r.ok) {
+							uni.showToast({ title: r.msg || '上传失败，请重试', icon: 'none' });
+							return;
+						}
+						this.mpHas = true;
+						this.mpAt = r.at || Date.now();
+						uni.showToast({ title: '已保存到云端', icon: 'success' });
+					} catch (e) {
+						errorLog.logError(e, 'profile_share.mpUpload');
+						uni.showToast({ title: '上传失败，请重试', icon: 'none' });
+					} finally {
+						this.mpBusy = false;
+					}
+				};
+				if (this.mpHas) {
+					uni.showModal({
+						title: '覆盖云端设置？',
+						content: '云端已经有一份设置，上传会用当前本机偏好覆盖它。',
+						confirmText: '覆盖上传',
+						cancelText: '取消',
+						success: (m) => { if (m.confirm) doSave(); }
+					});
+					return;
+				}
+				doSave();
+			},
+
+			async mpRestore() {
+				const auth = this.mpAuth;
+				if (!auth || this.mpBusy) return;
+				this.mpBusy = true;
+				try {
+					const r = await mpPull(auth);
+					if (r.unauthorized) {
+						this.handleMpExpired(r.msg);
+						return;
+					}
+					if (!r.ok) {
+						uni.showToast({ title: r.msg || '读取失败，请重试', icon: 'none' });
+						return;
+					}
+					if (!r.has || !r.p) {
+						this.mpHas = false;
+						this.mpAt = 0;
+						uni.showToast({ title: '云端还没有保存设置', icon: 'none' });
+						return;
+					}
+					this.mpHas = true;
+					this.mpAt = r.at || 0;
+					this.previewToken(r.p, '云端存档');
+				} catch (e) {
+					errorLog.logError(e, 'profile_share.mpRestore');
+					uni.showToast({ title: '读取失败，请重试', icon: 'none' });
+				} finally {
+					this.mpBusy = false;
+				}
+			},
+
+			doMpLogout() {
+				const auth = this.mpAuth;
+				if (!auth || this.mpBusy) return;
+				uni.showModal({
+					title: '退出登录',
+					content: '退出后不会删除云端的设置，下次用同一个微信登录还能恢复。',
+					confirmText: '退出',
+					cancelText: '取消',
+					success: async (m) => {
+						if (!m.confirm) return;
+						this.mpBusy = true;
+						try {
+							await mpLogout(auth);
+						} catch (e) { /* 网络失败也清本地 */ }
+						clearMpAuth();
+						this.mpAuth = null;
+						this.mpHas = false;
+						this.mpAt = 0;
+						this.mpBusy = false;
+						uni.showToast({ title: '已退出登录', icon: 'none' });
+					}
+				});
+			},
+
+			mpDeleteCloud() {
+				const auth = this.mpAuth;
+				if (!auth || this.mpBusy || !this.mpHas) return;
+				uni.showModal({
+					title: '删除云端存档',
+					content: '会删除你保存在云端的这份个性化设置，本机设置不受影响。删除后换手机将无法恢复。',
+					confirmText: '删除',
+					cancelText: '取消',
+					success: async (m) => {
+						if (!m.confirm) return;
+						this.mpBusy = true;
+						try {
+							const r = await mpDelete(auth);
+							if (r.unauthorized) {
+								this.handleMpExpired(r.msg);
+								return;
+							}
+							if (!r.ok) {
+								uni.showToast({ title: r.msg || '删除失败，请重试', icon: 'none' });
+								return;
+							}
+							this.mpHas = false;
+							this.mpAt = 0;
+							uni.showToast({ title: '已删除云端存档', icon: 'success' });
+						} catch (e) {
+							uni.showToast({ title: '删除失败，请重试', icon: 'none' });
+						} finally {
+							this.mpBusy = false;
+						}
+					}
+				});
+			},
+
+			/* ---------------- 配置文件导入 / 导出 ---------------- */
+			async importConfigFile() {
+				if (this.mpImporting) return;
+				this.mpImporting = true;
+				try {
+					const f = await choosePrefsFile();
+					if (!f || !f.ok) {
+						if (!(f && f.cancelled)) {
+							uni.showToast({ title: (f && f.msg) || '没有选到文件', icon: 'none' });
+						}
+						return;
+					}
+					const parsed = parsePrefsFile(f.text);
+					if (!parsed.ok) {
+						uni.showToast({ title: parsed.msg || '配置文件无效', icon: 'none' });
+						return;
+					}
+					const shortName = String(f.name || '配置文件');
+					this.previewData(parsed.data, '配置文件 · ' + (shortName.length > 22 ? shortName.slice(0, 22) + '…' : shortName));
+				} catch (e) {
+					errorLog.logError(e, 'profile_share.importConfigFile');
+					uni.showToast({ title: '读取配置文件失败', icon: 'none' });
+				} finally {
+					this.mpImporting = false;
+				}
+			},
+
+			async exportConfigFile() {
+				try {
+					const r = await exportPrefsFile();
+					if (!r || !r.ok) {
+						uni.showModal({
+							title: '导出失败',
+							content: (r && r.msg) || '当前环境不支持导出文件',
+							showCancel: false,
+							confirmText: '知道了'
+						});
+						return;
+					}
+					if (r.viaShell) {
+						uni.showModal({
+							title: '配置文件已导出',
+							content: '已生成 ' + r.name + '，在桌面端弹出的保存窗口里选择位置保存即可。把它发到微信后，在小程序端「设置云同步 → 导入配置文件」里选中导入。',
+							showCancel: false,
+							confirmText: '好'
+						});
+						return;
+					}
+					if (r.path) {
+						const shared = sharePrefsFile(r.path);
+						uni.showModal({
+							title: '配置文件已导出',
+							content: shared
+								? '已生成 ' + r.name + '，可在系统分享里选「微信 → 文件传输助手」发给自己，再到小程序端「设置云同步 → 导入配置文件」选择它。'
+								: '已生成 ' + r.name + '，保存位置：' + r.path + '。把它发到微信后即可在小程序端导入。',
+							showCancel: false,
+							confirmText: '好'
+						});
+						return;
+					}
+					uni.showModal({
+						title: '配置文件已导出',
+						content: '已生成 ' + r.name + '。把它发到微信（文件传输助手 / 收藏），再到小程序端「设置云同步 → 导入配置文件」里选中即可导入。',
+						showCancel: false,
+						confirmText: '好'
+					});
+				} catch (e) {
+					errorLog.logError(e, 'profile_share.exportConfigFile');
+					uni.showToast({ title: '导出失败', icon: 'none' });
+				}
+			},
+
+			// #ifndef MP-WEIXIN
+			/* ---------------- 云存档（App / 桌面端） ---------------- */
 			collectStat() {
 				try {
 					const best = uni.getStorageSync('passportGameBest') || {};
@@ -299,7 +703,7 @@
 				}
 			},
 
-			/* ---------------- 生成 ---------------- */
+			/* ---------------- 生成（App / 桌面端） ---------------- */
 			generateToken() {
 				try {
 					this.token = encodePrefs(collectPrefs());
@@ -379,6 +783,7 @@
 				// 复制出去的备份码带了一行说明，粘回来时要能从整段文字里认出来
 				const token = extractToken(text);
 				if (token) {
+					this.sourceLabel = '备份码';
 					this.previewToken(token);
 					return;
 				}
@@ -408,18 +813,24 @@
 				}
 			},
 
-			previewToken(token) {
+			// #endif
+			previewToken(token, label) {
 				const data = decodePrefs(token);
 				if (!data) {
 					uni.showToast({ title: '备份码无效或已损坏', icon: 'none' });
 					return;
 				}
+				this.previewData(data, label || this.sourceLabel || '从备份内容读取');
+			},
+
+			previewData(data, label) {
 				const cur = collectPrefs();
 				const list = diffPrefs(data, cur);
 				if (!list.length) {
-					uni.showToast({ title: '这份备份码里没有可识别的设置', icon: 'none' });
+					uni.showToast({ title: '这份内容里没有可识别的设置', icon: 'none' });
 					return;
 				}
+				this.sourceLabel = label || '从备份内容读取';
 				this.incoming = data;
 				this.diffList = list;
 				this.changeCount = list.filter((d) => !d.same).length;

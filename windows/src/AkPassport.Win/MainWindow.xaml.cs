@@ -649,11 +649,44 @@ public sealed partial class MainWindow : Window
 							_ = PushPlusAsync(token!, title ?? "", content ?? "");
 						break;
 					}
+
+				case "saveFile":
+					{
+						// 前端导出配置文件（App → 小程序配置迁移）：弹系统保存框落盘
+						var name = doc.RootElement.TryGetProperty("name", out var nm) ? nm.GetString() : null;
+						var content = doc.RootElement.TryGetProperty("content", out var ct) ? ct.GetString() : null;
+						if (!string.IsNullOrEmpty(name) && content != null)
+							_ = SaveTextFileAsync(name!, content);
+						break;
+					}
 			}
 		}
 		catch (Exception ex)
 		{
 			Diag.Log("theme message failed: " + ex.Message);
+		}
+	}
+
+	/// <summary>把前端给的文本内容保存为用户选择的本地文件（配置文件导出用）。</summary>
+	private async Task SaveTextFileAsync(string name, string content)
+	{
+		try
+		{
+			var picker = new FileSavePicker
+			{
+				SuggestedFileName = name,
+			};
+			var ext = Path.GetExtension(name);
+			if (string.IsNullOrEmpty(ext)) ext = ".json";
+			picker.FileTypeChoices.Add("配置文件", new[] { ext });
+			InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+			var file = await picker.PickSaveFileAsync();
+			if (file is null) return;
+			await File.WriteAllTextAsync(file.Path, content, new System.Text.UTF8Encoding(false));
+		}
+		catch (Exception ex)
+		{
+			Diag.Log("saveFile failed: " + ex.Message);
 		}
 	}
 

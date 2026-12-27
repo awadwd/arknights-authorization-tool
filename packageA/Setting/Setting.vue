@@ -2382,9 +2382,15 @@
 <!-- 个性化设置备份（整机迁移 / 换机还原） -->
 		<view class="section" id="section-pref-backup">
 			<view class="section-header">
+				<!-- #ifdef MP-WEIXIN -->
+				<text class="section-title">个性化设置同步</text>
+				<!-- #endif -->
+				<!-- #ifndef MP-WEIXIN -->
 				<text class="section-title">个性化设置备份</text>
+				<!-- #endif -->
 			</view>
 			<view class="section-content">
+				<!-- #ifndef MP-WEIXIN -->
 				<view class="setting-item">
 					<view class="setting-info">
 						<text class="setting-name">导出 / 导入全部个性化设置</text>
@@ -2395,10 +2401,17 @@
 					<text class="avp-io-btn" @click="openBackupIo('backup')">导出全部</text>
 					<text class="avp-io-btn" @click="openBackupIo('restore')">导入全部</text>
 				</view>
+				<!-- #endif -->
 				<view class="setting-item" @click="openProfileShare">
 					<view class="setting-info">
+						<!-- #ifdef MP-WEIXIN -->
+						<text class="setting-name">设置云同步（微信登录）</text>
+						<text class="setting-desc">微信登录后把自己的偏好保存到云端，换手机或重装时登录即可恢复；支持导入 App 端导出的配置文件</text>
+						<!-- #endif -->
+						<!-- #ifndef MP-WEIXIN -->
 						<text class="setting-name">备份码 / 取回码还原</text>
 						<text class="setting-desc">把当前偏好打包成备份码，换设备时粘回去即可还原；取回码 30 天后自动失效</text>
+						<!-- #endif -->
 					</view>
 					<text class="avp-io-btn pref-share-entry">打开</text>
 				</view>

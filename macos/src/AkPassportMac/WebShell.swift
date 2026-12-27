@@ -105,6 +105,22 @@ final class WebShell: NSObject {
         if webView.canGoForward { webView.goForward() }
     }
 
+    /// 前端导出的配置文件（App → 小程序迁移）：弹系统保存面板写到本地。
+    /// WKWebView 自己不处理 a[download]，所以走 JS 桥由壳来落盘。
+    private func saveTextFile(name: String, content: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.canCreateDirectories = true
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try content.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                Diag.log("saveFile failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
     private func isLocal(_ url: URL) -> Bool {
         guard let host = url.host else { return false }
         if host == "127.0.0.1" || host == "localhost" {
@@ -136,6 +152,10 @@ extension WebShell: WKScriptMessageHandler {
             let level = body["level"] as? String ?? "log"
             let value = body["value"] as? String ?? ""
             Diag.log("js[\(level)] \(value)")
+        case "saveFile":
+            let name = body["name"] as? String ?? "arknights-prefs.json"
+            let content = body["content"] as? String ?? ""
+            saveTextFile(name: name, content: content)
         default:
             Diag.log("bridge: \(body)")
         }

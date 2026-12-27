@@ -460,6 +460,314 @@ export function extractToken(input) {
 	return '';
 }
 
+/* =========================================================================
+ * 配置文件（App 端导出 → 小程序端导入，跨端无缝切换）
+ * 格式与设置页「导出全部个性化设置」一致：
+ *   { app:'ak-passport', kind:'preferences', v:1, exportedAt, data:{...} }
+ * ========================================================================= */
+
+function pickPrefKeys(src) {
+	const out = {};
+	if (!src || typeof src !== 'object') return out;
+	PREF_FIELDS.forEach((f) => {
+		const v = src[f.key];
+		if (v === undefined || v === null) return;
+		out[f.key] = v;
+	});
+	return out;
+}
+
+/** 把当前设备上的个性化设置打成配置文件文本 */
+export function buildPrefsFile(data) {
+	const src = data && typeof data === 'object' ? data : collectPrefs();
+	return JSON.stringify({
+		app: 'ak-passport',
+		kind: 'preferences',
+		v: 1,
+		exportedAt: new Date().toISOString(),
+		data: pickPrefKeys(src)
+	}, null, 2);
+}
+
+/** 解析配置文件文本（也兼容 AKP1 备份码），返回 { ok, data, exportedAt, msg } */
+export function parsePrefsFile(text) {
+	const s = String(text || '').trim();
+	if (!s) return { ok: false, msg: '文件是空的' };
+	if (s.indexOf(TOKEN_HEAD) === 0) {
+		const d = decodePrefs(s);
+		if (!d) return { ok: false, msg: '备份码无效或已损坏' };
+		const out = pickPrefKeys(d);
+		if (!Object.keys(out).length) return { ok: false, msg: '这里没有可识别的设置' };
+		return { ok: true, data: out, exportedAt: '' };
+	}
+	let raw;
+	try {
+		raw = JSON.parse(s);
+	} catch (e) {
+		return { ok: false, msg: '不是合法的配置文件（需要 App 端导出的 JSON 文件）' };
+	}
+	if (!raw || typeof raw !== 'object') return { ok: false, msg: '不是本工具的个性化配置文件' };
+	let data = null;
+	if (raw.kind === 'preferences' && raw.data && typeof raw.data === 'object') data = raw.data;
+	else if (raw.app === 'ak-passport' && raw.data && typeof raw.data === 'object') data = raw.data;
+	else if (!raw.kind && !raw.data) data = raw; // 宽容：平铺的偏好对象
+	if (!data) return { ok: false, msg: '不是本工具的个性化配置文件' };
+	const out = pickPrefKeys(data);
+	if (!Object.keys(out).length) return { ok: false, msg: '配置文件里没有可识别的设置' };
+	return { ok: true, data: out, exportedAt: String(raw.exportedAt || '') };
+}
+
+function exportPrefsFileName() {
+	const d = new Date();
+	const p = (n) => (n < 10 ? '0' + n : '' + n);
+	return 'arknights-prefs-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+}
+
+/**
+ * 导出配置文件（仅 App / H5 端；小程序端明确返回不支持）
+ * @returns {Promise<{ok:boolean, name?:string, path?:string, text?:string, msg?:string}>}
+ */
+export function exportPrefsFile() {
+	const text = buildPrefsFile();
+	const name = exportPrefsFileName();
+	// #ifdef H5
+	try {
+		// 桌面壳（Windows WebView2 / macOS WKWebView 垫片）都挂了 window.chrome.webview：
+		// 交给壳弹系统保存框落盘（WKWebView 本身不支持 a[download]）。
+		const hasShell = typeof window !== 'undefined' && window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === 'function';
+		if (hasShell) {
+			window.chrome.webview.postMessage(JSON.stringify({ type: 'saveFile', name, content: text }));
+			return Promise.resolve({ ok: true, name, text, viaShell: true });
+		}
+		const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = name;
+		a.style.display = 'none';
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* 忽略 */ } }, 2000);
+		return Promise.resolve({ ok: true, name, text });
+	} catch (e) {
+		return Promise.resolve({ ok: false, name, text, msg: '当前环境不支持下载文件，可手动复制配置内容' });
+	}
+	// #endif
+	// #ifdef APP-PLUS
+	return new Promise((resolve) => {
+		const fail = (msg) => resolve({ ok: false, name, text, msg: msg || '写入文件失败' });
+		try {
+			const rel = '_doc/' + name;
+			plus.io.resolveLocalFileSystemURL('_doc/', (root) => {
+				root.getFile(name, { create: true }, (entry) => {
+					entry.createWriter((writer) => {
+						writer.onwrite = () => {
+							let abs = rel;
+							try { abs = plus.io.convertLocalFileSystemURL(rel); } catch (e) { /* 忽略 */ }
+							resolve({ ok: true, name, path: abs, text });
+						};
+						writer.onerror = () => fail();
+						writer.write(text);
+					}, () => fail());
+				}, () => fail());
+			}, () => fail());
+		} catch (e) {
+			fail();
+		}
+	});
+	// #endif
+	// #ifdef MP-WEIXIN
+	return Promise.resolve({ ok: false, msg: '小程序端不支持导出配置文件' });
+	// #endif
+}
+
+/** App 端调起系统分享把配置文件发到微信（小程序端/其它端返回 false） */
+export function sharePrefsFile(path) {
+	if (!path) return false;
+	// #ifdef APP-PLUS
+	try {
+		uni.shareWithSystem({
+			type: 'file',
+			filePath: path,
+			fail: () => {
+				uni.showToast({ title: '文件已保存，可手动分享', icon: 'none' });
+			}
+		});
+		return true;
+	} catch (e) {
+		return false;
+	}
+	// #endif
+	// #ifndef APP-PLUS
+	return false;
+	// #endif
+}
+
+/**
+ * 选一个配置文件并读出文本（小程序端从微信聊天记录里选；其它端返回不支持）
+ * @returns {Promise<{ok:boolean, name?:string, text?:string, msg?:string}>}
+ */
+export function choosePrefsFile() {
+	// #ifdef MP-WEIXIN
+	return new Promise((resolve) => {
+		try {
+			uni.chooseMessageFile({
+				count: 1,
+				type: 'file',
+				extension: ['json', 'txt'],
+				success: (res) => {
+					const f = res && res.tempFiles && res.tempFiles[0];
+					if (!f || !f.path) return resolve({ ok: false, msg: '没有选中文件' });
+					uni.getFileSystemManager().readFile({
+						filePath: f.path,
+						encoding: 'utf8',
+						success: (r) => resolve({ ok: true, name: f.name || '配置文件', text: String((r && r.data) || '') }),
+						fail: () => resolve({ ok: false, msg: '读取文件失败，换一个试试' })
+					});
+				},
+				fail: (err) => {
+					const msg = String((err && err.errMsg) || '');
+					if (msg.indexOf('cancel') > -1) return resolve({ ok: false, cancelled: true, msg: '' });
+					resolve({ ok: false, msg: '没有选到文件，请从微信聊天记录中选择' });
+				}
+			});
+		} catch (e) {
+			resolve({ ok: false, msg: '当前微信版本不支持选择文件' });
+		}
+	});
+	// #endif
+	// #ifndef MP-WEIXIN
+	return Promise.resolve({ ok: false, msg: '当前端请使用备份码 / 导入全部设置' });
+	// #endif
+}
+
+/* =========================================================================
+ * 小程序端：微信登录 · 个人设置云同步
+ * -------------------------------------------------------------------------
+ * wx.login 拿 code → 服务端换 openid → 发随机 token。登录后只能读写
+ * 自己名下的那一份设置，服务端不生成任何可转赠 / 可分享的码。
+ * ========================================================================= */
+
+export const MP_PROFILE_API = 'https://arknightauthorizationseriesdata-editor.pages.dev/api/mp-profile';
+const MP_AUTH_KEY = 'mpProfileAuth';
+
+export function readMpAuth() {
+	try {
+		const v = uni.getStorageSync(MP_AUTH_KEY);
+		if (v && typeof v === 'object' && v.token) return v;
+	} catch (e) { /* 读不到按未登录 */ }
+	return null;
+}
+
+function saveMpAuth(auth) {
+	try {
+		uni.setStorageSync(MP_AUTH_KEY, auth);
+	} catch (e) { /* 写不进去不影响本次登录 */ }
+}
+
+export function clearMpAuth() {
+	try {
+		uni.removeStorageSync(MP_AUTH_KEY);
+	} catch (e) { /* 忽略 */ }
+}
+
+function mpUnauthorized(it, res) {
+	clearMpAuth();
+	it.expired = true;
+	return { ok: false, unauthorized: true, msg: (res.data && res.data.msg) || '登录已过期，请重新登录' };
+}
+
+/** 用 wx.login 的 code 换服务端 token，成功后登录态落本地 */
+export async function mpLogin(code) {
+	const res = await request({
+		url: MP_PROFILE_API,
+		method: 'POST',
+		data: { action: 'login', code: String(code || '') }
+	});
+	if (!res.ok) return { ok: false, msg: '网络不通，检查一下连接后重试' };
+	const body = res.data || {};
+	if (body.ok && body.token) {
+		const auth = {
+			token: body.token,
+			uid: body.uid || '',
+			days: Number(body.days) || 60,
+			at: Date.now()
+		};
+		saveMpAuth(auth);
+		return { ok: true, auth };
+	}
+	return { ok: false, msg: body.msg || body.error || '微信登录失败，请重试' };
+}
+
+/** 查询云端状态与内容（has=false 表示还没上传过） */
+export async function mpPull(auth) {
+	const token = auth && auth.token ? auth.token : '';
+	if (!token) return { ok: false, unauthorized: true, msg: '请先登录' };
+	const res = await request({
+		url: MP_PROFILE_API,
+		method: 'GET',
+		header: { 'content-type': 'application/json', Authorization: 'Bearer ' + token }
+	});
+	if (!res.ok) return { ok: false, msg: '网络不通，检查一下连接后重试' };
+	const body = res.data || {};
+	if (res.status === 401) return mpUnauthorized(auth, res);
+	if (body.ok) {
+		return { ok: true, uid: body.uid || (auth && auth.uid) || '', has: !!body.has, p: body.p || '', at: Number(body.at) || 0 };
+	}
+	return { ok: false, msg: body.msg || '读取云端设置失败' };
+}
+
+/** 上传 / 覆盖自己的云端设置 */
+export async function mpPush(auth, p) {
+	const token = auth && auth.token ? auth.token : '';
+	if (!token) return { ok: false, unauthorized: true, msg: '请先登录' };
+	const res = await request({
+		url: MP_PROFILE_API,
+		method: 'POST',
+		header: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+		data: { p: String(p || '') }
+	});
+	if (!res.ok) return { ok: false, msg: '网络不通，检查一下连接后重试' };
+	const body = res.data || {};
+	if (res.status === 401) return mpUnauthorized(auth, res);
+	if (body.ok) return { ok: true, at: Number(body.at) || Date.now() };
+	return { ok: false, msg: body.msg || '保存失败，稍后再试' };
+}
+
+/** 删除云端存档（登录态保留） */
+export async function mpDelete(auth) {
+	const token = auth && auth.token ? auth.token : '';
+	if (!token) return { ok: false, unauthorized: true, msg: '请先登录' };
+	const res = await request({
+		url: MP_PROFILE_API,
+		method: 'DELETE',
+		header: { 'content-type': 'application/json', Authorization: 'Bearer ' + token }
+	});
+	if (!res.ok) return { ok: false, msg: '网络不通，检查一下连接后重试' };
+	const body = res.data || {};
+	if (res.status === 401) return mpUnauthorized(auth, res);
+	if (body.ok) return { ok: true };
+	return { ok: false, msg: body.msg || '删除失败，稍后再试' };
+}
+
+/** 退出登录（服务端作废 token；网络失败也清本地） */
+export async function mpLogout(auth) {
+	const token = auth && auth.token ? auth.token : '';
+	if (token) {
+		try {
+			await request({
+				url: MP_PROFILE_API,
+				method: 'POST',
+				header: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+				data: { action: 'logout' }
+			});
+		} catch (e) { /* 网络失败也继续清本地 */ }
+	}
+	clearMpAuth();
+	return { ok: true };
+}
+
 export default {
 	PREF_FIELDS,
 	PREF_KEYS,
@@ -475,5 +783,18 @@ export default {
 	deleteProfile,
 	isShortCode,
 	extractToken,
-	extractShortCode
+	extractShortCode,
+	buildPrefsFile,
+	parsePrefsFile,
+	exportPrefsFile,
+	sharePrefsFile,
+	choosePrefsFile,
+	MP_PROFILE_API,
+	readMpAuth,
+	clearMpAuth,
+	mpLogin,
+	mpPull,
+	mpPush,
+	mpDelete,
+	mpLogout
 };
