@@ -143,10 +143,12 @@
 				v-if="homeNotices.length"
 				class="notice-swiper notice-swiper-side"
 				vertical
+				:current="noticeIndex"
 				:autoplay="homeNotices.length > 1"
 				:interval="noticeRotateMs"
 				:circular="homeNotices.length > 1"
 				:duration="420"
+				@change="onNoticeChange"
 			>
 				<swiper-item v-for="n in homeNotices" :key="n.key">
 					<view class="rn-row is-slide" @click="onHomeNoticeClick(n)">
@@ -174,6 +176,18 @@
 				<view class="rc-chevron" v-if="!(mShow('banner') && carouselImages.length > 0)"></view>
 			</view>
 			<!-- #endif -->
+			<!-- 翻动指示圆点：像 banner 的 indicator-dots 那样贴在卡片最右边竖排，
+			     按 noticeIndex 高亮；点圆点也能直接切到对应那条 -->
+			<view class="notice-dots" v-if="homeNotices.length > 1">
+				<view
+					class="notice-dot-hit"
+					v-for="(n, i) in homeNotices"
+					:key="'dot-' + n.key"
+					@click.stop="onNoticeDotClick(i)"
+				>
+					<view class="notice-dot" :class="{ 'is-active': i === noticeIndex }"></view>
+				</view>
+			</view>
 		</view>
 
 		<!-- 近期消息 · 横条版：标签 | 标题+日期 | 倒计时+入口 -->
@@ -636,6 +650,8 @@ export default {
       // 活动时间段（微博【活动时间】自动识别 + 后台人工配置），多条时上下滚动展示
       activityItems: [],
       noticeRotateMs: 4000,
+      // 近期消息竖滑当前第几条（驱动卡片底部小圆点高亮；点圆点也改它切页）
+      noticeIndex: 0,
       // 首页模块管理：隐藏 / 移位（设置页里改，这里只管读）
       homeModules: null,
       // 近期消息版式：merged = 并到 Banner 右侧；card = 独立横条
@@ -748,6 +764,13 @@ export default {
         "本工具为玩家自制，与官方无关"
       ]
     };
+  },
+  watch: {
+    // 近期消息列表刷新后条目数可能变化：下标越界就回到第一条，避免圆点全灭
+    homeNotices(list) {
+      const len = (list && list.length) || 0;
+      if (!len || this.noticeIndex >= len) this.noticeIndex = 0;
+    }
   },
   // 页面生命周期 - 下拉刷新
   onPullDownRefresh() {
@@ -2778,6 +2801,18 @@ export default {
         // 不再默认指向旗舰店（旗舰店入口在左侧 Banner 上）。
         url: m.url || ""
       };
+    },
+
+    /** 近期消息竖滑切换：同步底部圆点高亮（autoplay / 手滑 / 点圆点都会走到这里） */
+    onNoticeChange(e) {
+      const cur = e && e.detail ? Number(e.detail.current) || 0 : 0;
+      if (cur !== this.noticeIndex) this.noticeIndex = cur;
+    },
+
+    /** 点底部小圆点直接切到对应那条消息 */
+    onNoticeDotClick(i) {
+      const idx = Number(i) || 0;
+      if (idx !== this.noticeIndex) this.noticeIndex = idx;
     },
 
     /** 近期消息卡：能对应上官博博文 → 站内博文详情；活动行→跨小程序；外链→浏览器；其余→日历 */
@@ -5079,14 +5114,14 @@ to {
 	border-radius: 20rpx;
 }
 /* 并排时「只裁右边」的正确做法：
-   官方 banner 是 560x260（比例 2.15），容器约 476x300（比例 1.59）。
+   官方 banner 是 560x260（比例 2.15），容器约 460x300（比例 1.53）。
    aspectFill 是居中裁的，左右各切 13%，左侧标题必然缺字 —— 平移再多只会切得更狠。
-   解法是把图盒做宽到容器的 136%（≈300rpx 高 × 2.15 / 476rpx 宽）：
+   解法是把图盒做宽到容器的 141%（≈300rpx 高 × 2.15 / 460rpx 宽）：
    此时图几乎 1:1 铺满这个宽盒（不再左右裁），再由外层 .carousel-crop 切掉右缘，
-   等于「左边一点不动，右侧 26% 连同『更多资讯 / 官方店铺 / 点击前往』整块消失」。
+   等于「左边一点不动，右侧 30% 连同『更多资讯 / 官方店铺 / 点击前往』整块消失」。
    换更宽的图（如 1000x430）时左侧可能被切 3~4%，仍可接受；不要再用 transform 平移。 */
 .media-row.is-merged .carousel-image {
-	width: 136%;
+	width: 141%;
 	height: 100%;
 	border-radius: 0;
 }
@@ -5095,20 +5130,24 @@ to {
 }
 
 /* ---- 并排版：右侧窄卡 ---- */
-/* 注意：小程序端写 `flex: 0 0 196rpx` 会被卡片文字撑开（min-width 默认 auto），
-   结果和 Banner 挤成 1:1、图被 aspectFill 裁成方的。这里展开写 + 强制封顶。 */
+/* 注意：小程序端写 `flex: 0 0 236rpx` 会被卡片文字撑开（min-width 默认 auto），
+   结果和 Banner 挤成 1:1、图被 aspectFill 裁成方的。这里展开写 + 强制封顶。
+   196→236rpx：原来标题/日期/两行倒计时挤在 172rpx 内宽里，标题第二行被裁一半、
+   日期只剩「2026.12.16 - 202…」；加宽后内宽 208rpx，这些一行行能完整放下。 */
 .recent-card.media-side {
+	position: relative;
 	flex-grow: 0;
 	flex-shrink: 0;
-	flex-basis: 196rpx;
-	width: 196rpx;
-	max-width: 196rpx;
+	flex-basis: 236rpx;
+	width: 236rpx;
+	max-width: 236rpx;
 	min-width: 0;
 	box-sizing: border-box;
 	overflow: hidden;
 	min-height: 300rpx;
 	margin: 0 0 0 14rpx;
-	padding: 18rpx 12rpx;
+	/* 右边多留 30rpx 给竖排圆点，日期行不至于贴到圆点上 */
+	padding: 10rpx 30rpx 8rpx 12rpx;
 	justify-content: center;
 	border-radius: 20rpx;
 	box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.05);
@@ -5119,14 +5158,22 @@ to {
 	width: auto;
 	margin-left: 0;
 }
-/* 窄栏字号整体降一档：196rpx 宽，再大就要换行了 */
+/* 窄栏字号整体降一档：236rpx 宽（内宽 208rpx），按「标签 / 标题两行 / 日期 /
+   倒计时两行 / 看详情胶囊 / 圆点 / 逛店提示」七行排下来恰好等高于 300rpx 主图 */
 .media-side .rc-badge {
-	padding: 2rpx 12rpx;
-	margin-bottom: 10rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 3rpx 12rpx;
+	margin-bottom: 8rpx;
 	border-radius: 999rpx;
+	/* 只给里面的 text 设了字号，外层 view 仍继承 16px 行高 —— 标签会被撑到 50rpx 高 */
+	line-height: 1;
+	font-size: 17rpx;
 }
 .media-side .rc-badge-text {
-	font-size: 18rpx;
+	font-size: 17rpx;
+	line-height: 1;
 	letter-spacing: 0;
 }
 /* 窄卡里的文字一律不许把卡片撑宽（小程序端 min-content 会把 196rpx 顶到 290+） */
@@ -5139,33 +5186,36 @@ to {
 	max-width: 100%;
 }
 .media-side .rc-title {
-	font-size: 26rpx;
-	line-height: 1.3;
+	font-size: 24rpx;
+	line-height: 1.28;
 }
 .media-side .rc-date {
-	margin-top: 8rpx;
-	font-size: 20rpx;
+	margin-top: 4rpx;
+	font-size: 16rpx;
+	line-height: 1.4;
+	letter-spacing: 0;
 }
 .media-side .rc-delta {
-	margin-top: 6rpx;
-	/* 36rpx 时「已过去 3 天」在 172rpx 内宽里必然折两行，卡片比 banner 高出近 40rpx；
-	   30rpx 刚好压成一行，加上底部的逛店提示也仍然等高于主图。 */
-	font-size: 30rpx;
+	margin-top: 4rpx;
+	/* 26rpx：「已开始 13 天」在 208rpx 内宽里刚好一行，仍明显大于正文 */
+	font-size: 26rpx;
+	line-height: 1.25;
 	letter-spacing: 0;
 }
 .media-side .rc-cta {
-	margin-top: 14rpx;
-	padding: 6rpx 14rpx;
+	margin-top: 7rpx;
+	padding: 4rpx 12rpx;
 	border-radius: 999rpx;
 	background-color: rgba(246, 84, 14, 0.08);
 }
 .media-side .rc-cta-text {
-	font-size: 19rpx;
+	font-size: 18rpx;
+	line-height: 1.2;
 }
 /* 卡片底部的逛店提示：灰字 + 左箭头，视觉权重低于上面的「看其他活动」，
    但整行都能点，点它就等于点左边那张主图。 */
 .rc-shop {
-	margin-top: 10rpx;
+	margin-top: 6rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -5191,9 +5241,9 @@ to {
 	opacity: 0.6;
 }
 .media-side .rc-chevron {
-	width: 10rpx;
-	height: 10rpx;
-	margin-left: 6rpx;
+	width: 8rpx;
+	height: 8rpx;
+	margin-left: 4rpx;
 	border-width: 2rpx;
 }
 .media-side .rn-row-sep {
@@ -5205,7 +5255,9 @@ to {
 	width: 100%;
 }
 .notice-swiper-side {
-	height: 236rpx;
+	/* 高度按新字号实际内容算：标签(23)+标题两行(61)+日期(27)+倒计时(36)+副倒计时(26)+看详情(37)≈210；
+	   卡片里下面还有一行逛店提示，250rpx 时内容垂直居中、上下留白均匀，整卡仍 300rpx 等高于主图 */
+	height: 250rpx;
 }
 .notice-swiper-wide {
 	height: 104rpx;
@@ -5215,6 +5267,17 @@ to {
 	justify-content: center;
 	box-sizing: border-box;
 	overflow: hidden;
+}
+/* 竖向 flex 默认 flex-shrink:1：标题两行 + 日期 + 两行倒计时 + 看详情 时，
+   内容比 swiper 高几个 rpx 就会把标题第二行压扁裁掉（截图里的「标题被切一半」）。
+   这里禁止压缩，内容真超高宁可露出一点也不能切字形 */
+.notice-swiper .rn-row.is-slide > .rc-badge,
+.notice-swiper .rn-row.is-slide > .rc-title,
+.notice-swiper .rn-row.is-slide > .rc-date,
+.notice-swiper .rn-row.is-slide > .rc-delta,
+.notice-swiper .rn-row.is-slide > .rc-delta2,
+.notice-swiper .rn-row.is-slide > .rc-cta {
+	flex-shrink: 0;
 }
 .notice-swiper-side .rn-row.is-slide {
 	align-items: center;
@@ -5236,7 +5299,7 @@ to {
 }
 .notice-swiper-side .rc-delta {
 	margin-top: 4rpx;
-	font-size: 27rpx;
+	font-size: 26rpx;
 	letter-spacing: 0;
 	white-space: nowrap;
 	max-width: 100%;
@@ -5245,15 +5308,48 @@ to {
 }
 .notice-swiper-side .rc-delta2 {
 	display: block;
-	margin-top: 2rpx;
-	font-size: 22rpx;
+	margin-top: 1rpx;
+	font-size: 19rpx;
 	line-height: 1.3;
 	font-weight: 600;
 	color: var(--ak-text-muted, #767c88);
 	white-space: nowrap;
 }
 .notice-swiper-side .rc-cta {
-	margin-top: 8rpx;
+	margin-top: 7rpx;
+}
+/* 卡右侧竖排翻动小圆点：仿原生 indicator-dots 的位置（竖向 swiper 的原生 dots
+   在部分端不显示/位置怪，干脆自己画），当前项拉长成橙色小胶囊；点圆点直接切页。
+   绝对定位在卡片最右边，不占中间文字排版的高度 */
+.notice-dots {
+	position: absolute;
+	top: 50%;
+	right: 2rpx;
+	z-index: 2;
+	transform: translateY(-50%);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+.notice-dot-hit {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 20rpx;
+	height: 16rpx;
+	flex-shrink: 0;
+}
+.notice-dot {
+	width: 7rpx;
+	height: 7rpx;
+	border-radius: 999rpx;
+	background-color: rgba(128, 133, 143, 0.34);
+	transition: height 0.25s ease, background-color 0.25s ease;
+}
+.notice-dot.is-active {
+	height: 16rpx;
+	background-color: var(--ak-signal-accent, #f6540e);
 }
 .rw-delta2 {
 	margin-top: 2rpx;
