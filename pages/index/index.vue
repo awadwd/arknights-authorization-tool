@@ -1028,14 +1028,17 @@ export default {
         if (a.mid) { action = "weibo"; mid = a.mid; }
         else if (!IS_DOUYIN && a.link) { action = "link"; url = a.link; }
         else if (!IS_DOUYIN && a.url) { action = "link"; url = a.url; }
+        // 标签优先用博文自己的原始标记（与官博消息列表一致）：置顶 > 上新 > 进行状态
+        const nTop = !!a.top || a.badge === "置顶";
+        const nNew = !nTop && (!!a.isNew || a.badge === "上新");
         list.push({
           key: "act-" + a.id,
-          top: !!a.top,
+          top: nTop,
           // 排序分档（与 buildActivities 一致）：置顶 > 临近开始 > 刚开始不久(≤7天) > 开始已久 > news > 已结束
           phase: st.status === "ended" ? "ended" : (st.status === "upcoming" ? "upcoming" : (st.daysSinceStart <= 7 ? "fresh" : "ongoing")),
           _days: st.status === "ended" ? st.daysSinceEnd : (st.status === "upcoming" ? st.daysToStart : st.daysSinceStart),
-          badge: a.top ? "置顶" : (st.status === "ended" ? "已结束" : (st.status === "upcoming" ? "即将开始" : "进行中")),
-          badgeClass: (a.top || st.status === "ongoing" || st.status === "upcoming") ? "rc-badge-act" : "rc-badge-rep",
+          badge: nTop ? "置顶" : (nNew ? "上新" : (st.status === "ended" ? "已结束" : (st.status === "upcoming" ? "即将开始" : "进行中"))),
+          badgeClass: nTop ? "rc-badge-act" : (nNew ? "rc-badge-new" : ((st.status === "ongoing" || st.status === "upcoming") ? "rc-badge-act" : "rc-badge-rep")),
           title: a.title,
           date: activityDateText(a),
           dateKey: a.startDate,
@@ -1480,10 +1483,12 @@ export default {
       uni.showLoading({
         title: "刷新中..."
       });
+      this._manualNoticeAt = 0;
       Promise.all([
         this.fetchNotice(),
         this.fetchMoreNotice(),
         this.fetchCarouselImages(),
+        this.loadHomeNoticeOverride(),
         this.checkForDataUpdates(true, false),
         this.loadPrtsToolsConfig()
       ]).then(() => {
@@ -2768,12 +2773,12 @@ export default {
      * 失败一律静默，不影响首页任何功能。
      */
     async loadHomeNoticeOverride() {
-      if (this._manualNoticeAt && Date.now() - this._manualNoticeAt < 10 * 60 * 1000) return;
+      if (this._manualNoticeAt && Date.now() - this._manualNoticeAt < 60 * 1000) return;
       this._manualNoticeAt = Date.now();
       try {
         const res = await new Promise((resolve, reject) => {
           uni.request({
-            url: dataSources.apiBase() + "/api/app/home-notice",
+            url: dataSources.apiBase() + "/api/app/home-notice?t=" + Date.now(),
             method: "GET",
             timeout: 6000,
             success: resolve,

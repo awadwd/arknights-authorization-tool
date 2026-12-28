@@ -164,6 +164,14 @@
               <view class="cw-card">
 <view class="face gb" :class="{ e2: giftCard.elite === 2 }">
   <image v-if="giftBackFace.art" class="gb-art" :src="giftBackFace.art" mode="aspectFill" :style="giftBackFace.tint" />
+  <image v-if="giftBackFace.crest" class="gb-crest" :src="giftBackFace.crest" mode="aspectFit" />
+  <view class="gb-spine">
+    <view class="gb-spine-code" :style="giftBackFace.barcodeDark"></view>
+    <text class="gb-spine-t">RHODES ISLAND INC.</text>
+  </view>
+  <view class="gb-corner" :style="giftBackFace.corner"></view>
+  <view class="gb-strip" :style="giftBackFace.strip"></view>
+  <image v-if="giftBackFace.classSrc" class="gb-class" :src="giftBackFace.classSrc" mode="aspectFit" />
 </view>
 
 <view class="face front" :class="{ e2: giftCard.elite === 2 }">
@@ -376,6 +384,14 @@
             <!-- 卡背：抽出来的第一眼是这个面，不带任何干员信息 -->
 <view class="face gb" :class="{ e2: card.elite === 2 }">
   <image v-if="stageBack.art" class="gb-art" :src="stageBack.art" mode="aspectFill" :style="stageBack.tint" />
+  <image v-if="stageBack.crest" class="gb-crest" :src="stageBack.crest" mode="aspectFit" />
+  <view class="gb-spine">
+    <view class="gb-spine-code" :style="stageBack.barcodeDark"></view>
+    <text class="gb-spine-t">RHODES ISLAND INC.</text>
+  </view>
+  <view class="gb-corner" :style="stageBack.corner"></view>
+  <view class="gb-strip" :style="stageBack.strip"></view>
+  <image v-if="stageBack.classSrc" class="gb-class" :src="stageBack.classSrc" mode="aspectFit" />
 </view>
 
 <view class="face front" :class="{ e2: card.elite === 2 }">
@@ -497,6 +513,14 @@
 
 <view class="face gb" :class="{ e2: viewCard.elite === 2 }">
   <image v-if="viewBackFace.art" class="gb-art" :src="viewBackFace.art" mode="aspectFill" :style="viewBackFace.tint" />
+  <image v-if="viewBackFace.crest" class="gb-crest" :src="viewBackFace.crest" mode="aspectFit" />
+  <view class="gb-spine">
+    <view class="gb-spine-code" :style="viewBackFace.barcodeDark"></view>
+    <text class="gb-spine-t">RHODES ISLAND INC.</text>
+  </view>
+  <view class="gb-corner" :style="viewBackFace.corner"></view>
+  <view class="gb-strip" :style="viewBackFace.strip"></view>
+  <image v-if="viewBackFace.classSrc" class="gb-class" :src="viewBackFace.classSrc" mode="aspectFit" />
 </view>
 
 <view class="face front" :class="{ e2: viewCard.elite === 2 }">
@@ -1367,18 +1391,30 @@ export default {
       };
     },
 
-    /* 通行证「背面」：只有角色剪影本身填充主题色，其余（底、文字、装饰）全部透明。
+    /* 通行证「背面」：保留卡背模板外框（白色书脊+条码、右上三色斜角、右侧竖条、阵营徽记水印、职业图标），
+       角色剪影本身填干员主题色；姓名/编号/STAFF 等文字内容不显示。
        立绘 PNG 自带透明通道 → brightness(0) 压成黑剪影，再用滤镜染成干员主题色。
        精一 = 上半身镜像剪影（占卡面上半 62%）；精二 = 整张镜像立绘剪影。 */
     backOf(card) {
+      const f = this.faceOf(card || {});
       const s = (card && card.style) || {};
       const color = s.color || '#2a2f38';
+      const win = Array.isArray(s.window) && s.window.length >= 2 ? s.window : [color, color];
+      const w1 = win[0] || color;
+      const w2 = win[1] || w1;
+      const w3 = win[Math.min(2, win.length - 1)] || w2;
       const e2 = !!card && card.elite === 2;
+      const code = (card && card.code) || 'RHODES';
       return {
         e2,
         color,
         art: (card && card.art) || '',
-        tint: tintStyle(color)
+        tint: tintStyle(color),
+        crest: f.crest || '',
+        classSrc: f.classSrc || '',
+        corner: { backgroundImage: 'linear-gradient(135deg, ' + w1 + ' 0 34%, ' + w2 + ' 34% 67%, ' + w3 + ' 67% 100%)' },
+        strip: { backgroundImage: 'linear-gradient(180deg, ' + w1 + ' 0%, ' + w2 + ' 50%, ' + w3 + ' 100%)' },
+        barcodeDark: this.code39Style(code, 180, 'rgba(20,22,26,.86)')
       };
     },
 

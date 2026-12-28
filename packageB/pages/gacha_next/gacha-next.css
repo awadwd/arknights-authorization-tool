@@ -2408,20 +2408,69 @@
    2026-12-28 通行证背面（翻到背面） + 抽残盒 / 一键端剩余盒
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* ---------- 通行证卡背：只有角色剪影（主题色），其余透明 ---------- */
+/* ---------- 通行证卡背：保留模板外框（白脊/条码/三色斜角/竖条/徽记/职业图标），角色剪影填主题色，文字内容不显示 ---------- */
 .face.gb {
   display: none;
-  background: transparent;
+  background:
+    radial-gradient(120% 78% at 82% 6%, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(158deg, #22262e 0%, #15181d 52%, #0c0e11 100%);
   overflow: hidden;
-  box-shadow: none;
+}
+/* 贴着卡缘的一圈发丝内框：卡面外框不能丢 */
+.face.gb::after {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  z-index: 8;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10);
+  pointer-events: none;
 }
 .gb-art {
   position: absolute; left: 0; top: 0; width: 100%; height: 100%;
   z-index: 1;
   transform: scaleX(-1); -webkit-transform: scaleX(-1);
-  filter: none;
 }
 .face.gb:not(.e2) .gb-art { height: 62%; }
+/* 阵营徽记水印 */
+.gb-crest {
+  position: absolute; right: 2%; top: 32%; width: 52%; height: 42%;
+  opacity: .22; z-index: 2;
+  filter: brightness(0) invert(1); -webkit-filter: brightness(0) invert(1);
+}
+.face.gb.e2 .gb-crest { opacity: .26; }
+/* 左侧白色书脊：条码 + 竖排 RHODES ISLAND INC. */
+.gb-spine {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 12.9%;
+  background: #f4f4ee; z-index: 5; overflow: hidden;
+  box-shadow: 1px 0 0 rgba(0, 0, 0, .12);
+}
+.gb-spine-code {
+  position: absolute; left: 24%; right: 24%; top: 44%; bottom: 12%;
+  background-repeat: no-repeat; background-size: 100% 100%;
+}
+.gb-spine-t {
+  position: absolute; left: 50%; bottom: 4%;
+  transform: translateX(-50%) rotate(180deg); -webkit-transform: translateX(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  font: 700 calc(var(--cw) * .019)/1 var(--mono);
+  letter-spacing: .14em; color: #23262b; white-space: nowrap;
+}
+/* 右上角三色斜角 */
+.gb-corner {
+  position: absolute; right: 0; top: 0; width: 30%; height: 12%; z-index: 5;
+  clip-path: polygon(24% 0, 100% 0, 100% 100%);
+  -webkit-clip-path: polygon(24% 0, 100% 0, 100% 100%);
+}
+/* 右侧竖条 */
+.gb-strip {
+  position: absolute; right: 0; top: 12%; width: 1.6%; height: 26%; z-index: 5;
+}
+/* 职业图标 */
+.gb-class {
+  position: absolute; right: 8%; bottom: 26%; width: 11%; height: 7.5%; z-index: 6;
+  filter: brightness(0) invert(1); -webkit-filter: brightness(0) invert(1);
+  opacity: .92;
+}
 
 /* 舞台：翻开后点卡在正面 / 背面之间切换 */
 .card-wrap.reveal.show-back .face.front { display: none; }

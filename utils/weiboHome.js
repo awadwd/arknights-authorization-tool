@@ -322,6 +322,7 @@ export function normalizeActivities(list) {
       pic: String(it.pic || ""),
       kind: String(it.kind || "activity"),
       top: !!it.top,
+      isNew: !!it.isNew,
       badge: String(it.badge || ""),
       createdAt: Number(it.createdAt) || 0,
     });
