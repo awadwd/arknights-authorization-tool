@@ -117,7 +117,7 @@
             <button class="reset-btn" @click="resetCurrentBox">开新盒</button>
           </view>
           <!-- 当前盒卡面：已抽出灰掉。白名单/音律/特别款无精一精二，只显示干员名 -->
-          <view class="box-card-panel" v-if="boxCardList.length">
+          <view class="box-card-panel" v-if="boxCardList.length && !isResidualBox">
             <view class="box-card-panel-head">
               <text class="box-card-panel-title">本盒卡面</text>
               <view class="box-card-panel-meta cc-line">
@@ -136,6 +136,13 @@
               >
                 <text class="box-card-name">{{ card.label }}</text>
               </view>
+            </view>
+          </view>
+          <!-- 抽残盒：本盒卡面（一览）禁用 -->
+          <view class="box-card-panel is-locked" v-if="isResidualBox">
+            <view class="box-card-panel-head">
+              <text class="box-card-panel-title">本盒卡面 · 抽残盒模式已禁用</text>
+              <text class="locked-tag">随机缺 {{ residualMissing }} 张</text>
             </view>
           </view>
         </view>
@@ -178,6 +185,13 @@
             混池十连
           </button>
         </view>
+        <!-- 抽残盒 / 一键端剩余盒 -->
+        <view class="resid-links" v-if="selectedBox && !isSuperMixPool">
+          <view class="resid-link" :class="{ on: residualPref }" @click="toggleResidualMode">{{ residualPref ? '残盒模式 · 关' : '抽残盒' }}</view>
+          <text class="resid-dot">·</text>
+          <view class="resid-link" :class="{ dim: !canFinishRest }" @click="finishRestBox">一键端剩余盒</view>
+        </view>
+        <text class="resid-hint" v-if="isResidualBox">抽残盒模式：本盒随机缺 {{ residualMissing }} 张，本盒卡面已禁用</text>
 
         <!-- 单抽结果 -->
         <view class="gacha-result" v-if="showResult">
@@ -642,6 +656,29 @@
         <button class="ten-modal-confirm" @click="closeTenModal">确 定</button>
       </view>
     </view>
+    <!-- 一键端剩余盒：按随机抽出顺序列出 -->
+    <view v-if="restOpen" class="gs-rest-mask" @click="restOpen = false">
+      <view class="gs-rest-card" @click.stop>
+        <view class="gs-rest-head">
+          <text class="gs-rest-title">一键端盒 · 共 {{ restResult.length }} 张</text>
+          <text class="gs-rest-sub">按随机抽出顺序列出</text>
+          <text class="gs-rest-close" @click="restOpen = false">✕</text>
+        </view>
+        <scroll-view class="gs-rest-list" scroll-y>
+          <view v-for="(r, i) in restResult" :key="i" class="gs-rest-row">
+            <text class="gs-rest-no">{{ i + 1 }}</text>
+            <image v-if="r.avatar" class="gs-rest-thumb" :src="r.avatar" mode="aspectFill" />
+            <view class="gs-rest-mid">
+              <text class="gs-rest-name">{{ r.name }}</text>
+              <text class="gs-rest-meta">{{ r.eliteText }}<text v-if="r.boxId"> · {{ r.boxId }}</text></text>
+            </view>
+            <text class="gs-rest-price">{{ r.price ? '¥' + r.price : '—' }}</text>
+          </view>
+        </scroll-view>
+        <view class="gs-rest-btn" @click="restOpen = false"><text>知道了</text></view>
+      </view>
+    </view>
+
     <ak-music-bar />
   </view>
 </template>
@@ -691,6 +728,10 @@ export default {
       boxStartMarkers: {},
       boxEndMarkers: {},
       isSuperMixPool: false,
+      residualPref: false,   // 抽残盒：开盒随机缺 6-9 张，且「本盒卡面」一览禁用
+      residualMissing: 0,    // 当前盒缺了几张（>0 即残盒）
+      restOpen: false,       // 一键端剩余盒结果弹窗
+      restResult: [],        // [{ name, eliteText, avatar, price, boxId }]
       superMixAllCards: [],
       superMixTotalCards: 0,
       superMixFilters: {
@@ -777,6 +818,10 @@ export default {
   computed: {
     remainingCount() { return this.currentBoxPool.length - this.currentIndex; },
     totalCount() { return this.currentBoxPool.length; },
+    isResidualBox() { return this.residualMissing > 0; },
+    canFinishRest() {
+      return !this.isSuperMixPool && !!this.selectedBox && this.currentIndex >= 1 && this.remainingCount > 0;
+    },
     pnlLastChangeNet() {
       if (!this.pnlLastChange) return 0;
       return (this.pnlLastChange.gain || 0) - (this.pnlLastChange.cost || 0);
@@ -922,6 +967,7 @@ export default {
     markDailyTask('gacha_try');
     // 加载主题设置
     this.loadThemeSetting();
+    try { this.residualPref = uni.getStorageSync('gacha_residual_pref') === '1'; } catch (e) {}
 
     uni.setNavigationBarTitle({ title: '通行证模拟抽卡工具' });
     this.loadLocalData();
@@ -1398,9 +1444,52 @@ export default {
       this.loadBoxProgress();
     },
 
+    // 切换残盒开关：开着时每次开盒都随机缺 6-9 张，可随机切到下一盒
+    toggleResidualMode() {
+      if (!this.selectedBox) return;
+      this.residualPref = !this.residualPref;
+      try { uni.setStorageSync('gacha_residual_pref', this.residualPref ? '1' : ''); } catch (e) {}
+      this.markBoxEnd();
+      this.initializeBox();
+      this.saveBoxProgress();
+      this.showResult = false;
+      this.markBoxStart();
+      uni.showToast({
+        title: this.residualPref ? ('残盒模式 · 随机缺 ' + this.residualMissing + ' 张') : '已切回完整盒',
+        icon: 'none',
+        duration: 2200
+      });
+    },
+
+    // 残盒模式下切到随机下一盒
+    nextResidualBox() {
+      const list = (this.filteredBoxes && this.filteredBoxes.length) ? this.filteredBoxes : this.availableBoxes;
+      if (!list || !list.length) return null;
+      let pool = list.filter(b => !this.selectedBox || b.Box_id !== this.selectedBox.Box_id);
+      if (!pool.length) pool = list;
+      const b = pool[Math.floor(Math.random() * pool.length)];
+      const idx = list.findIndex(x => x.Box_id === b.Box_id);
+      if (idx >= 0) {
+        this.selectedBoxIndex = idx;
+        this.selectedBox = list[idx];
+      }
+      return b;
+    },
+
     // 重置当前盒
     resetCurrentBox() {
       if (!this.selectedBox) return;
+      if (this.residualPref) {
+        // 残盒模式：随机切到下一盒（换一盒残盒）
+        this.markBoxEnd();
+        this.nextResidualBox();
+        this.initializeBox();
+        this.saveBoxProgress();
+        this.showResult = false;
+        this.markBoxStart();
+        uni.showToast({ title: '已切到随机下一盒 · 缺 ' + this.residualMissing + ' 张', icon: 'none', duration: 2200 });
+        return;
+      }
       uni.showModal({
         title: '确认开新盒吗',
         content: '确定开启当前盒新盒吗？',
@@ -1429,9 +1518,21 @@ export default {
     initializeBox() {
       if (!this.selectedBox) return;
       const allCards = this.generateAllCards();
-      this.currentBoxPool = this.shuffleArray([...allCards]);
+      let pool = this.shuffleArray([...allCards]);
+      let missing = 0;
+      if (this.residualPref) {
+        // 抽残盒：随机去掉 6-9 张（至少留 1 张）
+        const maxMiss = Math.max(0, pool.length - 1);
+        missing = Math.min(maxMiss, 6 + Math.floor(Math.random() * 4));
+        if (missing > 0) {
+          const dropIdx = new Set(this.shuffleArray(pool.map((_, i) => i)).slice(0, missing));
+          pool = pool.filter((_, i) => !dropIdx.has(i));
+        }
+      }
+      this.currentBoxPool = pool;
       this.currentIndex = 0;
       this.drawnCards = [];
+      this.residualMissing = missing;
     },
 
     generateAllCards() {
@@ -1477,6 +1578,7 @@ export default {
         this.currentBoxPool = progress.currentBoxPool;
         this.currentIndex = progress.currentIndex;
         this.drawnCards = progress.drawnCards || [];
+        this.residualMissing = Number(progress.missing) || 0;
       } else {
         this.initializeBox();
         this.markBoxStart();
@@ -1489,7 +1591,13 @@ export default {
       if (!this.selectedBox) return;
       const boxId = this.selectedBox.Box_id;
       const progressKey = `gacha_progress_${boxId}`;
-      const progress = { currentBoxPool: this.currentBoxPool, currentIndex: this.currentIndex, drawnCards: this.drawnCards };
+      const progress = {
+        currentBoxPool: this.currentBoxPool,
+        currentIndex: this.currentIndex,
+        drawnCards: this.drawnCards,
+        residual: this.residualMissing > 0,
+        missing: this.residualMissing
+      };
       uni.setStorageSync(progressKey, progress);
     },
 
@@ -1649,7 +1757,7 @@ export default {
       }
     },
 
-    addToHistory(result, isFirstInBox = false, isLastInBox = false, isSuperMixPool = false) {
+    addToHistory(result, isFirstInBox = false, isLastInBox = false, isSuperMixPool = false, skipSync = false) {
       const record = {
         character: result,
         boxId: isSuperMixPool ? '超级大混池' : this.selectedBox.Box_id,
@@ -1661,8 +1769,51 @@ export default {
       this.gachaHistory.unshift(record);
       if (this.gachaHistory.length > 100) this.gachaHistory = this.gachaHistory.slice(0, 100);
       this.saveGachaHistory();
-      // 已登录微信则同步到账号（未登录时为空操作）
-      pushGachaToAccount('ak', this.gachaHistory);
+      // 已登录微信则同步到账号（未登录时为空操作）；一键端盒时批量写完只同步一次
+      if (!skipSync) pushGachaToAccount('ak', this.gachaHistory);
+    },
+
+    // 一键端剩余盒：条件 = 当前盒至少已抽出一抽；随机顺序取出剩余全部卡并按顺序列出
+    finishRestBox() {
+      if (this.isSuperMixPool || !this.selectedBox) return;
+      if (this.currentIndex < 1) {
+        uni.showToast({ title: '至少先抽出一抽才能一键端盒', icon: 'none', duration: 1800 });
+        return;
+      }
+      if (this.remainingCount <= 0) {
+        uni.showToast({ title: '这盒已经抽空了', icon: 'none' });
+        return;
+      }
+      const rest = this.currentBoxPool.slice(this.currentIndex);
+      const ordered = this.shuffleArray(rest);
+      const total = ordered.length;
+      for (let i = 0; i < total; i++) {
+        const result = ordered[i];
+        const hasPrice = !!(result && result.price > 0);
+        const pnlCost = hasPrice ? 25 : 0;
+        const pnlGain = hasPrice ? this.money(result.price) : 0;
+        this.drawnCards.push(result);
+        this.currentIndex = this.currentIndex + 1;
+        this.addToHistory(result, false, i === total - 1, false, true);
+        this.pnlBalance = this.money(this.pnlBalance - pnlCost + pnlGain);
+        this.pnlToday = this.money(this.pnlToday + pnlGain - pnlCost);
+        this.pnlDrawCount++;
+        this.pnlLastChange = { cost: pnlCost, gain: pnlGain };
+        this.addPnlTotal(pnlCost, pnlGain, hasPrice ? 1 : 0);
+      }
+      this.currentIndex = this.currentBoxPool.length;
+      this.saveBoxProgress();
+      this.markBoxEnd();
+      this.savePnl();
+      try { pushGachaToAccount('ak', this.gachaHistory); } catch (e) {}
+      this.restResult = ordered.map((c) => ({
+        name: c.name,
+        eliteText: Number(c.eliteLevel) === 2 ? '精二' : '精一',
+        avatar: c.avatar || '',
+        price: c.price || 0,
+        boxId: this.selectedBox ? this.selectedBox.Box_id : ''
+      }));
+      this.restOpen = true;
     },
 
     getEliteText(eliteLevel) { return eliteLevel === 1 ? '精一' : '精二'; },
@@ -4238,5 +4389,89 @@ export default {
   font-size: 22rpx;
   line-height: 1.6;
   color: #B8860B;
+}
+
+/* ===== 2026-12-28 抽残盒 / 一键端剩余盒 ===== */
+.box-card-panel.is-locked {
+  border-style: dashed;
+  opacity: .9;
+}
+.box-card-panel.is-locked .box-card-panel-title { color: #ff7a45; }
+.locked-tag {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #ff7a45;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 122, 69, .14);
+}
+.resid-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  margin: 6rpx 0 14rpx;
+}
+.resid-link {
+  font-size: 24rpx;
+  line-height: 1.4;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  color: #4a5568;
+  background: rgba(64, 158, 255, .10);
+}
+.resid-link.on { color: #b45309; background: rgba(245, 158, 11, .20); font-weight: 700; }
+.resid-link.dim { opacity: .42; }
+.resid-dot { color: #9aa3b2; font-size: 22rpx; }
+.resid-hint {
+  display: block;
+  text-align: center;
+  font-size: 21rpx;
+  color: #ff7a45;
+  margin-bottom: 10rpx;
+}
+.gs-rest-mask {
+  position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 9999;
+  background: rgba(0, 0, 0, .64);
+  display: flex; align-items: center; justify-content: center;
+  padding: 48rpx 32rpx;
+  box-sizing: border-box;
+}
+.gs-rest-card {
+  width: 100%; max-width: 640rpx; max-height: 78vh;
+  display: flex; flex-direction: column;
+  background: #16181d; color: #eef0f4;
+  border: 1rpx solid rgba(255, 255, 255, .14);
+  border-radius: 28rpx; overflow: hidden;
+  box-shadow: 0 24rpx 60rpx rgba(0, 0, 0, .55);
+}
+.gs-rest-head {
+  position: relative;
+  padding: 28rpx 32rpx 18rpx;
+  border-bottom: 1rpx solid rgba(255, 255, 255, .08);
+}
+.gs-rest-title { display: block; font-size: 32rpx; font-weight: 800; color: #fff; }
+.gs-rest-sub { display: block; margin-top: 6rpx; font-size: 22rpx; color: #9aa3b2; }
+.gs-rest-close { position: absolute; right: 24rpx; top: 22rpx; padding: 8rpx 12rpx; font-size: 30rpx; color: #9aa3b2; }
+.gs-rest-list { flex: 1; max-height: 52vh; padding: 8rpx 28rpx; box-sizing: border-box; }
+.gs-rest-row {
+  display: flex; align-items: center;
+  gap: 18rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid rgba(255, 255, 255, .06);
+}
+.gs-rest-no { width: 44rpx; flex: 0 0 44rpx; font-size: 24rpx; font-weight: 700; color: #ffd95a; text-align: center; }
+.gs-rest-thumb { width: 68rpx; height: 68rpx; flex: 0 0 68rpx; border-radius: 50%; background: #23262d; }
+.gs-rest-mid { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.gs-rest-name { font-size: 28rpx; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-rest-meta { margin-top: 4rpx; font-size: 22rpx; color: #9aa3b2; }
+.gs-rest-price { font-size: 24rpx; color: #c9cfda; flex: 0 0 auto; }
+.gs-rest-btn {
+  padding: 24rpx 32rpx 26rpx;
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1a1408;
+  background: #f5c451;
 }
 </style>

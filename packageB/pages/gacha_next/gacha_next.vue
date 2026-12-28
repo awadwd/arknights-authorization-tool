@@ -100,7 +100,7 @@
       <view class="draw-area" v-if="!unsupported">
         <view class="pool-stat">
           <text class="pool-stat-main">{{ isGift ? giftPool.length : remain }}<i>/</i>{{ isGift ? giftPool.length : total }}</text>
-          <text class="pool-stat-label">{{ isGift ? '这一盒全部卡面 · 可直接观赏' : '本盒剩余 / 共 ' + total + ' 包' }}</text>
+          <text class="pool-stat-label">{{ isGift ? '这一盒全部卡面 · 可直接观赏' : (residualMode ? '残盒 · 少 ' + residualMissing + ' 张 · 剩 ' + remain + '/' + total + ' 包' : '本盒剩余 / 共 ' + total + ' 包') }}</text>
         </view>
         <view class="btn-draw" @click="isGift ? openGiftView() : draw()">
           <text class="btn-draw-main">{{ isGift ? '开 始 观 赏' : (remain > 0 ? '进 盒 挑 一 包' : '这 盒 空 了') }}</text>
@@ -112,6 +112,11 @@
           <view class="link-btn" @click="resetBox">开新盒</view>
           <text class="dot">·</text>
           <view class="link-btn" @click="pickType('mix')">超级大混池</view>
+        </view>
+        <view class="draw-links draw-links-extra" v-if="!isGift && !unsupported">
+          <view class="link-btn" :class="{ 'is-on': residualPref }" @click="toggleResidualMode">{{ residualPref ? '残盒模式 · 关' : '抽残盒' }}</view>
+          <text class="dot">·</text>
+          <view class="link-btn" :class="{ 'is-dim': !canFinishRest }" @click="finishRestBox">一键端剩余盒</view>
         </view>
       </view>
 
@@ -139,7 +144,7 @@
               :key="'gf' + i"
               class="gf-cell"
               :class="{ 'gf-e2': g.elite === 2 }"
-              @click="giftIdx = i"
+              @click="pickGift(i)"
             >
               <image class="gf-img" :src="g.art" mode="aspectFill" />
               <view class="gf-slug" :style="giftCellSlug(g)"></view>
@@ -155,17 +160,35 @@
         <view v-if="giftCard" class="cv-mask">
           <view class="cv-backdrop" @click="giftIdx = -1"></view>
           <view class="cv-stage">
-            <view class="cv-card">
+            <view class="cv-card" :class="{ 'show-back': giftBack }" @click.stop="giftBack = !giftBack">
               <view class="cw-card">
-                <view class="face back">
-                  <view class="fb-grid"></view>
-                  <text class="fb-mark">RHODES ISLAND</text>
-                  <text class="fb-mark2">ARKNIGHTS</text>
-                  <view class="fb-code" :style="barcodeStyleFor(giftCard.code)"></view>
-                  <text class="fb-foot">PASSPORT · AUTHENTICATED</text>
-                  <view class="f-sleeve"></view>
+<view class="face gb" :class="{ e2: giftCard.elite === 2 }">
+                  <view class="gb-bg" :style="giftBackFace.bg"></view>
+                  <image v-if="giftBackFace.art" class="gb-art" :src="giftBackFace.art" mode="aspectFill" />
+                  <view class="gb-fade" :style="giftBackFace.fade"></view>
+                  <image v-if="giftBackFace.crest" class="gb-crest" :src="giftBackFace.crest" mode="aspectFit" />
+                  <view class="gb-spine">
+                    <view class="gb-spine-code" :style="giftBackFace.barcodeDark"></view>
+                    <text class="gb-spine-t">RHODES ISLAND INC.</text>
+                  </view>
+                  <view class="gb-corner" :style="giftBackFace.corner"></view>
+                  <view class="gb-strip" :style="giftBackFace.strip"></view>
+                  <image v-if="giftBackFace.classSrc" class="gb-class" :src="giftBackFace.classSrc" mode="aspectFit" />
+                  <view class="gb-info">
+                    <text class="gb-name">{{ giftBackFace.name }}</text>
+                    <text class="gb-sub">{{ giftBackFace.codeText }}</text>
+                    <view class="gb-row">
+                      <text class="gb-tag">STAFF</text>
+                      <text class="gb-role">{{ giftBackFace.roleEn }}</text>
+                    </view>
+                    <text class="gb-fac">{{ giftBackFace.faction }}</text>
+                  </view>
+                  <text class="gb-foot1">— ARKNIGHTS —</text>
+                  <text class="gb-foot2">Operator of Rhodes Islan · ©HYPERGRYPH</text>
+                  <text class="gb-logo">明日方舟</text>
                 </view>
-                  <view class="face front" :class="{ e2: giftCard.elite === 2 }">
+
+                <view class="face front" :class="{ e2: giftCard.elite === 2 }">
                     <view class="f-art">
                       <image v-if="giftCard.art" class="f-art-img" :src="giftCard.art" mode="aspectFill" />
                     </view>
@@ -238,12 +261,12 @@
 
       <!-- 盒内一览：固定位置（按盒内干员顺序，不按洗牌顺序），翻面完成后把抽走的划线置灰；可折叠 -->
       <view class="slot-table" :class="{ folded: !slotTableOpen }" :style="{ top: (sbh + 52) + 'px' }">
-        <view class="st-head" @click.stop="slotTableOpen = !slotTableOpen">
+        <view class="st-head" :class="{ 'is-locked': residualMode }" @click.stop="toggleSlotTable">
           <text class="st-title">本盒一览</text>
           <text class="st-count">{{ takenCount }}/{{ total }}</text>
-          <text class="st-toggle">{{ slotTableOpen ? '收起 ▲' : '展开 ▼' }}</text>
+          <text class="st-toggle">{{ residualMode ? '残盒禁用' : (slotTableOpen ? '收起 ▲' : '展开 ▼') }}</text>
         </view>
-        <view class="st-grid" v-if="slotTableOpen">
+        <view class="st-grid" v-if="slotTableOpen && !residualMode">
           <view class="st-row" v-for="(row, ri) in slotTableRows" :key="'sr' + ri">
             <view
               class="st-cell"
@@ -258,6 +281,7 @@
             </view>
           </view>
         </view>
+        <view class="st-off" v-if="residualMode">抽残盒 · 本盒一览已禁用</view>
       </view>
 
       <view class="deck">
@@ -372,17 +396,33 @@
           <view class="cw-card">
 
             <!-- 卡背：抽出来的第一眼是这个面，不带任何干员信息 -->
-            <view class="face back">
-              <view class="fb-grid"></view>
-              <text class="fb-mark">RHODES ISLAND</text>
-              <text class="fb-mark2">ARKNIGHTS</text>
-              <view class="fb-code" :style="barcodeStyle"></view>
-              <text class="fb-foot">PASSPORT · AUTHENTICATED</text>
-              <view class="f-sleeve"></view>
+<view class="face gb" :class="{ e2: card.elite === 2 }">
+              <view class="gb-bg" :style="stageBack.bg"></view>
+              <image v-if="stageBack.art" class="gb-art" :src="stageBack.art" mode="aspectFill" />
+              <view class="gb-fade" :style="stageBack.fade"></view>
+              <image v-if="stageBack.crest" class="gb-crest" :src="stageBack.crest" mode="aspectFit" />
+              <view class="gb-spine">
+                <view class="gb-spine-code" :style="stageBack.barcodeDark"></view>
+                <text class="gb-spine-t">RHODES ISLAND INC.</text>
+              </view>
+              <view class="gb-corner" :style="stageBack.corner"></view>
+              <view class="gb-strip" :style="stageBack.strip"></view>
+              <image v-if="stageBack.classSrc" class="gb-class" :src="stageBack.classSrc" mode="aspectFit" />
+              <view class="gb-info">
+                <text class="gb-name">{{ stageBack.name }}</text>
+                <text class="gb-sub">{{ stageBack.codeText }}</text>
+                <view class="gb-row">
+                  <text class="gb-tag">STAFF</text>
+                  <text class="gb-role">{{ stageBack.roleEn }}</text>
+                </view>
+                <text class="gb-fac">{{ stageBack.faction }}</text>
+              </view>
+              <text class="gb-foot1">— ARKNIGHTS —</text>
+              <text class="gb-foot2">Operator of Rhodes Islan · ©HYPERGRYPH</text>
+              <text class="gb-logo">明日方舟</text>
             </view>
 
-            <!-- 正面：官方版式 —— 英文名、阵营色块 / 彩窗、条码、职业图标 -->
-              <view class="face front" :class="{ e2: card.elite === 2 }">
+            <view class="face front" :class="{ e2: card.elite === 2 }">
                 <view class="f-art">
                   <image v-if="card.art" class="f-art-img" :src="card.art" mode="aspectFill" />
                 </view>
@@ -436,6 +476,7 @@
           <text class="rs-note">参考市价</text>
         </view>
         <view class="rs-actions">
+          <view class="btn-ghost" v-if="canFinishRest" @click="finishRestBox">一键端剩余盒</view>
           <view class="btn-ghost" @click="closeStage">收 下</view>
           <view class="btn-solid" v-if="remain > 0" @click="again">再 抽 一 包</view>
           <view class="btn-solid" v-else @click="finishBox">换 新 盒</view>
@@ -495,19 +536,36 @@
     <view v-if="viewCard" class="cv-mask">
       <view class="cv-backdrop" @click="closeCard"></view>
       <view class="cv-stage">
-        <view class="cv-card">
+        <view class="cv-card" :class="{ 'show-back': viewBack }" @click.stop="viewBack = !viewBack">
           <view class="cw-card">
 
-            <view class="face back">
-              <view class="fb-grid"></view>
-              <text class="fb-mark">RHODES ISLAND</text>
-              <text class="fb-mark2">ARKNIGHTS</text>
-              <view class="fb-code" :style="barcodeStyleFor(viewCard.code)"></view>
-              <text class="fb-foot">PASSPORT · AUTHENTICATED</text>
-              <view class="f-sleeve"></view>
+<view class="face gb" :class="{ e2: viewCard.elite === 2 }">
+              <view class="gb-bg" :style="viewBackFace.bg"></view>
+              <image v-if="viewBackFace.art" class="gb-art" :src="viewBackFace.art" mode="aspectFill" />
+              <view class="gb-fade" :style="viewBackFace.fade"></view>
+              <image v-if="viewBackFace.crest" class="gb-crest" :src="viewBackFace.crest" mode="aspectFit" />
+              <view class="gb-spine">
+                <view class="gb-spine-code" :style="viewBackFace.barcodeDark"></view>
+                <text class="gb-spine-t">RHODES ISLAND INC.</text>
+              </view>
+              <view class="gb-corner" :style="viewBackFace.corner"></view>
+              <view class="gb-strip" :style="viewBackFace.strip"></view>
+              <image v-if="viewBackFace.classSrc" class="gb-class" :src="viewBackFace.classSrc" mode="aspectFit" />
+              <view class="gb-info">
+                <text class="gb-name">{{ viewBackFace.name }}</text>
+                <text class="gb-sub">{{ viewBackFace.codeText }}</text>
+                <view class="gb-row">
+                  <text class="gb-tag">STAFF</text>
+                  <text class="gb-role">{{ viewBackFace.roleEn }}</text>
+                </view>
+                <text class="gb-fac">{{ viewBackFace.faction }}</text>
+              </view>
+              <text class="gb-foot1">— ARKNIGHTS —</text>
+              <text class="gb-foot2">Operator of Rhodes Islan · ©HYPERGRYPH</text>
+              <text class="gb-logo">明日方舟</text>
             </view>
 
-              <view class="face front" :class="{ e2: viewCard.elite === 2 }">
+            <view class="face front" :class="{ e2: viewCard.elite === 2 }">
                 <view class="f-art">
                   <image v-if="viewCard.art" class="f-art-img" :src="viewCard.art" mode="aspectFill" />
                 </view>
@@ -594,6 +652,29 @@
         >›</view>
       </view>
       <text class="cv-close" @click="closeCard">✕</text>
+    </view>
+
+    <!-- ==================== 一键端剩余盒：按随机抽出顺序列出 ==================== -->
+    <view v-if="restOpen" class="gn-rest-mask" @click="restOpen = false">
+      <view class="gn-rest-card" @click.stop>
+        <view class="gn-rest-head">
+          <text class="gn-rest-title">一键端盒 · 共 {{ restResult.length }} 张</text>
+          <text class="gn-rest-sub">按随机抽出顺序列出</text>
+          <text class="gn-rest-close" @click="restOpen = false">✕</text>
+        </view>
+        <scroll-view class="gn-rest-list" scroll-y>
+          <view v-for="(r, i) in restResult" :key="i" class="gn-rest-row">
+            <text class="gn-rest-no">{{ i + 1 }}</text>
+            <image v-if="r.art" class="gn-rest-thumb" :src="r.art" mode="aspectFill" />
+            <view class="gn-rest-mid">
+              <text class="gn-rest-name">{{ r.name }}</text>
+              <text class="gn-rest-meta">{{ r.elite === 2 ? '精二' : '精一' }} · {{ r.code }}</text>
+            </view>
+            <text class="gn-rest-price">{{ r.price ? '¥' + r.price : '—' }}</text>
+          </view>
+        </scroll-view>
+        <view class="gn-rest-btn" @click="restOpen = false"><text>知道了</text></view>
+      </view>
     </view>
 
     <ak-music-bar />
@@ -746,6 +827,12 @@ export default {
       slotKey: '',          // 这份盒内打乱结果存在哪个 storage key
       pickedSlot: -1,
       slotTableOpen: true,  // 舞台右上角「本盒一览」是否展开
+      residualPref: false,  // 抽残盒：开出的盒随机缺 6-9 张，且本盒一览禁用
+      showBack: false,      // 舞台卡片：翻开后是否显示通行证背面
+      viewBack: false,      // 回看弹层：是否翻到背面
+      giftBack: false,      // 单领观赏：是否翻到背面
+      restOpen: false,      // 一键端盒结果弹窗
+      restResult: [],       // [{ name, elite, code, art, price }] 按随机抽出顺序
       boxLeftMap: {},       // 每个盒号还剩几抽（抽空一盒就少一盒）
 
       card: { name: '', elite: 1, art: '', code: '', boxId: '', price: null, nameEn: '', style: null },
@@ -979,9 +1066,21 @@ export default {
     remainLabel() {
       return this.remain + ' 抽';
     },
+    residualMode() {
+      const st = this.slotState;
+      return !!(st && st.residual);
+    },
+    residualMissing() {
+      const st = this.slotState;
+      return st && st.residual ? (Number(st.missing) || 0) : 0;
+    },
+    canFinishRest() {
+      return this.selType !== 'gift' && this.takenCount >= 1 && this.remain > 0;
+    },
     hudText() {
-      if (this.selType === 'mix') return '超级混池 · 共 ' + this.poolLen + ' 抽';
-      return '#' + this.boxNo + ' · 共 ' + this.poolLen + ' 抽';
+      const tag = this.residualMode ? ' · 残盒' : '';
+      if (this.selType === 'mix') return '超级混池 · 共 ' + this.poolLen + ' 抽' + tag;
+      return '#' + this.boxNo + ' · 共 ' + this.poolLen + ' 抽' + tag;
     },
     filteredBoxes() {
       const k = this.kw.trim();
@@ -1019,7 +1118,8 @@ export default {
       return {
         in: this.cardIn,
         front: this.cardOut,
-        reveal: this.flipped
+        reveal: this.flipped,
+        'show-back': this.showBack
       };
     },
     cardStyle() {
@@ -1031,6 +1131,9 @@ export default {
     stageFace() { return this.faceOf(this.card); },
     viewFace() { return this.faceOf(this.viewCard); },
     giftFace() { return this.faceOf(this.giftCard); },
+    stageBack() { return this.backOf(this.card); },
+    viewBackFace() { return this.backOf(this.viewCard); },
+    giftBackFace() { return this.backOf(this.giftCard); },
     e2Count() {
       return this.hist.filter(h => h.elite === 2).length;
     },
@@ -1147,6 +1250,7 @@ export default {
       if (Array.isArray(h)) this.hist = h;
       const sel = uni.getStorageSync(STORE_SEL);
       if (sel && sel.boxId) { this.selBoxId = sel.boxId; this.selType = sel.type || 'normal'; }
+      this.residualPref = uni.getStorageSync('gn2_residual_pref') === '1';
     } catch (e) {}
     // 已登录微信则与账号里的抽卡记录合并（预览模式只画卡面，不碰历史）
     if (String(opt.preview || '') !== '1') this.pullAccountHistory();
@@ -1328,6 +1432,42 @@ export default {
       };
     },
 
+    /* 通行证「背面」：精一 = 上半镜像立绘 + 下半角色名纯色区域（全部填充主题色）；
+       精二 = 整张镜像立绘融合主题色。参考 akmt-vector-studio 的背面素材。 */
+    backOf(card) {
+      const f = this.faceOf(card || {});
+      const s = (card && card.style) || {};
+      const color = s.color || '#2a2f38';
+      const win = Array.isArray(s.window) && s.window.length >= 2 ? s.window : [color, color];
+      const w1 = win[0] || color;
+      const w2 = win[1] || w1;
+      const w3 = win[Math.min(2, win.length - 1)] || w2;
+      const e2 = !!card && card.elite === 2;
+      const role = String(f.role || 'GUARD / RHODES ISLAND');
+      const cls = role.split('/')[0].trim() || 'GUARD';
+      const fac = role.split('/').slice(1).join('/').trim() || 'RHODES ISLAND';
+      const code = (card && card.code) || 'RHODES';
+      return {
+        e2,
+        bg: { backgroundColor: color },
+        art: (card && card.art) || '',
+        fade: {
+          backgroundImage: e2
+            ? 'linear-gradient(180deg, rgba(0,0,0,0) 48%, rgba(0,0,0,.55) 100%)'
+            : 'linear-gradient(180deg, rgba(0,0,0,0) 32%, ' + color + ' 56%, ' + color + ' 100%)'
+        },
+        corner: { backgroundImage: 'linear-gradient(135deg, ' + w1 + ' 0 34%, ' + w2 + ' 34% 67%, ' + w3 + ' 67% 100%)' },
+        strip: { backgroundImage: 'linear-gradient(180deg, ' + w1 + ' 0%, ' + w2 + ' 50%, ' + w3 + ' 100%)' },
+        name: f.name || 'RHODES ISLAND',
+        codeText: f.codeText || '',
+        roleEn: cls + ' / ELITE OPERATORS',
+        faction: fac,
+        classSrc: f.classSrc,
+        crest: f.crest,
+        barcodeDark: this.code39Style(code, 180, 'rgba(20,22,26,.86)')
+      };
+    },
+
     /* ---------- 数据 ---------- */
     loadData(quiet) {
       let raw = null;
@@ -1464,15 +1604,24 @@ export default {
       }
 
       // 新盒 / 老格式存档（按角色排，会出同盒重复卡面）→ 按「款」重铺
-      const order = this.buildOrder(box);
+      let order = this.buildOrder(box);
       const drawn = shapeOk ? st.taken.filter(Boolean).length : 0;
+      // 抽残盒：新开的盒随机缺 6-9 张
+      let residual = false;
+      let missing = 0;
+      if (this.residualPref) {
+        const r = this.applyResidual(order);
+        order = r.order;
+        missing = r.missing;
+        residual = true;
+      }
       const taken = new Array(order.length).fill(false);
       // 已经抽走的抽数原样保留：前 drawn 格置空（不再显示、不再出卡）
       for (let i = 0; i < drawn && i < order.length; i++) {
         taken[i] = true;
         order[i] = { c: -1, e: 0 };
       }
-      st = { order, taken, opened: shapeOk ? !!st.opened : false, seq: key, v: SLOT_VER };
+      st = { order, taken, opened: shapeOk ? !!st.opened : false, seq: key, v: SLOT_VER, residual, missing };
       try { uni.setStorageSync(key, st); } catch (e) {}
       this.slotKey = key;
       this.slotState = st;
@@ -1531,12 +1680,69 @@ export default {
       if (!key) return;
       try {
         uni.setStorageSync(key, {
-          order: st.order.slice(), taken: st.taken.slice(), opened: !!st.opened, seq: key, v: SLOT_VER
+          order: st.order.slice(), taken: st.taken.slice(), opened: !!st.opened, seq: key, v: SLOT_VER,
+          residual: !!st.residual, missing: Number(st.missing) || 0
         });
       } catch (e) {}
     },
 
+    /* 残盒：从完整牌序里随机去掉 6-9 张（至少留 1 张） */
+    applyResidual(order) {
+      const full = Array.isArray(order) ? order : [];
+      const maxMiss = Math.max(0, full.length - 1);
+      const miss = Math.min(maxMiss, 6 + Math.floor(Math.random() * 4));
+      if (miss <= 0) return { order: full, missing: 0 };
+      const idx = shuffle(full.map((_, i) => i)).slice(0, miss);
+      const drop = {};
+      idx.forEach((i) => { drop[i] = true; });
+      return { order: full.filter((_, i) => !drop[i]), missing: miss };
+    },
+
+    /* 开一盒残盒：切到随机下一盒（排除当前盒），随机缺 6-9 张，并禁用本盒一览 */
+    startResidualBox(excludeId) {
+      const list = this.poolBoxes;
+      if (!list.length) return;
+      let pool = list.filter((b) => b.id !== excludeId);
+      if (!pool.length) pool = list;
+      const b = pool[Math.floor(Math.random() * pool.length)];
+      this.selBoxId = b.id;
+      try { uni.removeStorageSync(STORE_SLOT + b.id); } catch (e) {}
+      try { uni.removeStorageSync(STORE_DECK + b.id); } catch (e) {}
+      this.saveSel();
+      this.slotState = null;
+      this.slotTableOpen = false;
+      this.syncDeck();
+      this.refreshLeft();
+      const miss = this.residualMissing;
+      uni.showToast({ title: '残盒 #' + b.id + ' · 随机缺 ' + miss + ' 张', icon: 'none', duration: 1800 });
+    },
+
+    toggleResidualMode() {
+      this.residualPref = !this.residualPref;
+      try { uni.setStorageSync('gn2_residual_pref', this.residualPref ? '1' : ''); } catch (e) {}
+      if (this.residualPref) {
+        this.startResidualBox(this.curBox ? this.curBox.id : '');
+      } else {
+        this.slotTableOpen = true;
+        this.resetBox();
+      }
+    },
+
+    toggleSlotTable() {
+      if (this.residualMode) {
+        this.slotTableOpen = false;
+        uni.showToast({ title: '抽残盒模式不可查看本盒一览', icon: 'none' });
+        return;
+      }
+      this.slotTableOpen = !this.slotTableOpen;
+    },
+
     resetBox() {
+      // 残盒模式：「开新盒 / 换新盒」= 切到随机的下一盒残盒
+      if (this.residualPref && this.selType !== 'gift') {
+        this.startResidualBox(this.curBox ? this.curBox.id : '');
+        return;
+      }
       const box = this.curBox;
       if (box) {
         try { uni.removeStorageSync(STORE_SLOT + box.id); } catch (e) {}
@@ -1635,6 +1841,7 @@ export default {
       this.pull = 0;
       this.ty = 0;
       this.pickedSlot = -1;
+      this.showBack = false;
       this.hint = opened ? ('还剩 ' + this.remain + ' 抽 · 点一格') : '横向撕开盒顶封条';
     },
 
@@ -1708,7 +1915,10 @@ export default {
       // 关闭时 rollbackPendingSlot() 会把这一格还回盒里，可再次抽。
       const taken = st.taken.slice();
       taken[i] = true;
-      this.slotState = { order: st.order.slice(), taken, opened: true };
+      this.slotState = {
+        order: st.order.slice(), taken, opened: true,
+        residual: !!st.residual, missing: Number(st.missing) || 0
+      };
       this.pickedSlot = i;
       this.phase = 'picking';
       this.hint = '';
@@ -1846,26 +2056,93 @@ export default {
         this.refreshLeft();
         return;
       }
-      if (this.phase === 'flipped') this.again();
+      // 翻开后再点卡：在正面 / 背面之间来回翻（再抽一包走下面的按钮）
+      if (this.phase === 'flipped') {
+        this.showBack = !this.showBack;
+        sfx.play('pick');
+      }
     },
 
-    pushHistory() {
+    pushHistory(cardArg, silent) {
+      const c = cardArg || this.card;
       const d = new Date();
       this.hist.unshift({
-        name: this.card.name,
-        elite: this.card.elite,
-        boxId: this.card.boxId,
+        name: c.name,
+        elite: c.elite,
+        boxId: c.boxId,
         time: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'),
         // 记录里能回看卡面：图 / 编码 / 市价都存下来，之后数据换了也不影响旧记录
-        art: this.card.art || '',
-        code: this.card.code || '',
-        price: this.card.price == null ? null : this.card.price,
-        nameEn: this.card.nameEn || ''
+        art: c.art || '',
+        code: c.code || '',
+        price: c.price == null ? null : c.price,
+        nameEn: c.nameEn || ''
       });
       if (this.hist.length > 300) this.hist.length = 300;
       try { uni.setStorageSync(STORE_HIST, this.hist); } catch (e) {}
-      // 已登录微信则同步到账号（未登录时为空操作）
-      pushGachaToAccount('gn', this.hist);
+      // 已登录微信则同步到账号（未登录时为空操作）；一键端盒时批量写完只同步一次
+      if (!silent) pushGachaToAccount('gn', this.hist);
+    },
+
+    /* 一键端剩余盒：随机顺序取出本盒剩余全部卡，并弹窗按抽取顺序列出 */
+    finishRestBox() {
+      if (this.selType === 'gift') return;
+      this.syncSlots();
+      const st = this.slotState;
+      if (!st || !Array.isArray(st.order)) return;
+      if (this.takenCount < 1) {
+        uni.showToast({ title: '至少先抽出一抽才能一键端盒', icon: 'none', duration: 1800 });
+        return;
+      }
+      if (this.remain <= 0) {
+        uni.showToast({ title: '这盒已经抽空了', icon: 'none' });
+        return;
+      }
+      const rest = [];
+      for (let i = 0; i < st.order.length; i++) if (!st.taken[i]) rest.push(i);
+      const orderIdx = shuffle(rest);
+      const taken = st.taken.slice();
+      const results = [];
+      for (let k = 0; k < orderIdx.length; k++) {
+        const i = orderIdx[k];
+        const hit = this.slotChar(i);
+        taken[i] = true;
+        if (!hit) continue;
+        const pair = artMap[hit.char.name] || [];
+        const e1 = pair[0] || '';
+        const e2 = pair[1] || '';
+        const hasE1 = /_1\.png/i.test(e1);
+        const hasE2 = /_2\.png/i.test(e2) && e2 !== e1;
+        let elite;
+        if (hit.e === 1 || hit.e === 2) elite = hit.e;
+        else if (hit.char.noE1) elite = 1;
+        else if (hasE1 && !hasE2) elite = 1;
+        else if (!hasE1 && hasE2) elite = 2;
+        else elite = 1;
+        const art = elite === 2 ? (hasE2 ? e2 : (e1 || hit.char.av || '')) : (hasE1 ? e1 : (e2 || hit.char.av || ''));
+        const code = 'AK' + String(hit.boxId).replace(/\D/g, '').padStart(3, '0') + (elite === 2 ? 'E2' : 'E1');
+        results.push({
+          name: hit.char.name,
+          elite,
+          art,
+          price: elite === 2 ? hit.char.p2 : hit.char.p1,
+          boxId: hit.boxId,
+          nameEn: hit.char.nameEn || '',
+          code,
+          style: styleOf(hit.char.name, art)
+        });
+      }
+      this.slotState = {
+        order: st.order.slice(), taken, opened: true,
+        residual: !!st.residual, missing: Number(st.missing) || 0
+      };
+      this.persistSlots();
+      this.refreshLeft();
+      for (let k = 0; k < results.length; k++) this.pushHistory(results[k], true);
+      try { pushGachaToAccount('gn', this.hist); } catch (e) {}
+      if (this.scene === 'stage') this.closeStage();
+      this.restResult = results.map((c) => ({ name: c.name, elite: c.elite, code: c.code, art: c.art, price: c.price }));
+      this.restOpen = true;
+      sfx.play('pick');
     },
 
     // 登录微信后：把本机抽卡记录与账号记录取并集，本机为空时直接恢复账号里的记录
@@ -1918,7 +2195,9 @@ export default {
       this.slotState = {
         order: st.order.slice(),
         taken,
-        opened: !!st.opened
+        opened: !!st.opened,
+        residual: !!st.residual,
+        missing: Number(st.missing) || 0
       };
       try { this.persistSlots(); } catch (e) {}
       this.pickedSlot = -1;
@@ -1936,6 +2215,7 @@ export default {
       this.pull = 0;
       this.ty = 0;
       this.pickedSlot = -1;
+      this.showBack = false;
       this.hint = '';
       this.flash = false;
     },
@@ -2030,21 +2310,28 @@ export default {
         return;
       }
       this.giftIdx = -1;
+      this.giftBack = false;
       this.scene = 'gift';
       markDailyTask('gacha_try');
     },
 
     closeGift() {
       this.giftIdx = -1;
+      this.giftBack = false;
       this.scene = 'home';
     },
 
+    pickGift(i) {
+      this.giftIdx = i;
+      this.giftBack = false;
+    },
+
     giftPrev() {
-      if (this.giftIdx > 0) this.giftIdx--;
+      if (this.giftIdx > 0) { this.giftIdx--; this.giftBack = false; }
     },
 
     giftNext() {
-      if (this.giftIdx < this.giftPool.length - 1) this.giftIdx++;
+      if (this.giftIdx < this.giftPool.length - 1) { this.giftIdx++; this.giftBack = false; }
     },
 
     /* 网格里每张卡的色块：精一纯色，精二彩窗（只看一眼也要分得出精一精二） */
@@ -2120,6 +2407,7 @@ export default {
     openCard(i) {
       if (i < 0 || i >= this.hist.length) return;
       this.viewIdx = i;
+      this.viewBack = false;
     },
 
     closeCard() {
@@ -2130,6 +2418,7 @@ export default {
         return;
       }
       this.viewIdx = -1;
+      this.viewBack = false;
     },
 
     /* ---------- 单张卡面预览（盒详情 → 通行证卡面） ----------

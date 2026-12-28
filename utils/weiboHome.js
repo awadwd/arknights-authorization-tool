@@ -62,6 +62,7 @@ export function fetchWeiboHome(opts) {
             const data = {
               updatedAt: Number(obj.updatedAt) || 0,
               profile: obj.profile || "https://weibo.com/u/6441489862",
+              activities: normalizeActivities(obj.activities),
               carousel: obj.carousel.filter((it) => it && it.imageUrl).map((it) => ({
                 id: String(it.id || ""),
                 imageUrl: String(it.imageUrl || ""),
@@ -98,6 +99,9 @@ export function fetchWeiboHome(opts) {
                   passBox: firstLink.box,
                   passCategory: firstLink.category,
                   isHomeNotice: !!(p && p.isHomeNotice),
+                  actStart: String((p && p.actStart) || ""),
+                  actEnd: String((p && p.actEnd) || ""),
+                  actLabel: String((p && p.actLabel) || ""),
                 };
               }).filter((p) => p.mid && (p.text || p.pics.length)),
             };
@@ -284,3 +288,102 @@ export default {
   formatWeiboTime,
   countdownOf,
 };
+
+
+// ---------------------------------------------------------------------------
+// 活动时间段（首页信息栏上下滚动公告 / 日历 / 博文详情共用）
+// 服务端 /api/app/home-notice、/api/weibo/home 都下发 activities 数组：
+//   [{ id, source, title, desc, startDate:'YYYY-MM-DD', endDate, startLabel, endLabel,
+//      status:'upcoming'|'ongoing'|'ended', mid, mblogid, link, url, pic }]
+// 天数在客户端按本地自然日现算（跨天/挂后台回来不用等接口刷新）。
+// ---------------------------------------------------------------------------
+const ACT_DAY = 24 * 3600 * 1000;
+
+export function normalizeActivities(list) {
+  const arr = Array.isArray(list) ? list : [];
+  const out = [];
+  arr.forEach((it) => {
+    if (!it || !it.startDate) return;
+    const startDate = String(it.startDate).slice(0, 10);
+    const endDate = String(it.endDate || it.startDate).slice(0, 10);
+    out.push({
+      id: String(it.id || startDate + "|" + endDate + "|" + String(it.title || "")),
+      source: String(it.source || ""),
+      title: String(it.title || "周边上新"),
+      desc: String(it.desc || ""),
+      startDate,
+      endDate,
+      startLabel: String(it.startLabel || ""),
+      endLabel: String(it.endLabel || ""),
+      mid: String(it.mid || ""),
+      mblogid: String(it.mblogid || ""),
+      link: String(it.link || ""),
+      url: String(it.url || ""),
+      pic: String(it.pic || ""),
+    });
+  });
+  return out;
+}
+
+function parseYmd(s) {
+  const m = String(s || "").match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/**
+ * 计算活动在 now 时刻的状态（与服务端 rangeState 同口径，按本地自然日）：
+ *   status upcoming/ongoing/ended；daysToStart / daysSinceStart / daysToEnd / daysSinceEnd；
+ *   visible：结束后超过 7 天不再进信息栏（博文保留）。
+ */
+export function activityStateOf(act, nowMs) {
+  const s = parseYmd(act && act.startDate);
+  if (!s) return null;
+  const e = parseYmd(act && act.endDate) || s;
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const DAY = ACT_DAY;
+  const daysToStart = Math.round((s.getTime() - today.getTime()) / DAY);
+  const daysSinceStart = Math.round((today.getTime() - s.getTime()) / DAY);
+  const daysToEnd = Math.round((e.getTime() - today.getTime()) / DAY);
+  const daysSinceEnd = Math.round((today.getTime() - e.getTime()) / DAY);
+  let status = "ongoing";
+  if (today.getTime() < s.getTime()) status = "upcoming";
+  else if (today.getTime() > e.getTime()) status = "ended";
+  return {
+    status,
+    startedToday: status === "ongoing" && daysSinceStart === 0,
+    endsToday: status === "ongoing" && daysToEnd === 0,
+    daysToStart,
+    daysSinceStart,
+    daysToEnd,
+    daysSinceEnd,
+    visible: status !== "ended" || daysSinceEnd <= 7,
+  };
+}
+
+/** 活动状态 → 展示文案：还有 N 天开始 / 今天开始 / 已开始 N 天 / 距结束 N 天 / 今天结束 / 已结束 N 天 */
+export function activityDeltaText(st) {
+  if (!st) return "";
+  if (st.status === "upcoming") return "还有 " + Math.max(0, st.daysToStart) + " 天开始";
+  if (st.status === "ended") {
+    if (st.daysSinceEnd <= 0) return "今天结束";
+    return "已结束 " + st.daysSinceEnd + " 天";
+  }
+  const left = st.endsToday ? "今天结束" : "距结束 " + Math.max(0, st.daysToEnd) + " 天";
+  if (st.startedToday) return st.endsToday ? "今天开始 · 今天结束" : "今天开始 · " + left;
+  return "已开始 " + Math.max(1, st.daysSinceStart) + " 天 · " + left;
+}
+
+/** 活动日期展示：2026.12.25 - 2027.1.10 */
+export function activityDateText(act) {
+  const s = parseYmd(act && act.startDate);
+  const e = parseYmd(act && act.endDate) || s;
+  if (!s || !e) return "";
+  const f = (d, withYear) => (withYear ? d.getFullYear() + "." : "") + (d.getMonth() + 1) + "." + d.getDate();
+  const crossYear = s.getFullYear() !== e.getFullYear();
+  return f(s, true) + " - " + f(e, crossYear);
+}

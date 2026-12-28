@@ -63,13 +63,13 @@
 				</view>
 
 				<view class="notice-content">
-					<text
+					<view
 						class="notice-text"
 						:class="{ 'text-collapsed': !noticeExpanded && noticeOverflow, 'text-expanded': noticeExpanded }"
-						ref="noticeText" user-select
+						ref="noticeText"
 					>
-						{{ noticeContent }}
-					</text>
+						<rich-text class="notice-rich" :nodes="noticeHtml" user-select></rich-text>
+					</view>
 					<view class="notice-expand">
 						<!-- 这个button用于将展开收起顶至右侧 -->
 						<button
@@ -139,25 +139,31 @@
 			:style="{ order: mOrder('recent') }"
 			v-if="recentStyle === 'merged' && mShow('recent') && homeNotices.length"
 		>
-			<view
-				class="rn-row"
-				v-for="(n, i) in homeNotices"
-				:key="n.key"
-				:class="{ 'rn-row-sep': i > 0 }"
-				@click="onHomeNoticeClick(n)"
+			<swiper
+				v-if="homeNotices.length"
+				class="notice-swiper notice-swiper-side"
+				vertical
+				:autoplay="homeNotices.length > 1"
+				:interval="noticeRotateMs"
+				:circular="homeNotices.length > 1"
+				:duration="420"
 			>
-				<view class="rc-badge" :class="n.badgeClass">
-					<text class="rc-badge-text">{{ n.badge }}</text>
-				</view>
-				<text class="rc-title">{{ n.title }}</text>
-				<text class="rc-date" v-if="n.date">{{ n.date }}</text>
-				<text class="rc-delta" v-if="n.delta" :class="{ 'is-hot': n.hot, 'is-past': n.past }">{{ n.delta }}</text>
-				<view class="rc-cta" v-if="n.cta">
-					<text class="rc-cta-text">{{ n.cta }}</text>
-					<view class="rc-chevron"></view>
-				</view>
-			</view>
-
+				<swiper-item v-for="n in homeNotices" :key="n.key">
+					<view class="rn-row is-slide" @click="onHomeNoticeClick(n)">
+						<view class="rc-badge" :class="n.badgeClass">
+							<text class="rc-badge-text">{{ n.badge }}</text>
+						</view>
+						<text class="rc-title">{{ n.title }}</text>
+						<text class="rc-date" v-if="n.date">{{ n.date }}</text>
+						<text class="rc-delta" v-if="n.delta" :class="{ 'is-hot': n.hot, 'is-past': n.past }">{{ n.delta }}</text>
+						<text class="rc-delta2" v-if="n.delta2">{{ n.delta2 }}</text>
+						<view class="rc-cta" v-if="n.cta">
+							<text class="rc-cta-text">{{ n.cta }}</text>
+							<view class="rc-chevron"></view>
+						</view>
+					</view>
+				</swiper-item>
+			</swiper>
 			<!-- 旗舰店入口挪进卡片：压在主图上会挡住人物立绘，放在这里既不遮画面，
 			     又用「←」明确告诉用户左边那张主图就是逛店入口 —— 点这行也直接进店。
 			     banner 被关掉时（is-solo）没有主图可指，箭头去掉，这行自己当入口。 -->
@@ -176,28 +182,35 @@
 			:style="{ order: mOrder('recent') }"
 			v-if="recentStyle === 'card' && mShow('recent') && homeNotices.length"
 		>
-			<view
-				class="rw-row"
-				v-for="(n, i) in homeNotices"
-				:key="n.key"
-				:class="{ 'rw-row-sep': i > 0 }"
-				@click="onHomeNoticeClick(n)"
+			<swiper
+				v-if="homeNotices.length"
+				class="notice-swiper notice-swiper-wide"
+				vertical
+				:autoplay="homeNotices.length > 1"
+				:interval="noticeRotateMs"
+				:circular="homeNotices.length > 1"
+				:duration="420"
 			>
-				<view class="rc-badge" :class="n.badgeClass">
-					<text class="rc-badge-text">{{ n.badge }}</text>
-				</view>
-				<view class="rw-mid">
-					<text class="rw-title">{{ n.title }}</text>
-					<text class="rw-date" v-if="n.date">{{ n.date }}</text>
-				</view>
-				<view class="rw-right">
-					<text class="rw-delta" v-if="n.delta" :class="{ 'is-hot': n.hot, 'is-past': n.past }">{{ n.delta }}</text>
-					<view class="rc-cta" v-if="n.cta">
-						<text class="rc-cta-text">{{ n.cta }}</text>
-						<view class="rc-chevron"></view>
+				<swiper-item v-for="n in homeNotices" :key="n.key">
+					<view class="rw-row is-slide" @click="onHomeNoticeClick(n)">
+						<view class="rc-badge" :class="n.badgeClass">
+							<text class="rc-badge-text">{{ n.badge }}</text>
+						</view>
+						<view class="rw-mid">
+							<text class="rw-title">{{ n.title }}</text>
+							<text class="rw-date" v-if="n.date">{{ n.date }}</text>
+						</view>
+						<view class="rw-right">
+							<text class="rw-delta" v-if="n.delta" :class="{ 'is-hot': n.hot, 'is-past': n.past }">{{ n.delta }}</text>
+							<text class="rw-delta2" v-if="n.delta2">{{ n.delta2 }}</text>
+							<view class="rc-cta" v-if="n.cta">
+								<text class="rc-cta-text">{{ n.cta }}</text>
+								<view class="rc-chevron"></view>
+							</view>
+						</view>
 					</view>
-				</view>
-			</view>
+				</swiper-item>
+			</swiper>
 		</view>
 
 		</view>
@@ -551,7 +564,8 @@ import { parsePrefCode, applyPrefCode, codeHash } from "@/utils/prefBackup.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
-import { fetchWeiboHome, matchPostForNotice } from "@/utils/weiboHome.js";
+import { fetchWeiboHome, matchPostForNotice, normalizeActivities, activityStateOf, activityDateText } from "@/utils/weiboHome.js";
+import { buildNoticeHtml, noticePlainText, sanitizeNoticeForDouyin } from "@/utils/noticeHtml.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { onUpdateReady, applyUpdate, consumePrompt, checkUpdate } from "@/utils/mpUpdate.js";
 import { checkAppVersion, alreadyPrompted, markPrompted } from "@/utils/appVersion.js";
@@ -596,18 +610,6 @@ const KNOW_CLOUD_CONFIG = {
 // 活动横幅归属的小程序（点击横幅的跳转目标，需在微信公众平台「可跳转小程序名单」中登记）
 const ACTIVITY_BANNER_APPID = "wx01bb1ef166cd3f4e";
 
-// 抖音端合规：公告文本来自云端，可能带外链/QQ群/微信号等引流信息，展示前净化掉
-function sanitizeNoticeForDouyin(text) {
-  const raw = String(text == null ? "" : text);
-  if (!IS_DOUYIN) return raw;
-  return raw
-    .replace(/https?:\/\/[^\s，。；、）)】]+/gi, "")
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
-    .replace(/(反馈群|交流群|QQ群|qq群|Q群|群号|频道号|企鹅群)\s*[：:]?\s*[0-9A-Za-z]{5,}/g, "")
-    .replace(/(微信|公众号|vx|VX|QQ|qq)\s*[：:]?\s*[A-Za-z0-9_-]{5,}/g, "")
-    .replace(/(关注|添加|加入|搜索)\s*[「“"]?\s*(微信公众号|公众号|微信|QQ群|QQ频道|小红书|微博|抖音号)/g, "")
-    .trim();
-}
 const DEFAULT_MORE_NOTICE = IS_DOUYIN
   ? "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在「关于我们 → 问题反馈」提交反馈，感谢您的理解与支持！"
   : "当前外号、英文名搜索及烫度标记、仅精一显示均为内测阶段，如有显示异常，可在小程序首页->关于我们->问题反馈中提交问卷，也可以在右上角联系客服解决，感谢您的理解与支持！";
@@ -631,6 +633,9 @@ export default {
       // 默认简约风格，会在 onLoad 中被 loadThemeSetting 覆盖
       // 近期消息：最近一次上新 / 复刻（由 refreshRecentEvent 算好，只存几十字节）
       recentEvent: null,
+      // 活动时间段（微博【活动时间】自动识别 + 后台人工配置），多条时上下滚动展示
+      activityItems: [],
+      noticeRotateMs: 4000,
       // 首页模块管理：隐藏 / 移位（设置页里改，这里只管读）
       homeModules: null,
       // 近期消息版式：merged = 并到 Banner 右侧；card = 独立横条
@@ -907,6 +912,10 @@ export default {
       }
       return style;
     },
+    // 公告原文可能是 HTML 富文本：转成 rich-text 可渲染的安全 HTML
+    noticeHtml() {
+      return buildNoticeHtml(this.noticeContent || "");
+    },
     // 滚动公告条配色随主题切换（简约/界园=信息蓝，工业浅色=纸面，工业深色=石墨）
     noticeBarTheme() {
       if (this.themeMode === 'ark') {
@@ -930,6 +939,50 @@ export default {
           sub: "",
           cta: "去看看",
           action: "activity"
+        });
+      }
+      // 活动时间段：进行中 / 未开始 / 结束不超过 7 天的才进信息栏（超过 7 天自动下架，博文保留）
+      const acts = IS_DOUYIN ? [] : (this.activityItems || []);
+      const nowMs = Date.now();
+      for (let ai = 0; ai < acts.length; ai++) {
+        const a = acts[ai];
+        const st = activityStateOf(a, nowMs);
+        if (!st || !st.visible) continue;
+        let delta = "";
+        let delta2 = "";
+        if (st.status === "upcoming") {
+          delta = "还有 " + Math.max(0, st.daysToStart) + " 天开始";
+        } else if (st.status === "ended") {
+          delta = st.daysSinceEnd <= 0 ? "今天结束" : "已结束 " + st.daysSinceEnd + " 天";
+        } else if (st.startedToday) {
+          delta = "今天开始";
+          delta2 = st.endsToday ? "今天结束" : "距结束 " + Math.max(0, st.daysToEnd) + " 天";
+        } else {
+          delta = "已开始 " + Math.max(1, st.daysSinceStart) + " 天";
+          delta2 = st.endsToday ? "今天结束" : "距结束 " + Math.max(0, st.daysToEnd) + " 天";
+        }
+        let action = "calendar";
+        let mid = "";
+        let url = "";
+        if (a.mid) { action = "weibo"; mid = a.mid; }
+        else if (!IS_DOUYIN && a.link) { action = "link"; url = a.link; }
+        else if (!IS_DOUYIN && a.url) { action = "link"; url = a.url; }
+        list.push({
+          key: "act-" + a.id,
+          badge: st.status === "ended" ? "已结束" : (st.status === "upcoming" ? "即将开始" : "进行中"),
+          badgeClass: st.status === "ended" ? "rc-badge-rep" : "rc-badge-act",
+          title: a.title,
+          date: activityDateText(a),
+          dateKey: a.startDate,
+          delta,
+          delta2,
+          past: st.status === "ended",
+          hot: st.status === "ongoing" && st.daysToEnd <= 3,
+          sub: a.desc || "",
+          cta: (mid || url) ? "看详情" : "看其他活动",
+          action,
+          mid,
+          url
         });
       }
       const ev = this.recentEvent;
@@ -1413,10 +1466,13 @@ export default {
     // 检查公告内容是否溢出（超过3行）
     checkNoticeOverflow() {
       const query = uni.createSelectorQuery().in(this);
-      query.select(".notice-text").boundingClientRect((data) => {
+      // 量内部 rich-text 的完整高度（外层 .notice-text 折叠后会被 max-height 截断）
+      query.select(".notice-rich").boundingClientRect((data) => {
         if (data) {
-          const lineHeight = 14 * 1.6;
-          const maxHeight = lineHeight * 3;
+          // 28rpx 字号 × 1.6 行高 × 3 行（换算成 px，适配不同屏宽）
+          let lh = 22.4;
+          try { lh = uni.upx2px(28) * 1.6; } catch (e) {}
+          const maxHeight = lh * 3 + 2;
           this.noticeOverflow = data.height > maxHeight;
           console.log( "公告高度:", data.height, "阈值:", maxHeight, "需要折叠:", this.noticeOverflow);
           if (!this.noticeOverflow) {
@@ -1437,6 +1493,7 @@ export default {
         const wb = await fetchWeiboHome();
         if (wb) {
           this.weiboAllPosts = wb.posts || [];
+          if (Array.isArray(wb.activities) && wb.activities.length) this.activityItems = normalizeActivities(wb.activities);
         }
         if (wb && wb.carousel && wb.carousel.length) {
           this.carouselImages = wb.carousel.map((item) => ({
@@ -2641,7 +2698,15 @@ export default {
           });
         });
         const d = res && res.data;
-        if (!d || !d.ok || !d.enabled || !d.title || !d.date) return;
+        if (!d || !d.ok) return;
+        // 活动时间段与人工消息开关无关：即使人工消息没开，也要拿活动列表
+        if (Array.isArray(d.activities)) this.activityItems = normalizeActivities(d.activities);
+        const rs = Number(d.rotateSeconds);
+        this.noticeRotateMs = rs > 0 ? Math.max(2500, rs * 1000) : 4000;
+        if (!d.enabled || !d.title || !d.date) {
+          if (this._manualNotice) { this._manualNotice = null; this.refreshRecentEvent(); }
+          return;
+        }
         this._manualNotice = {
           title: String(d.title),
           date: String(d.date),
@@ -2702,6 +2767,7 @@ export default {
             posts = wb.posts;
             this.weiboAllPosts = wb.posts;
           }
+          if (wb && Array.isArray(wb.activities) && wb.activities.length) this.activityItems = normalizeActivities(wb.activities);
         } catch (e) {}
       }
       if (!mid && posts.length) {
@@ -3782,18 +3848,21 @@ export default {
 		display: block;
 		word-break: break-word;
 		transition: all 0.3s ease-in-out;
+}
+.notice-rich {
+		display: block;
+		font-size: 28rpx;
+		line-height: 1.6;
+		color: inherit;
+		word-break: break-word;
 }/* 文本展开/收起过渡动画 */
 .text-collapsed {
-		display: -webkit-box;
-		-webkit-line-clamp: 3;
-		-webkit-box-orient: vertical;
+		max-height: 134rpx; /* 3 行（28rpx × 1.6 × 3） */
 		overflow: hidden;
-		text-overflow: ellipsis;
-		max-height: 150rpx; /* 3行高度估算 */
-		opacity: 0.9;
+		opacity: 0.92;
 }
 .text-expanded {
-		max-height: 1000rpx; /* 足够大的值，确保能容纳所有文本 */
+		max-height: 4000rpx; /* 足够大的值，确保能容纳展开后的富文本 */
 		opacity: 1;
 }
 
@@ -4611,7 +4680,8 @@ to {
 }
 
 	/* 公告正文 */
-.container.theme-jieyuan .notice-text {
+.container.theme-jieyuan .notice-text,
+.container.theme-jieyuan .notice-rich {
 		color: #555;
 }
 
@@ -5097,6 +5167,76 @@ to {
 .media-side .rn-row-sep {
 	margin-top: 14rpx;
 	padding-top: 14rpx;
+}
+/* 近期消息：多条活动（时间段公告）上下自动滚动 + 支持手动上下滑动（原生 swiper） */
+.notice-swiper {
+	width: 100%;
+}
+.notice-swiper-side {
+	height: 236rpx;
+}
+.notice-swiper-wide {
+	height: 104rpx;
+}
+.notice-swiper .is-slide {
+	height: 100%;
+	justify-content: center;
+	box-sizing: border-box;
+	overflow: hidden;
+}
+.notice-swiper-side .rn-row.is-slide {
+	align-items: center;
+}
+.notice-swiper-side .rc-title {
+	width: 100%;
+	text-align: center;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	word-break: break-all;
+}
+.notice-swiper-side .rc-date {
+	max-width: 100%;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.notice-swiper-side .rc-delta {
+	margin-top: 4rpx;
+	font-size: 27rpx;
+	letter-spacing: 0;
+	white-space: nowrap;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.notice-swiper-side .rc-delta2 {
+	display: block;
+	margin-top: 2rpx;
+	font-size: 22rpx;
+	line-height: 1.3;
+	font-weight: 600;
+	color: var(--ak-text-muted, #767c88);
+	white-space: nowrap;
+}
+.notice-swiper-side .rc-cta {
+	margin-top: 8rpx;
+}
+.rw-delta2 {
+	margin-top: 2rpx;
+	font-size: 21rpx;
+	line-height: 1.2;
+	color: var(--ak-text-muted, #999);
+	white-space: nowrap;
+}
+.notice-swiper-wide .rw-mid {
+	overflow: hidden;
+}
+.notice-swiper-wide .rw-date {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* ---- 横条版：整行一条卡片，左标签 / 中标题 / 右倒计时 ---- */
