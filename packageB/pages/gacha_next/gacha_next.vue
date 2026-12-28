@@ -162,10 +162,17 @@
           <view class="cv-stage">
             <view class="cv-card" :class="{ 'show-back': giftBack }" @click.stop="giftBack = !giftBack">
               <view class="cw-card">
-<view class="face gb" :class="{ e2: giftCard.elite === 2 }">
+  <view class="face gb" :class="{ e2: giftCard.elite === 2 }">
   <view class="gb-col"></view>
   <view class="gb-holo"></view>
-  <image v-if="giftBackFace.art" class="gb-art" :src="giftBackFace.art" mode="aspectFill" :style="giftBackFace.tint" />
+  <view class="gb-e1box" v-if="!giftCard.elite || giftCard.elite !== 2">
+    <image v-if="giftBackFace.art" class="gb-art" :src="giftBackFace.art" mode="widthFix" :style="giftBackFace.tint" />
+  </view>
+  <image v-else-if="giftBackFace.art" class="gb-art" :src="giftBackFace.art" mode="aspectFill" :style="giftBackFace.tint" />
+  <view class="gb-fill" v-if="!giftCard.elite || giftCard.elite !== 2" :style="giftBackFace.fill"></view>
+  <view class="gb-rule gb-rule1" v-if="!giftCard.elite || giftCard.elite !== 2"></view>
+  <view class="gb-rule gb-rule2" v-if="!giftCard.elite || giftCard.elite !== 2"></view>
+  <image class="gb-wordmark" src="/static/gacha/deco_e1_word.png" mode="aspectFit" />
   <view class="gb-barcode" :style="giftBackFace.barcode"></view>
   <text class="gb-code-v">{{ giftBackFace.codeLabel }}</text>
   <view class="gb-mark-tr"></view>
@@ -386,10 +393,17 @@
           <view class="cw-card">
 
             <!-- 卡背：抽出来的第一眼是这个面，不带任何干员信息 -->
-<view class="face gb" :class="{ e2: card.elite === 2 }">
+  <view class="face gb" :class="{ e2: card.elite === 2 }">
   <view class="gb-col"></view>
   <view class="gb-holo"></view>
-  <image v-if="stageBack.art" class="gb-art" :src="stageBack.art" mode="aspectFill" :style="stageBack.tint" />
+  <view class="gb-e1box" v-if="!card.elite || card.elite !== 2">
+    <image v-if="stageBack.art" class="gb-art" :src="stageBack.art" mode="widthFix" :style="stageBack.tint" />
+  </view>
+  <image v-else-if="stageBack.art" class="gb-art" :src="stageBack.art" mode="aspectFill" :style="stageBack.tint" />
+  <view class="gb-fill" v-if="!card.elite || card.elite !== 2" :style="stageBack.fill"></view>
+  <view class="gb-rule gb-rule1" v-if="!card.elite || card.elite !== 2"></view>
+  <view class="gb-rule gb-rule2" v-if="!card.elite || card.elite !== 2"></view>
+  <image class="gb-wordmark" src="/static/gacha/deco_e1_word.png" mode="aspectFit" />
   <view class="gb-barcode" :style="stageBack.barcode"></view>
   <text class="gb-code-v">{{ stageBack.codeLabel }}</text>
   <view class="gb-mark-tr"></view>
@@ -519,10 +533,17 @@
         <view class="cv-card" :class="{ 'show-back': viewBack }" @click.stop="viewBack = !viewBack">
           <view class="cw-card">
 
-<view class="face gb" :class="{ e2: viewCard.elite === 2 }">
+  <view class="face gb" :class="{ e2: viewCard.elite === 2 }">
   <view class="gb-col"></view>
   <view class="gb-holo"></view>
-  <image v-if="viewBackFace.art" class="gb-art" :src="viewBackFace.art" mode="aspectFill" :style="viewBackFace.tint" />
+  <view class="gb-e1box" v-if="!viewCard.elite || viewCard.elite !== 2">
+    <image v-if="viewBackFace.art" class="gb-art" :src="viewBackFace.art" mode="widthFix" :style="viewBackFace.tint" />
+  </view>
+  <image v-else-if="viewBackFace.art" class="gb-art" :src="viewBackFace.art" mode="aspectFill" :style="viewBackFace.tint" />
+  <view class="gb-fill" v-if="!viewCard.elite || viewCard.elite !== 2" :style="viewBackFace.fill"></view>
+  <view class="gb-rule gb-rule1" v-if="!viewCard.elite || viewCard.elite !== 2"></view>
+  <view class="gb-rule gb-rule2" v-if="!viewCard.elite || viewCard.elite !== 2"></view>
+  <image class="gb-wordmark" src="/static/gacha/deco_e1_word.png" mode="aspectFit" />
   <view class="gb-barcode" :style="viewBackFace.barcode"></view>
   <text class="gb-code-v">{{ viewBackFace.codeLabel }}</text>
   <view class="gb-mark-tr"></view>
@@ -1418,6 +1439,7 @@ export default {
         color,
         art: (card && card.art) || '',
         tint: tintStyle(color),
+        fill: { backgroundColor: color },
         barcode: this.code39Style(code, 180, '#0d0e11'),
         codeText: code,
         codeLabel: 'ARKNIGHTS - ' + code
