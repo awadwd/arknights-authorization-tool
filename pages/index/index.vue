@@ -961,7 +961,10 @@ export default {
           title: act.text,
           sub: "",
           cta: "去看看",
-          action: "activity"
+          action: "activity",
+          top: false,
+          phase: "banner",
+          _days: 0
         });
       }
       // 活动时间段：进行中 / 未开始 / 结束不超过 7 天的才进信息栏（超过 7 天自动下架，博文保留）
@@ -986,6 +989,9 @@ export default {
           const nTop = !!a.top || a.badge === "置顶";
           list.push({
             key: "act-" + a.id,
+            top: nTop,
+            phase: "news",
+            _days: 0,
             badge: a.badge || (nTop ? "置顶" : "上新"),
             badgeClass: nTop ? "rc-badge-act" : "rc-badge-new",
             title: a.title,
@@ -1024,8 +1030,12 @@ export default {
         else if (!IS_DOUYIN && a.url) { action = "link"; url = a.url; }
         list.push({
           key: "act-" + a.id,
-          badge: st.status === "ended" ? "已结束" : (st.status === "upcoming" ? "即将开始" : "进行中"),
-          badgeClass: st.status === "ended" ? "rc-badge-rep" : "rc-badge-act",
+          top: !!a.top,
+          // 排序分档（与 buildActivities 一致）：置顶 > 临近开始 > 刚开始不久(≤7天) > 开始已久 > news > 已结束
+          phase: st.status === "ended" ? "ended" : (st.status === "upcoming" ? "upcoming" : (st.daysSinceStart <= 7 ? "fresh" : "ongoing")),
+          _days: st.status === "ended" ? st.daysSinceEnd : (st.status === "upcoming" ? st.daysToStart : st.daysSinceStart),
+          badge: a.top ? "置顶" : (st.status === "ended" ? "已结束" : (st.status === "upcoming" ? "即将开始" : "进行中")),
+          badgeClass: (a.top || st.status === "ongoing" || st.status === "upcoming") ? "rc-badge-act" : "rc-badge-rep",
           title: a.title,
           date: activityDateText(a),
           dateKey: a.startDate,
@@ -1049,6 +1059,9 @@ export default {
         const wbMid = wbPost ? wbPost.mid : (ev.mid || "");
         list.push({
           key: "evt",
+          top: false,
+          phase: "news",
+          _days: 0,
           badge: ev.badge || (ev.kind === "replicate" ? "复刻" : "上新"),
           badgeClass: ev.kind === "replicate" ? "rc-badge-rep" : (ev.kind === "manual" ? "rc-badge-act" : "rc-badge-new"),
           title: ev.title,
@@ -1069,7 +1082,22 @@ export default {
           url: ev.url || ""
         });
       }
-      return list;
+      // 统一排序（服务端 /api/app/home-notice 已按同一规则排好，这里兜底旧缓存 / 人工项）：
+      //   置顶 > 临近开始（越近越前）> 刚开始不久（≤7 天，刚开的在前）> 开始已久 > 上新 news > 已结束（刚结束在前）
+      const phaseRank = { banner: 1, upcoming: 2, fresh: 3, ongoing: 4, news: 5, ended: 6 };
+      // 带原下标排序：小程序老 JS 引擎的 sort 不保证稳定，同档 news 要靠原顺序兜底
+      return list
+        .map((n, i) => ({ n, i }))
+        .sort((x, y) => {
+          const a = x.n, b = y.n;
+          if (!!a.top !== !!b.top) return a.top ? -1 : 1;
+          const pa = phaseRank[a.phase] || 5;
+          const pb = phaseRank[b.phase] || 5;
+          if (pa !== pb) return pa - pb;
+          if (pa === 6 || (pa >= 2 && pa <= 4)) return ((Number(a._days) || 0) - (Number(b._days) || 0)) || (x.i - y.i);
+          return x.i - y.i;
+        })
+        .map((x) => x.n);
     },
     // 极简模式一级菜单：被设为核心（钉住）的可见工具
     pinnedTools() {
