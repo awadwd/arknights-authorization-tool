@@ -946,6 +946,38 @@ export default {
       const nowMs = Date.now();
       for (let ai = 0; ai < acts.length; ai++) {
         const a = acts[ai];
+        // 没有活动时间段的上新 / 置顶类博文：显示发布日期与「已发布 N 天」，30 天内的都展示
+        if (a.kind === "news") {
+          const parts = String(a.startDate || "").split("-").map((x) => Number(x));
+          let nDate = "";
+          let nDays = 0;
+          if (parts.length === 3 && parts[0]) {
+            const pub = new Date(parts[0], parts[1] - 1, parts[2]);
+            pub.setHours(0, 0, 0, 0);
+            const today0 = new Date(nowMs);
+            today0.setHours(0, 0, 0, 0);
+            nDays = Math.round((today0.getTime() - pub.getTime()) / 86400000);
+            nDate = parts[1] + "月" + parts[2] + "日";
+          }
+          if (a.startDate && nDays > 30) continue;
+          const nTop = !!a.top || a.badge === "置顶";
+          list.push({
+            key: "act-" + a.id,
+            badge: a.badge || (nTop ? "置顶" : "上新"),
+            badgeClass: nTop ? "rc-badge-act" : "rc-badge-new",
+            title: a.title,
+            date: nDate,
+            dateKey: a.startDate,
+            delta: nDays <= 0 ? "今天" : "已发布 " + nDays + " 天",
+            delta2: "",
+            sub: a.desc || "",
+            cta: "看详情",
+            action: a.mid ? "weibo" : (a.link ? "link" : "calendar"),
+            mid: a.mid || "",
+            url: a.link || a.url || ""
+          });
+          continue;
+        }
         const st = activityStateOf(a, nowMs);
         if (!st || !st.visible) continue;
         let delta = "";

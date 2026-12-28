@@ -320,6 +320,10 @@ export function normalizeActivities(list) {
       link: String(it.link || ""),
       url: String(it.url || ""),
       pic: String(it.pic || ""),
+      kind: String(it.kind || "activity"),
+      top: !!it.top,
+      badge: String(it.badge || ""),
+      createdAt: Number(it.createdAt) || 0,
     });
   });
   return out;
