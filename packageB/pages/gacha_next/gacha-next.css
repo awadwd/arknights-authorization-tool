@@ -2408,70 +2408,107 @@
    2026-12-28 通行证背面（翻到背面） + 抽残盒 / 一键端剩余盒
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* ---------- 通行证卡背：保留模板外框（白脊/条码/三色斜角/竖条/徽记/职业图标），角色剪影填主题色，文字内容不显示 ---------- */
+/* ---------- 通行证卡背（按官方式样）：纸底 + 主题色剪影 + 模板外框（白栏条码 / 黑角标 / 侧栏说明） ---------- */
 .face.gb {
   display: none;
-  background:
-    radial-gradient(120% 78% at 82% 6%, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 62%),
-    linear-gradient(158deg, #22262e 0%, #15181d 52%, #0c0e11 100%);
+  border-radius: 2px;
   overflow: hidden;
+  background-color: #f2f1ec;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(20, 24, 32, .035) 0 1px, rgba(0, 0, 0, 0) 1px calc(var(--cw) * .056)),
+    repeating-linear-gradient(90deg, rgba(20, 24, 32, .035) 0 1px, rgba(0, 0, 0, 0) 1px calc(var(--cw) * .056));
+  box-shadow: 0 18px 30px -18px rgba(0, 0, 0, .75), 0 0 0 .5px rgba(0, 0, 0, .65);
 }
-/* 贴着卡缘的一圈发丝内框：卡面外框不能丢 */
-.face.gb::after {
-  content: '';
-  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  z-index: 8;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10);
-  pointer-events: none;
+/* 右侧白色信息栏：占卡宽 19.5%，带浅灰纹理 */
+.gb-col {
+  position: absolute; right: 0; top: 0; bottom: 0; width: 19.5%;
+  z-index: 1;
+  background-color: #fff;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(24, 28, 36, .07) 0 1px, rgba(0, 0, 0, 0) 1px calc(var(--cw) * .034)),
+    repeating-linear-gradient(90deg, rgba(24, 28, 36, .035) 0 1px, rgba(0, 0, 0, 0) 1px calc(var(--cw) * .046));
+  box-shadow: -.5px 0 0 rgba(0, 0, 0, .18);
 }
+.gb-barcode {
+  position: absolute; left: 86.5%; right: .5%; top: 57%; height: 41.5%;
+  background-color: #fff;
+  background-repeat: no-repeat; background-size: 100% 100%;
+  z-index: 4;
+}
+.gb-code-v {
+  position: absolute; left: 81.2%; width: 5.2%; top: 80%; height: 19%;
+  display: flex; align-items: center; justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg); -webkit-transform: rotate(180deg);
+  font: 700 calc(var(--cw) * .0155)/1 var(--mono);
+  letter-spacing: .08em; color: #14161a; white-space: nowrap;
+  background-color: #fff;
+  overflow: hidden; z-index: 4;
+}
+/* 彩色镭射细条：贴白栏左缘 */
+.gb-holo {
+  position: absolute; left: 78.3%; width: 2.2%; top: 55%; bottom: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, #c2522d 0%, #e0ad5a 14%, #8d4b12 28%, #efcb86 42%, #c25e2c 56%, #7c3a0d 70%, #d8894a 84%, #b83a1c 100%);
+}
+/* 角色剪影：压在白栏之上（手/衣摆可以盖到白栏里） */
 .gb-art {
   position: absolute; left: 0; top: 0; width: 100%; height: 100%;
-  z-index: 1;
+  z-index: 3;
   transform: scaleX(-1); -webkit-transform: scaleX(-1);
 }
 .face.gb:not(.e2) .gb-art { height: 62%; }
-/* 阵营徽记水印 */
-.gb-crest {
-  position: absolute; right: 2%; top: 32%; width: 52%; height: 42%;
-  opacity: .22; z-index: 2;
-  filter: brightness(0) invert(1); -webkit-filter: brightness(0) invert(1);
+/* 右上黑色阶梯角标 */
+.gb-mark-tr {
+  position: absolute; left: 68.3%; top: 0; width: 11.7%; height: 6.9%;
+  z-index: 6; background: #0a0b0d;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 63% 100%, 63% 51%, 0 51%);
+  -webkit-clip-path: polygon(0 0, 100% 0, 100% 100%, 63% 100%, 63% 51%, 0 51%);
 }
-.face.gb.e2 .gb-crest { opacity: .26; }
-/* 左侧白色书脊：条码 + 竖排 RHODES ISLAND INC. */
-.gb-spine {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 12.9%;
-  background: #f4f4ee; z-index: 5; overflow: hidden;
-  box-shadow: 1px 0 0 rgba(0, 0, 0, .12);
+/* 左侧竖排黑条 + 白色 RHODES ISLAND INC. */
+.gb-edge-l {
+  position: absolute; left: 0; top: 16%; width: 3.4%; height: 42.5%;
+  z-index: 6; background: #0a0b0d;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
-.gb-spine-code {
-  position: absolute; left: 24%; right: 24%; top: 44%; bottom: 12%;
-  background-repeat: no-repeat; background-size: 100% 100%;
-}
-.gb-spine-t {
-  position: absolute; left: 50%; bottom: 4%;
-  transform: translateX(-50%) rotate(180deg); -webkit-transform: translateX(-50%) rotate(180deg);
+.gb-edge-t {
   writing-mode: vertical-rl;
-  font: 700 calc(var(--cw) * .019)/1 var(--mono);
-  letter-spacing: .14em; color: #23262b; white-space: nowrap;
+  transform: rotate(180deg); -webkit-transform: rotate(180deg);
+  font: 700 calc(var(--cw) * .0215)/1 var(--mono);
+  letter-spacing: .16em; color: #fff; white-space: nowrap;
 }
-/* 右上角三色斜角 */
-.gb-corner {
-  position: absolute; right: 0; top: 0; width: 30%; height: 12%; z-index: 5;
-  clip-path: polygon(24% 0, 100% 0, 100% 100%);
-  -webkit-clip-path: polygon(24% 0, 100% 0, 100% 100%);
+/* 左侧黑色 L 角标 */
+.gb-mark-l {
+  position: absolute; left: 0; top: 52.6%; width: 12.4%; height: 5.8%;
+  z-index: 6; background: #0a0b0d;
+  clip-path: polygon(0 0, 43% 0, 43% 68%, 100% 68%, 100% 100%, 0 100%);
+  -webkit-clip-path: polygon(0 0, 43% 0, 43% 68%, 100% 68%, 100% 100%, 0 100%);
 }
-/* 右侧竖条 */
-.gb-strip {
-  position: absolute; right: 0; top: 12%; width: 1.6%; height: 26%; z-index: 5;
+/* 侧栏说明文字（三行） */
+.gb-cap {
+  position: absolute; left: 5.6%; top: 72.4%; width: 72%;
+  z-index: 5; display: flex; flex-direction: column; align-items: flex-start;
+  pointer-events: none;
 }
-/* 职业图标 */
-.gb-class {
-  position: absolute; right: 8%; bottom: 26%; width: 11%; height: 7.5%; z-index: 6;
-  filter: brightness(0) invert(1); -webkit-filter: brightness(0) invert(1);
-  opacity: .92;
+.gb-cap1 {
+  font: 600 calc(var(--cw) * .040)/1.15 var(--font);
+  letter-spacing: .07em; color: rgba(255, 255, 255, .94);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+  white-space: nowrap;
 }
-
+.gb-cap2, .gb-cap3 {
+  margin-top: calc(var(--cw) * .010);
+  font: 700 calc(var(--cw) * .0235)/1.15 var(--mono);
+  letter-spacing: .05em; color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+  white-space: nowrap;
+}
+/* 精一剪影只占上 62%，说明文字落在纸底上 → 改成墨色，避免白字看不见 */
+.face.gb:not(.e2) .gb-cap1,
+.face.gb:not(.e2) .gb-cap2,
+.face.gb:not(.e2) .gb-cap3 {
+  color: rgba(22, 24, 30, .72); text-shadow: none;
+}
 /* 舞台：翻开后点卡在正面 / 背面之间切换 */
 .card-wrap.reveal.show-back .face.front { display: none; }
 .card-wrap.reveal.show-back .face.gb {
