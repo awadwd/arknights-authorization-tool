@@ -808,4 +808,5 @@ jobs:
         run: |
           set -euo pipefail
           ls -lh dist-macos
-          gh release upload "${GITHUB_REF_NAME}" dist-macos/*.zip --clobber
+          # 本 job 没有 checkout，gh 没有 git 上下文会报 not a git repository，显式 -R
+          gh release upload "${GITHUB_REF_NAME}" dist-macos/*.zip --clobber -R "${GITHUB_REPOSITORY}"
