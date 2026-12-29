@@ -758,11 +758,13 @@ jobs:
   publish:
     needs: [prepare, windows, macos, android_offline, android]
     # Android 失败/跳过不阻塞 Win + macOS 的发布（android 未配 Secrets 时结果是 skipped）
+    # macOS runner 排队 15 分钟没分到机器会被 GitHub 取消（cancelled）——此时仍发布已构建好的
+    # Windows / Android 包；macOS 构建真正失败（failure）才阻止发布，macOS 产物后续重跑补传。
     if: >-
       always() &&
       needs.prepare.outputs.is_tag == 'true' &&
       needs.windows.result == 'success' &&
-      needs.macos.result == 'success'
+      (needs.macos.result == 'success' || needs.macos.result == 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - name: 下载全部构建产物
