@@ -756,15 +756,14 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [prepare, windows, macos, android_offline, android]
+    needs: [prepare, windows, android_offline, android]
     # Android 失败/跳过不阻塞 Win + macOS 的发布（android 未配 Secrets 时结果是 skipped）
-    # macOS runner 排队 15 分钟没分到机器会被 GitHub 取消（cancelled）——此时仍发布已构建好的
-    # Windows / Android 包；macOS 构建真正失败（failure）才阻止发布，macOS 产物后续重跑补传。
+    # macOS 不在 needs 里：macOS runner 排队超时会被 GitHub 取消（cancelled），不能让它拖住
+    # Windows / Android 发布；macOS 产物在发完主包后再由 publish_macos 追加到同一个 Release。
     if: >-
       always() &&
       needs.prepare.outputs.is_tag == 'true' &&
-      needs.windows.result == 'success' &&
-      (needs.macos.result == 'success' || needs.macos.result == 'cancelled')
+      needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: 下载全部构建产物
@@ -785,3 +784,28 @@ jobs:
           make_latest: ${{ needs.prepare.outputs.prerelease == 'true' && 'false' || 'true' }}
           fail_on_unmatched_files: true
           files: dist/*
+
+  # macOS 产物单独追加：macOS runner 排队超时被取消时不影响主发布；
+  # 等 runner 空闲后单独重跑 macos job 成功，再重跑本 job 即可把 zip 补进 Release。
+  publish_macos:
+    needs: [prepare, publish, macos]
+    if: >-
+      always() &&
+      needs.prepare.outputs.is_tag == 'true' &&
+      needs.publish.result == 'success' &&
+      needs.macos.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载 macOS 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: Arknights-Authorization-macOS
+          path: dist-macos
+
+      - name: 追加 macOS 产物到 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -lh dist-macos
+          gh release upload "${GITHUB_REF_NAME}" dist-macos/*.zip --clobber
