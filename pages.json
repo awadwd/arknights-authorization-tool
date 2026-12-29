@@ -94,6 +94,12 @@
 					"style": {
 						"navigationBarTitleText": "通行证展柜"
 					}
+				},
+				{
+					"path": "pass_scan/pass_scan",
+					"style": {
+						"navigationBarTitleText": "识卡点亮"
+					}
 				}
 			]
 		},

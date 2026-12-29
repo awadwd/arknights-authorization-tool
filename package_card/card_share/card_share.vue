@@ -47,20 +47,24 @@
 						<view class="drawer-block">
 							<text class="drawer-block-title">快捷功能</text>
 							<view class="left-drawer-item" @click="drawerAction('overview')">
-								<text class="left-drawer-item-icon">🖼</text>
+								<image class="left-drawer-item-icon" src="/static/pass_scan/ic_overview.png" mode="aspectFit" />
 								<text class="left-drawer-item-text">{{ isGeneratingShareImage ? '生成中..' : '查看概览' }}</text>
 							</view>
 							<view class="left-drawer-item" @click="openSharePoster">
-								<text class="left-drawer-item-icon">📤</text>
+								<image class="left-drawer-item-icon" src="/static/pass_scan/ic_share.png" mode="aspectFit" />
 								<text class="left-drawer-item-text">分享展柜</text>
 							</view>
 							<view class="left-drawer-item" @click="drawerAction('want')">
-								<text class="left-drawer-item-icon">💜</text>
+								<image class="left-drawer-item-icon" src="/static/pass_scan/ic_want.png" mode="aspectFit" />
 								<text class="left-drawer-item-text">{{ wantMode ? '取消想要' : '标记想要' }}</text>
 							</view>
 							<view class="left-drawer-item" @click="drawerAction('scan')">
-								<text class="left-drawer-item-icon">📷</text>
+								<image class="left-drawer-item-icon" src="/static/scan-barcode.png" mode="aspectFit" />
 								<text class="left-drawer-item-text">扫码查盒</text>
+							</view>
+							<view class="left-drawer-item" @click="drawerAction('scanCard')">
+								<image class="left-drawer-item-icon" src="/static/pass_scan/ic_ocr.png" mode="aspectFit" />
+								<text class="left-drawer-item-text">识卡点亮</text>
 							</view>
 						</view>
 
@@ -1320,6 +1324,11 @@ export default {
 
 		setTimeout(() => this.refreshBoxesHeight(0), 700);
 		// 页面显示重新加载用户数据		this.loadUserData();
+		// 识卡点亮页直接写了本地 ownedCharacters（并留标记），这里补一次账号同步
+		if (uni.getStorageSync('passScanAppliedAt')) {
+			uni.removeStorageSync('passScanAppliedAt');
+			try { this.pushAccountShowcase(); } catch (e) {}
+		}
 
 	},
 
@@ -1623,6 +1632,7 @@ drawerAction(kind) {
 		if (kind === 'overview') this.openSharePreview();
 		else if (kind === 'want') this.toggleWantMode();
 		else if (kind === 'scan') this.startScan();
+		else if (kind === 'scanCard') uni.navigateTo({ url: '/package_card/pass_scan/pass_scan' });
 },
 
 loadTopCollapsed() {
@@ -13662,8 +13672,10 @@ loadThemeSetting() {
 }
 
 .left-drawer-item-icon {
-	width: 48rpx;
-	font-size: 28rpx;
+	width: 40rpx;
+	height: 40rpx;
+	margin-right: 8rpx;
+	flex-shrink: 0;
 }
 
 .left-drawer-item-text {
