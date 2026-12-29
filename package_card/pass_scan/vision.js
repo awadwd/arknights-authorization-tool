@@ -14,7 +14,7 @@
 //
 // 所有函数都只吃普通 JS 数据；在小程序里由页面把 canvas getImageData 的像素传进来。
 
-import { ATLAS_META, NAME_MASKS, NAME_MAP } from "./nameAtlas.js";
+import { ATLAS_META, NAME_MASKS, NAME_MASKS_ALT, NAME_MAP } from "./nameAtlas.js";
 
 const GW = ATLAS_META.w; // 96
 const GH = ATLAS_META.h; // 16
@@ -65,13 +65,14 @@ export function atlasInfo() {
 // ---------------------------------------------------------------------------
 
 /** 像素是否接近「白色文字」：足够亮且几乎无彩度（彩色背景/红色底块都会被排除） */
-function isWhiteAt(px, i) {
+function isWhiteAt(px, i, thr) {
 	const r = px[i];
 	const g = px[i + 1];
 	const b = px[i + 2];
 	const mn = r < g ? (r < b ? r : b) : g < b ? g : b;
 	const mx = r > g ? (r > b ? r : b) : g > b ? g : b;
-	return mn >= 115 && mx - mn <= 80;
+	const t = thr == null ? 115 : thr;
+	return mn >= t && mx - mn <= 80;
 }
 
 /**
@@ -82,7 +83,7 @@ function isWhiteAt(px, i) {
  * @param {{x:number,y:number,w:number,h:number}} rect 要提取的区域（整图像素坐标，会被裁剪到图内）
  * @returns {{bits:Uint8Array, box:{x:number,y:number,w:number,h:number}, density:number}|null}
  */
-export function maskFromRect(px, width, height, rect) {
+export function maskFromRect(px, width, height, rect, thr) {
 	const x0 = Math.max(0, Math.round(rect.x));
 	const y0 = Math.max(0, Math.round(rect.y));
 	const x1 = Math.min(width, Math.round(rect.x + rect.w));
@@ -100,7 +101,7 @@ export function maskFromRect(px, width, height, rect) {
 		let i = ((y0 + y) * width + x0) * 4;
 		const base = y * w;
 		for (let x = 0; x < w; x++, i += 4) {
-			if (isWhiteAt(px, i)) {
+			if (isWhiteAt(px, i, thr)) {
 				mask[base + x] = 1;
 				rowCnt[y]++;
 				colCnt[x]++;
@@ -191,6 +192,251 @@ export function matchMask(bits, topK) {
 }
 
 // ---------------------------------------------------------------------------
+// 远拍 / 合照小字的兜底识别（深水区，结果只作「候选」）
+//
+// 为什么不能复用上面那套：近拍单卡时名字行有 60~100px 高，原流程（固定阈值 115 找
+// 白字行 + 整段收紧成包围盒 + 拉伸到 96x16）就够了。但合照里每张卡只有 ~200x400px、
+// 名字行只有 15~20px 高时，会同时踩三个坑：
+//   ① 字偏灰、和背景对比低，阈值 115 找不到行，要换 140~228 多档阈值；
+//   ② 行段包围盒里混进旁边的高光/白边（实测 LEMUEN 的 bbox 从 65px 被撑到 83px），
+//      一拉伸整行字就全错位 —— 要按「列墨迹最长连续段」把名字本身切出来；
+//   ③ 通行证印的名字是窄体，主图集是 Arial Bold，笔画宽度对不上（正确名字 raw 0.38，
+//      和乱猜一样）；换 Bahnschrift 窄体模板后能降到 0.29~0.31 排第 1。
+// 即便这样，15px 小字的信号仍然很弱（实测 12 张合照格子只有 3 张能排第 1），
+// 所以 recognizePassDeep 永远只产出「候选」，由页面按低置信处理、默认不勾选。
+// ---------------------------------------------------------------------------
+
+/** 把掩码按「行墨迹段 → 列墨迹段」收紧后归一化成 96x16（比 maskFromRect 抗杂边） */
+export function maskFromRectClean(px, width, height, rect, thr) {
+	const x0 = Math.max(0, Math.round(rect.x));
+	const y0 = Math.max(0, Math.round(rect.y));
+	const x1 = Math.min(width, Math.round(rect.x + rect.w));
+	const y1 = Math.min(height, Math.round(rect.y + rect.h));
+	const w = x1 - x0;
+	const h = y1 - y0;
+	if (w < 8 || h < 4) return null;
+	const mask = new Uint8Array(w * h);
+	const rowCnt = new Int32Array(h);
+	let total = 0;
+	for (let y = 0; y < h; y++) {
+		let i = ((y0 + y) * width + x0) * 4;
+		const base = y * w;
+		for (let x = 0; x < w; x++, i += 4) {
+			if (isWhiteAt(px, i, thr)) {
+				mask[base + x] = 1;
+				rowCnt[y]++;
+				total++;
+			}
+		}
+	}
+	if (total < 12) return null;
+	// 1) 行段：行白点数 >= 峰值 8%，允许 1 行空隙，取墨迹最多的一段
+	let peakRow = 0;
+	for (let y = 0; y < h; y++) if (rowCnt[y] > peakRow) peakRow = rowCnt[y];
+	const rowMin = Math.max(1, Math.round(peakRow * 0.08));
+	let bestRun = null;
+	let cur = null;
+	let gap = 0;
+	for (let y = 0; y < h; y++) {
+		if (rowCnt[y] >= rowMin) {
+			if (!cur) cur = { s: y, e: y, ink: 0 };
+			cur.e = y;
+			cur.ink += rowCnt[y];
+			gap = 0;
+		} else if (cur) {
+			gap++;
+			if (gap > 1) {
+				if (!bestRun || cur.ink > bestRun.ink) bestRun = cur;
+				cur = null;
+				gap = 0;
+			}
+		}
+	}
+	if (cur && (!bestRun || cur.ink > bestRun.ink)) bestRun = cur;
+	if (!bestRun) return null;
+	const rs = bestRun.s;
+	const re = bestRun.e;
+	const bh = re - rs + 1;
+	// 2) 列段：只统计行段内，按列墨迹连续段（允许字间距 <= 0.5 行高）取墨迹最多的一段
+	const cc = new Int32Array(w);
+	for (let y = rs; y <= re; y++) {
+		const base = y * w;
+		for (let x = 0; x < w; x++) if (mask[base + x]) cc[x]++;
+	}
+	const colMin = Math.max(1, Math.round(bh * 0.05));
+	const maxGap = Math.max(2, Math.round(bh * 0.5));
+	let bestCol = null;
+	cur = null;
+	gap = 0;
+	for (let x = 0; x < w; x++) {
+		if (cc[x] >= colMin) {
+			if (!cur) cur = { l: x, r: x, ink: 0 };
+			cur.r = x;
+			cur.ink += cc[x];
+			gap = 0;
+		} else if (cur) {
+			gap++;
+			if (gap > maxGap) {
+				if (!bestCol || cur.ink > bestCol.ink) bestCol = cur;
+				cur = null;
+				gap = 0;
+			}
+		}
+	}
+	if (cur && (!bestCol || cur.ink > bestCol.ink)) bestCol = cur;
+	if (!bestCol) return null;
+	const lx = bestCol.l;
+	const rx = bestCol.r;
+	const bw = rx - lx + 1;
+	// 3) 在列范围内收紧上下边界
+	const rowsIn = new Int32Array(h);
+	for (let y = rs; y <= re; y++) {
+		const base = y * w;
+		for (let x = lx; x <= rx; x++) if (mask[base + x]) rowsIn[y]++;
+	}
+	let ty = rs;
+	let by = re;
+	while (ty < by && rowsIn[ty] === 0) ty++;
+	while (by > ty && rowsIn[by] === 0) by--;
+	const fh = by - ty + 1;
+	if (bw < 6 || fh < 4) return null;
+	// 4) 面积平均下采样到 96x16
+	const bits = new Uint8Array(NBITS);
+	let ones = 0;
+	for (let gy = 0; gy < GH; gy++) {
+		const sy0 = ty + (gy * fh) / GH;
+		const sy1 = ty + ((gy + 1) * fh) / GH;
+		const iy0 = Math.floor(sy0);
+		const iy1 = Math.max(iy0 + 1, Math.ceil(sy1));
+		for (let gx = 0; gx < GW; gx++) {
+			const sx0 = lx + (gx * bw) / GW;
+			const sx1 = lx + ((gx + 1) * bw) / GW;
+			const ix0 = Math.floor(sx0);
+			const ix1 = Math.max(ix0 + 1, Math.ceil(sx1));
+			let sum = 0;
+			let cnt = 0;
+			for (let y = iy0; y < iy1 && y <= by; y++) {
+				const base = y * w;
+				for (let x = ix0; x < ix1 && x <= rx; x++) {
+					sum += mask[base + x];
+					cnt++;
+				}
+			}
+			if (cnt && sum / cnt > 0.45) {
+				bits[gy * GW + gx] = 1;
+				ones++;
+			}
+		}
+	}
+	return { bits, box: { x: x0 + lx, y: y0 + ty, w: bw, h: fh }, density: ones / NBITS };
+}
+
+let _atlasAltBits = null;
+/** 第二套（窄体）图集位图，懒解码 */
+export function getAltAtlasBits() {
+	if (_atlasAltBits) return _atlasAltBits;
+	const map = {};
+	for (const k in NAME_MASKS_ALT) {
+		const bytes = b64decode(NAME_MASKS_ALT[k]);
+		const bits = new Uint8Array(NBITS);
+		for (let i = 0; i < NBITS; i++) bits[i] = (bytes[i >> 3] >> (7 - (i & 7))) & 1;
+		map[k] = bits;
+	}
+	_atlasAltBits = map;
+	return map;
+}
+
+/**
+ * 远拍 / 合照小字兜底识别：
+ *   多档阈值 × 多档左侧白条让开比例找行段 → 只留名字区（卡片 50%~88% 高）里的行
+ *   → maskFromRectClean 切干净 → 主图集 / 窄体图集取较低的原始汉明分 → 按分排序合并。
+ *   分数不是概率；ok 只在 raw <= acceptScore（默认 0.3）时为 true（近拍才可能）。
+ * @param {{acceptScore?:number, topK?:number, stripSkips?:number[], thresholds?:number[]}} [opts]
+ */
+export function recognizePassDeep(px, width, height, area, opts) {
+	const o = opts || {};
+	const accept = o.acceptScore == null ? 0.3 : o.acceptScore;
+	const topK = o.topK || 6;
+	const rawAr = area || { x: 0, y: 0, w: width, h: height };
+	const skips = Array.isArray(o.stripSkips) && o.stripSkips.length ? o.stripSkips : [0, 0.1, 0.2, 0.3];
+	const thrs = Array.isArray(o.thresholds) && o.thresholds.length ? o.thresholds : [150, 195, 215, 228];
+	const pads = [0, 1];
+	const atlas = getAtlasBits();
+	const altAtlas = getAltAtlasBits();
+	// 1) 收集行段并用 clean 掩码切出候选文本（框完全相同的去重）
+	const masks = [];
+	const seenKey = {};
+	let tried = 0;
+	for (let si = 0; si < skips.length; si++) {
+		const skip = skips[si];
+		const ar = { x: rawAr.x + rawAr.w * skip, y: rawAr.y, w: rawAr.w * (1 - skip), h: rawAr.h };
+		for (let ti = 0; ti < thrs.length; ti++) {
+			const thr = thrs[ti];
+			const bs = findTextBands(px, width, height, ar, thr);
+			tried += bs.length;
+			for (let bi = 0; bi < bs.length; bi++) {
+				const b = bs[bi];
+				const cy = (b.y + b.h / 2 - rawAr.y) / rawAr.h;
+				if (cy < 0.5 || cy > 0.88) continue;
+				if (b.w / b.h < 1.4) continue;
+				for (let pi = 0; pi < pads.length; pi++) {
+					const pad = pads[pi];
+					const m = maskFromRectClean(
+						px,
+						width,
+						height,
+						{ x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 },
+						thr
+					);
+					if (!m || m.density < 0.05 || m.density > 0.55) continue;
+					if (m.box.w / m.box.h < 1.8) continue;
+					const k = m.box.x + "," + m.box.y + "," + m.box.w + "," + m.box.h;
+					if (seenKey[k]) continue;
+					seenKey[k] = 1;
+					masks.push({ m, thr });
+				}
+			}
+		}
+	}
+	// 2) 逐候选文本比对两套图集，每个键只留最低分
+	const agg = {};
+	for (let mi = 0; mi < masks.length; mi++) {
+		const m = masks[mi].m;
+		for (const k in atlas) {
+			const s0 = hamming(m.bits, atlas[k]);
+			const s1 = altAtlas[k] ? hamming(m.bits, altAtlas[k]) : 1;
+			const s = s0 < s1 ? s0 : s1;
+			if (!agg[k] || s < agg[k].raw) {
+				agg[k] = { key: k, raw: s, matches: NAME_MAP[k] || [], ens: (NAME_MAP[k] || []).map((x) => x.en), box: m.box, thr: masks[mi].thr };
+			}
+		}
+	}
+	const all = Object.keys(agg).map((k) => agg[k]);
+	all.sort((a, b) => a.raw - b.raw);
+	if (!all.length) return { ok: false, deep: true, reason: 'no-text-line', score: 1, key: '', candidates: [], box: null, tried };
+	const top = all.slice(0, topK).map((c) => ({
+		key: c.key,
+		score: c.raw,
+		matches: c.matches,
+		ens: c.ens,
+		box: c.box,
+		thr: c.thr,
+	}));
+	const head = top[0];
+	return {
+		ok: head.score <= accept,
+		deep: true,
+		score: head.score,
+		key: head.key,
+		candidates: top,
+		box: head.box,
+		thr: head.thr,
+		tried,
+		all: all.slice(0, 8),
+	};
+}
+
+// ---------------------------------------------------------------------------
 // 整张照片：找「粗体白色文字行」并逐个尝试
 // ---------------------------------------------------------------------------
 
@@ -199,7 +445,7 @@ export function matchMask(bits, topK) {
  * @param {ArrayLike<number>} px RGBA
  * @returns {{x:number,y:number,w:number,h:number}[]}
  */
-export function findTextBands(px, width, height, area) {
+export function findTextBands(px, width, height, area, thr) {
 	const x0 = Math.max(0, Math.round(area.x));
 	const y0 = Math.max(0, Math.round(area.y));
 	const x1 = Math.min(width, Math.round(area.x + area.w));
@@ -213,7 +459,7 @@ export function findTextBands(px, width, height, area) {
 	for (let y = 0; y < h; y++) {
 		let i = ((y0 + y) * width + x0) * 4;
 		for (let x = 0; x < w; x++, i += 4) {
-			if (isWhiteAt(px, i)) {
+			if (isWhiteAt(px, i, thr)) {
 				rowCnt[y]++;
 				colCnt[x]++;
 			}
@@ -270,7 +516,7 @@ export function findTextBands(px, width, height, area) {
 		const cCnt = new Int32Array(w);
 		for (let yy = s; yy <= e; yy++) {
 			let i = ((y0 + yy) * width + x0) * 4;
-			for (let x = 0; x < w; x++, i += 4) if (isWhiteAt(px, i)) cCnt[x]++;
+			for (let x = 0; x < w; x++, i += 4) if (isWhiteAt(px, i, thr)) cCnt[x]++;
 		}
 		// 只取「最长的一段连续白点列」（字间空隙允许 <= 1.2 倍行高）：
 		// 这样能甩掉同一行远处零散的高光/白底。
@@ -332,29 +578,37 @@ export function recognizePass(px, width, height, area, opts) {
 	// 左侧约 1/5 是印着 RHODES ISLAND / 条码的白色边条（含亚克力白边反光），整列都是白的，扫描时让开
 	const skipL = o.stripSkip == null ? 0.2 : o.stripSkip;
 	const ar = { x: rawAr.x + rawAr.w * skipL, y: rawAr.y, w: rawAr.w * (1 - skipL - 0.01), h: rawAr.h };
-	const bands = findTextBands(px, width, height, ar);
+	// 白字阈值档位：近拍高对比用默认 115 就够；合照/远拍/反光小字整体偏灰，要抬高阈值才分得开字和底
+	const thrs = Array.isArray(o.thresholds) && o.thresholds.length ? o.thresholds : [o.thr == null ? 115 : o.thr];
 	let best = null;
+	let tried = 0;
 	const all = [];
-	for (let i = 0; i < bands.length; i++) {
-		const m = maskFromRect(px, width, height, bands[i]);
-		if (!m) continue;
-		// 名字行不可能是细长条：宽高比过小/密度过低直接跳过
-		if (m.box.w / m.box.h < 1.3) continue;
-		if (m.density < 0.05) continue;
-		const cands = matchMask(m.bits, topK);
-		const cur = { score: cands[0].score, key: cands[0].key, candidates: cands, box: m.box, density: m.density };
-		all.push(cur);
-		if (!best || cur.score < best.score) best = cur;
+	for (let ti = 0; ti < thrs.length; ti++) {
+		const thr = thrs[ti];
+		const bands = findTextBands(px, width, height, ar, thr);
+		tried += bands.length;
+		for (let i = 0; i < bands.length; i++) {
+			const m = maskFromRect(px, width, height, bands[i], thr);
+			if (!m) continue;
+			// 名字行不可能是细长条：宽高比过小/密度过低直接跳过
+			if (m.box.w / m.box.h < 1.3) continue;
+			if (m.density < 0.05) continue;
+			const cands = matchMask(m.bits, topK);
+			const cur = { score: cands[0].score, key: cands[0].key, candidates: cands, box: m.box, density: m.density, thr };
+			all.push(cur);
+			if (!best || cur.score < best.score) best = cur;
+		}
 	}
 	all.sort((a, b) => a.score - b.score);
-	if (!best) return { ok: false, reason: "no-text-line", score: 1, key: "", candidates: [], box: null, tried: bands.length };
+	if (!best) return { ok: false, reason: "no-text-line", score: 1, key: "", candidates: [], box: null, tried };
 	const out = {
 		ok: best.score <= accept,
 		score: best.score,
 		key: best.key,
 		candidates: best.candidates,
 		box: best.box,
-		tried: bands.length,
+		tried,
+		thr: best.thr,
 		all: all.slice(0, 6),
 	};
 	if (!out.ok) out.reason = "below-accept";

@@ -2233,16 +2233,21 @@ loadThemeSetting() {
 		// 从网络加载数据
 
 		async loadDataFromNetwork() {
-
+			let loading = false;
+			const closeLoading = () => {
+				if (!loading) return;
+				loading = false;
+				uni.hideLoading();
+			};
 			try {
 
 				uni.showLoading({ title: '加载中...' });
-
+				loading = true;
 
 
 				// 统一走 boxLoader：本地原始缓存 → 自建接口 → 兜底，不再直连 raw/jsDelivr
 				const loaded = await loadBoxes();
-				uni.hideLoading();
+				closeLoading();
 				const res = loaded && Array.isArray(loaded.data) && loaded.data.length
 					? { statusCode: 200, data: loaded.data }
 					: { statusCode: 502, data: null };
@@ -2296,7 +2301,7 @@ loadThemeSetting() {
 			} catch (error) {
 				this.logError(error);
 
-				uni.hideLoading();
+				closeLoading();
 
 				console.error('网络加载失败:', error);
 

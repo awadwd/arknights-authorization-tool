@@ -10,6 +10,10 @@
 					<text class="pane-tab" :class="{ active: mobilePane === 'box' }" @click="switchPane('box')">按盒号查询干员</text>
 				</view>
 				<text class="toolbar-hint">左右两栏可同时查询，结果各自保留</text>
+				<view class="toolbar-ocr-btn" @click="openPassScan">
+					<image class="toolbar-ocr-ic" src="/static/pass_scan/ic_ocr.png" mode="aspectFit" />
+					<text class="toolbar-ocr-t">识卡</text>
+				</view>
 				<button class="advanced-filter-btn" @click="openAdvancedFilter">筛选</button>
 			</view>
 
@@ -1129,6 +1133,8 @@ const SEARCH_HISTORY_MAX = 20;
 		            console.log('搜索词数据在有效期内，使用本地缓存');
 		        }
 		    }
+		    // 从识卡 / 扫码等页面 navigateBack 回来时只走 onShow（不再走 onLoad），补一次待查词消费
+		    this.consumeSearchRequest();
 		},
 		onShareAppMessage() {
 			let title = '方舟通行证谷子查询工具-搜索工具';
@@ -1541,6 +1547,47 @@ validateSearchWords(searchWords) {
 			syncQueryField() {
 				if (this.searchType === 'character') this.charQuery = this.searchText;
 				else this.boxQuery = this.searchText;
+			},
+
+			// 识卡点亮的「查该干员所在盒号 / 查盒号内干员」把待查词写进本地后 navigateBack 回来，
+			// 页面已在栈里不会再走 onLoad，这里补消费一次（onLoad 里首次进入的逻辑不动）
+			consumeSearchRequest() {
+				let type = '';
+				let q = '';
+				const charName = uni.getStorageSync('searchCharacterName');
+				if (charName) {
+					type = 'character';
+					q = String(charName);
+					uni.removeStorageSync('searchCharacterName');
+				} else {
+					const scannedBoxId = uni.getStorageSync('scannedBoxId');
+					if (scannedBoxId) {
+						type = 'box';
+						q = String(scannedBoxId);
+						uni.removeStorageSync('scannedBoxId');
+					}
+				}
+				if (!type || !q) return;
+				this.searchType = type;
+				this.mobilePane = type;
+				this.activeField = type;
+				this.searchText = q;
+				this.syncQueryField();
+				this.showSearchSuggestions = false;
+				if (this.characterData && this.characterData.length > 0) {
+					this.$nextTick(() => { this.handleSearch(); });
+				} else {
+					// 数据还没加载完：交给 loadLocalData / 更新完成后的 shouldAutoSearch 兜底
+					this.shouldAutoSearch = true;
+				}
+			},
+
+			// 识卡查询入口：拍照识别通行证 → 回本页按干员名查所在盒号
+			openPassScan() {
+				uni.navigateTo({
+					url: '/package_card/pass_scan/pass_scan?from=search',
+					fail() { uni.showToast({ title: '打不开识卡页面', icon: 'none' }); }
+				});
 			},
 
 			onFieldFocus(type) {
@@ -3727,6 +3774,34 @@ validateSearchWords(searchWords) {
 
 	.pane-tab:active {
 		transform: scale(0.98);
+	}
+
+	/* 工具栏里的识卡查询入口：图标 + 文字，高度与筛选按钮一致 */
+	.toolbar-ocr-btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		margin: 0 0 0 auto;
+		height: 60rpx;
+		padding: 0 14rpx;
+		border-radius: 10rpx;
+		background: #ecfdf3;
+		border: 1rpx solid #86efac;
+		color: #16a34a;
+		box-sizing: border-box;
+	}
+	.toolbar-ocr-ic {
+		width: 30rpx;
+		height: 30rpx;
+		margin-right: 6rpx;
+	}
+	.toolbar-ocr-t {
+		font-size: 22rpx;
+		font-weight: 600;
+		color: #16a34a;
+		white-space: nowrap;
 	}
 
 	/* 手机端筛选按钮与 tab 同高，别把 tab 挤窄 */
@@ -9393,6 +9468,18 @@ validateSearchWords(searchWords) {
 			padding: 9px 18px;
 			font-size: 13.5px;
 			border-radius: 9px;
+		}
+		html.is-win-shell .toolbar-ocr-btn {
+			height: auto;
+			padding: 7px 12px;
+			border-radius: 9px;
+		}
+		html.is-win-shell .toolbar-ocr-ic {
+			width: 16px;
+			height: 16px;
+		}
+		html.is-win-shell .toolbar-ocr-t {
+			font-size: 13px;
 		}
 
 		html.is-win-shell .search-footer {
