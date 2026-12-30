@@ -231,7 +231,37 @@ jobs:
             -o windows/dist/setup
           # GitHub Release 附件必须用 ASCII 名，中文会被吞掉
           cp -f windows/dist/setup/AkPassportSetup.exe "windows/dist/Arknights-Authorization-Win-$VER-Setup.exe"
+          cp -f windows/dist/setup/AkPassportSetup.exe "windows/dist/Arknights-Authorization-Win-$VER-Setup.exe"
           ls -la windows/dist
+
+      - name: 验证安装器实际装出的包体（版本 + 识卡页面 + 图标资源）
+        shell: pwsh
+        env:
+          FULL_VER: ${{ needs.prepare.outputs.full_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem windows/dist -Filter '*-Setup.exe' | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'ak-setup-verify'
+          $data = Join-Path $env:RUNNER_TEMP 'ak-setup-verify-data'
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          Write-Host "installer: $($setup.Name) ($([math]::Round($setup.Length/1MB,1)) MB)"
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/silent","/dir=$dir","/datadir=$data","/keepdata" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "静默安装失败，退出码 $($p.ExitCode)" }
+          $exe = Join-Path $dir 'AkPassport.Win.exe'
+          if (-not (Test-Path $exe)) { throw '安装后缺少 AkPassport.Win.exe' }
+          $ver = (Get-Item $exe).VersionInfo.ProductVersion
+          Write-Host "installed exe ProductVersion = $ver"
+          if (-not $ver.StartsWith($env:FULL_VER)) { throw "安装后的程序版本是 $ver，期望以 $env:FULL_VER 开头" }
+          $assets = Join-Path $dir 'wwwroot\assets'
+          $scan = @(Get-ChildItem $assets -Filter '*pass_scan*' -ErrorAction SilentlyContinue)
+          if ($scan.Count -eq 0) { throw '安装后的 wwwroot 缺少 pass_scan 分包（识卡页）' }
+          $cs = Get-ChildItem $assets -Filter 'package_card-card_share-*.js' | Select-Object -First 1
+          if (-not $cs) { throw '安装后的 wwwroot 缺少 card_share 分包' }
+          $txt = Get-Content $cs.FullName -Raw -Encoding UTF8
+          if ($txt -notmatch '识卡点亮') { throw '安装后的 card_share 里没有「识卡点亮」入口' }
+          $icons = @(Get-ChildItem (Join-Path $dir 'wwwroot\static\icons') -Filter '*.png' -ErrorAction SilentlyContinue)
+          if ($icons.Count -lt 50) { throw "安装后的图标资源不完整（$($icons.Count) 个）" }
+          Write-Host "OK: 版本 $ver / pass_scan $($scan.Count) 个文件 / icons $($icons.Count) 张 / 识卡点亮入口存在"
 
       - name: 代码签名（安装程序，可选）
         if: env.WINDOWS_CERT_PFX_BASE64 != ''
