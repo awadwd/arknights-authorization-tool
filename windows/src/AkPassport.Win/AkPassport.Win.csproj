@@ -15,11 +15,10 @@
 		<LangVersion>latest</LangVersion>
 		<ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-		<!-- 版本号只在发布时改这里；界面「设置 → 关于」读 InformationalVersion -->
+		<!-- 版本号只在发布时改这里；发布工作流用 -p:Version=<tag> 覆盖。
+		     AssemblyVersion / FileVersion / InformationalVersion 由 SDK 从 Version 自动派生，
+		     不要再手写死值：之前写死 1.50.59 导致 -p:Version 盖不住，「关于」一直显示 1.50.59。 -->
 		<Version>1.50.63</Version>
-		<AssemblyVersion>1.50.59</AssemblyVersion>
-		<FileVersion>1.50.59</FileVersion>
-		<InformationalVersion>1.50.59</InformationalVersion>
 		<Product>方舟通行证谷子查询工具</Product>
 		<AssemblyTitle>方舟通行证谷子查询工具</AssemblyTitle>
 	</PropertyGroup>
