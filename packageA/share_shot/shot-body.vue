@@ -34,7 +34,7 @@
 				</view>
 
 				<view class="op-row special" v-else>
-					<text class="op-emoji-big">✨</text>
+					<view class="op-emoji-big"><ak-icon name="sparkle" size="80" /></view>
 				</view>
 
 				<view class="reason-box">
@@ -43,7 +43,7 @@
 				</view>
 
 				<view class="warn-box" v-if="payload.warn">
-					<text class="warn-label">⚠ 慎重</text>
+					<view class="warn-label ak-inline"><ak-icon name="warning-on" size="22" /><text>慎重</text></view>
 					<text class="warn-text">{{ payload.warn }}</text>
 				</view>
 

@@ -53,7 +53,7 @@
 						<text class="ps-cand-en">{{ it.en || it.cn }} · 盒号 {{ it.boxId }}</text>
 					</view>
 					<text class="ps-cand-score">{{ it.elite === 2 ? '精二' : '精一' }}</text>
-					<text v-if="!it._skip" class="ps-cand-check">✓</text>
+					<ak-icon v-if="!it._skip" class="ps-cand-check" name="check-circle-success" size="30" />
 				</view>
 				<text v-if="importMissing" class="ps-warn">{{ importMissing }} 条因英文名不在内置名单里无法写入，已自动取消。</text>
 				<view class="ps-row">
@@ -72,6 +72,10 @@
 			<view class="ps-mode-bar">
 				<view class="ps-mode-item" :class="{ active: !gridMode }" @click="setGridMode(false)">自由框选</view>
 				<view class="ps-mode-item" :class="{ active: gridMode }" @click="setGridMode(true)">多卡网格切分</view>
+			</view>
+			<view class="ps-auto-bar">
+				<view class="ps-auto-btn" :class="{ disabled: autoBusy || busy }" @click="autoLocate">{{ autoBusy ? '正在找卡牌…' : '自动框出卡牌' }}</view>
+				<text class="ps-auto-hint">{{ autoHint || '用卡面左侧竖排 RHODES ISLAND 大字自动找卡并计数' }}</text>
 			</view>
 			<view v-if="gridMode" class="ps-grid-bar">
 				<view class="ps-step">
@@ -105,7 +109,7 @@
 					:style="boxStyle(b)"
 				>
 					<text class="ps-rect-tag">{{ gridMode ? '区域' : (bi + 1) }}</text>
-					<view v-if="!gridMode && boxes.length > 1" class="ps-rect-del" @click.stop="removeBox(b.id)">✕</view>
+					<view v-if="!gridMode && boxes.length > 1" class="ps-rect-del" @click.stop="removeBox(b.id)"><ak-icon name="close" size="20" tone="white" /></view>
 					<view v-if="b.id === activeId" class="ps-handle h-tl"></view>
 					<view v-if="b.id === activeId" class="ps-handle h-tr"></view>
 					<view v-if="b.id === activeId" class="ps-handle h-bl"></view>
@@ -132,15 +136,15 @@
 					<text class="ps-sec ps-sec-inline">识别到 {{ items.length }} 张卡（勾选要写入展柜的）</text>
 					<text class="ps-link" @click="toggleAll">{{ allChecked ? '全不选' : '全选' }}</text>
 				</view>
-				<text v-if="uncheckedCount" class="ps-weak-tip">⚠ 有 {{ uncheckedCount }} 张没有默认勾选：合照里的小字容易认错，请展开核对（或手动修正）后再点勾选</text>
+				<view v-if="uncheckedCount" class="ps-weak-tip"><ak-icon name="warning-on" size="24" /><text>有 {{ uncheckedCount }} 张没有默认勾选：合照里的小字容易认错，请展开核对（或手动修正）后再点勾选</text></view>
 
 				<view v-for="(it, ii) in items" :key="it.key" class="ps-item" :class="{ checked: it.checked, open: expandedId === it.key }">
 					<view class="ps-item-head" @click="toggleExpand(it)">
-						<view class="ps-check" :class="{ on: it.checked }" @click.stop="toggleChecked(it)">{{ it.checked ? '✓' : '' }}</view>
+						<view class="ps-check" :class="{ on: it.checked }" @click.stop="toggleChecked(it)"><ak-icon v-if="it.checked" name="check" size="24" tone="white" /></view>
 						<view class="ps-item-main">
 							<text class="ps-item-title">卡{{ ii + 1 }} · {{ it.char ? it.char.cn : '未识别' }}</text>
 							<text class="ps-item-sub" v-if="it.char">{{ it.char.en || '' }} · {{ it.elite === 2 ? '精二' : '精一' }} · {{ it.boxId ? ('盒号 ' + it.boxId) : '未选盒号' }}</text>
-							<text class="ps-item-sub warn" v-else>没识别出名字，点「修改」手动选</text>
+							<text class="ps-item-sub warn" v-else>没把握认准名字：展开点候选，或点「修改」手动输入</text>
 						</view>
 						<text class="ps-item-tag" :class="{ good: it.manual || it.confident, weak: !it.manual && !it.confident }">{{ it.manual ? '已手动' : (it.confident ? '识别' : '低置信') }}</text>
 						<view class="ps-item-edit" @click.stop="toggleExpand(it)">{{ expandedId === it.key ? '收起' : '修改' }}</view>
@@ -160,7 +164,7 @@
 								<text class="ps-cand-en">{{ c.en }}</text>
 							</view>
 							<text class="ps-cand-score" :class="{ good: c.good }">{{ c.scoreText }}</text>
-							<text v-if="it.chosenId === c.id" class="ps-cand-check">✓</text>
+							<ak-icon v-if="it.chosenId === c.id" class="ps-cand-check" name="check-circle-success" size="30" />
 						</view>
 						<text v-if="!it.candRows.length" class="ps-warn">没找到能对上的名字。可以靠近一点、换个角度重拍；或在下面手动输入干员名。</text>
 
@@ -225,11 +229,9 @@
 </template>
 
 <script>
-import {
-	recognizePass,
-	recognizePassDeep,
-	estimateElite
-} from './vision.js';
+import { estimateElite } from './vision.js';
+import { recognizeSoft } from './visionSoft.js';
+import { locateCards } from './cardLocator.js';
 import charDoc from '@/utils/charStyleData.js';
 import { loadBoxes } from '@/utils/boxLoader.js';
 import { buildResultJson, parseResultFile, lightItems } from './passCode.js';
@@ -257,6 +259,8 @@ export default {
 			gridCols: 2,
 			drag: { mode: '', sx: 0, sy: 0, boxId: 0, box: null },
 			busy: false,
+			autoBusy: false,
+			autoHint: '',
 			fromSearch: false,
 
 			// 识别结果：每张卡一条，独立候选/精一精二/盒号
@@ -484,6 +488,8 @@ export default {
 					this.expandedId = '';
 					this.step = 'crop';
 					this.busy = false;
+					this.autoBusy = false;
+					this.autoHint = '';
 					this.$nextTick(() => this.measureStage());
 				},
 				fail: () => {
@@ -603,6 +609,112 @@ export default {
 			this.removeBox(this.activeId);
 		},
 
+		// ---------------- 自动框出卡牌（字标模板匹配 + 计数） ----------------
+		// 用字标模板匹配找卡：识别到 N 张就生成 N 个框；一张都没找到则不动现有框，退回手动框选。
+		async autoLocate() {
+			if (this.autoBusy || this.busy) return;
+			if (!this.imgPath || !this.natW || !this.natH) return;
+			this.autoBusy = true;
+			this.autoHint = '';
+			uni.showLoading({ title: '正在找卡牌…', mask: true });
+			try {
+				// 读像素的长边：2080（= 520×4；内部再按 maxSide 520 做 4×4 区域平均，画布只做轻量缩小，锯齿少、小字标更稳）
+				const READ_MAX = 2080;
+				const rsc = Math.min(1, READ_MAX / Math.max(this.natW, this.natH));
+				const outW = Math.max(16, Math.round(this.natW * rsc));
+				const outH = Math.max(16, Math.round(this.natH * rsc));
+				const px = await this.readFullPixels(outW, outH);
+				// 让 loading 先渲染出来，再做重计算
+				await new Promise((resolve) => setTimeout(resolve, 60));
+				const found = locateCards(px, outW, outH, { maxSide: 520 });
+				// found 的坐标是「读像素用的缩放画布」像素（outW×outH），不是原图像素
+				this.applyAutoBoxes(found || [], outW, outH);
+			} catch (e) {
+				console.error('autoLocate failed', e);
+				uni.hideLoading();
+				this.autoBusy = false;
+				this.autoHint = '自动找卡出错，请手动框出';
+				uni.showToast({ title: '自动找卡出错，请手动框出', icon: 'none', duration: 2400 });
+				return;
+			}
+			uni.hideLoading();
+			this.autoBusy = false;
+		},
+		applyAutoBoxes(found, bufW, bufH) {
+			// found 的坐标是读像素画布（bufW×bufH）像素 → 换算成显示坐标，和手动框同一套（display px）
+			const kx = this.dispW / (bufW || this.natW);
+			const ky = this.dispH / (bufH || this.natH);
+			const next = [];
+			for (let i = 0; i < found.length; i++) {
+				const c = found[i];
+				let w = Math.round(c.w * kx);
+				let h = Math.round(c.h * ky);
+				// 显示尺寸可能很小（合照里一张卡在屏幕上只有几十像素），但按原图比例读像素仍够清晰，不能套用 MIN_CROP
+				if (w < 6 || h < 8) continue;
+				w = Math.min(w, this.dispW);
+				h = Math.min(h, this.dispH);
+				let x = Math.round(c.x * kx);
+				let y = Math.round(c.y * ky);
+				x = Math.max(0, Math.min(this.dispW - w, x));
+				y = Math.max(0, Math.min(this.dispH - h, y));
+				next.push({ id: this.nextBoxId++, x, y, w, h });
+			}
+			if (!next.length) {
+				// 没识别到：保留当前框（默认单框 / 手动框），退回手动框选
+				this.autoHint = '没识别到卡牌，请手动框出';
+				uni.showToast({ title: '没识别到卡牌，请手动框出', icon: 'none', duration: 2400 });
+				return;
+			}
+			this.boxes = next;
+			this.activeId = next[0].id;
+			this.gridMode = false;
+			this.autoHint = '已框出 ' + next.length + ' 张，可拖动微调后再识别';
+			uni.showToast({ title: '已框出 ' + next.length + ' 张卡牌', icon: 'none', duration: 2000 });
+			this.$nextTick(() => this.measureStage());
+		},
+		// 读整张图（缩放后）的像素：H5 / App 走 canvas drawImage，微信走离屏 canvas
+		async readFullPixels(outW, outH) {
+			const t = { sx: 0, sy: 0, sw: this.natW, sh: this.natH, outW, outH, inner: null };
+			// #ifdef MP-WEIXIN
+			const canvas = wx.createOffscreenCanvas({ type: '2d', width: outW, height: outH });
+			const ctx = canvas.getContext('2d');
+			const img = canvas.createImage();
+			await new Promise((resolve, reject) => {
+				img.onload = resolve;
+				img.onerror = reject;
+				img.src = this.imgPath;
+			});
+			ctx.drawImage(img, 0, 0, img.width || this.natW, img.height || this.natH, 0, 0, outW, outH);
+			return ctx.getImageData(0, 0, outW, outH).data;
+			// #endif
+			// #ifdef APP-PLUS
+			let img = null;
+			let err = null;
+			try {
+				const dataUrl = await this.withTimeout(this.readAppImageDataUrl(), 15000, 'read data url timeout');
+				img = await this.loadDomImage(dataUrl, 12000);
+			} catch (e) {
+				err = e;
+				console.error('readFullPixels app dataUrl path failed', e);
+			}
+			if (!img) {
+				try {
+					img = await this.loadDomImage(this.imgPath, 8000);
+				} catch (e) {
+					err = err || e;
+				}
+			}
+			if (!img) throw new Error('图片加载失败' + (err && err.message ? '：' + err.message : ''));
+			const arr = this.readViaLoadedImage(img, [t]);
+			return arr[0].px;
+			// #endif
+			// #ifdef H5
+			const img = await this.loadDomImage(this.imgPath, 12000);
+			const arr = this.readViaLoadedImage(img, [t]);
+			return arr[0].px;
+			// #endif
+		},
+
 		// ---------------- 框选手势（作用于当前选中的框） ----------------
 		cornerMode(r, x, y, near) {
 			const n = near || 34;
@@ -677,24 +789,43 @@ export default {
 		},
 
 		// ---------------- 读像素 + 识别（一次读多框） ----------------
+		// 裁框外扩 12%：网格切分/手画框经常把名字首尾一两个字母切在框外，外扩后能把被切的字母找回来；
+		// 同时把「紧框」坐标传给识别引擎（inner），引擎会跑「扩边视图 + 紧框视图」两份并取高分。
 		async readBoxesPixels(boxList) {
 			const kx = this.natW / this.dispW;
 			const ky = this.natH / this.dispH;
 			// 输出尺寸：长边不超过 1400，够名字行 ≥ 40px 又不会让 getImageData 太大
 			const MAXSIDE = 1400;
+			const EXPAND = 0.12;
 			const targets = boxList.map((r) => {
-				const sx = Math.max(0, Math.round(r.x * kx));
-				const sy = Math.max(0, Math.round(r.y * ky));
-				const sw = Math.max(8, Math.min(this.natW - sx, Math.round(r.w * kx)));
-				const sh = Math.max(8, Math.min(this.natH - sy, Math.round(r.h * ky)));
+				const bx = r.x * kx;
+				const by = r.y * ky;
+				const bw = Math.max(8, r.w * kx);
+				const bh = Math.max(8, r.h * ky);
+				const mx = bw * EXPAND;
+				const my = bh * EXPAND;
+				const ex0 = Math.max(0, Math.floor(bx - mx));
+				const ey0 = Math.max(0, Math.floor(by - my));
+				const ex1 = Math.min(this.natW, Math.ceil(bx + bw + mx));
+				const ey1 = Math.min(this.natH, Math.ceil(by + bh + my));
+				const sw = Math.max(8, ex1 - ex0);
+				const sh = Math.max(8, ey1 - ey0);
 				const sc = Math.min(1, MAXSIDE / Math.max(sw, sh));
+				const outW = Math.max(16, Math.round(sw * sc));
+				const outH = Math.max(16, Math.round(sh * sc));
+				// 紧框在裁片里的位置（裁片像素坐标）
+				const ix0 = Math.max(0, Math.min(outW - 8, Math.round((bx - ex0) * sc)));
+				const iy0 = Math.max(0, Math.min(outH - 8, Math.round((by - ey0) * sc)));
+				const ix1 = Math.max(ix0 + 8, Math.min(outW, Math.round((bx + bw - ex0) * sc)));
+				const iy1 = Math.max(iy0 + 8, Math.min(outH, Math.round((by + bh - ey0) * sc)));
 				return {
-					sx,
-					sy,
+					sx: ex0,
+					sy: ey0,
 					sw,
 					sh,
-					outW: Math.max(16, Math.round(sw * sc)),
-					outH: Math.max(16, Math.round(sh * sc))
+					outW,
+					outH,
+					inner: { x: ix0, y: iy0, w: ix1 - ix0, h: iy1 - iy0 }
 				};
 			});
 			const out = [];
@@ -710,76 +841,225 @@ export default {
 					img.src = this.imgPath;
 				});
 				ctx.drawImage(img, t.sx, t.sy, t.sw, t.sh, 0, 0, t.outW, t.outH);
-				out.push({ px: ctx.getImageData(0, 0, t.outW, t.outH).data, w: t.outW, h: t.outH });
+				out.push({ px: ctx.getImageData(0, 0, t.outW, t.outH).data, w: t.outW, h: t.outH, inner: t.inner });
 			}
 			// #endif
-			// #ifndef MP-WEIXIN
-			const img2 = new Image();
-			img2.src = this.imgPath;
-			await new Promise((resolve, reject) => {
-				if (img2.complete) return resolve();
-				img2.onload = resolve;
-				img2.onerror = reject;
+			// #ifdef APP-PLUS
+			// App 端 WebView 里 <img> 直接加载本地路径可能失败，也可能被当成跨源把 canvas 标脏、getImageData 直接抛错。
+			// 所以先用 plus.io 把文件读成 dataURL 再画（dataURL 不会标脏 canvas），失败才退回本地路径直连。
+			let appImg = null;
+			let appErr = null;
+			try {
+				const dataUrl = await this.withTimeout(this.readAppImageDataUrl(), 15000, 'read data url timeout');
+				appImg = await this.loadDomImage(dataUrl, 12000);
+			} catch (e) {
+				appErr = e;
+				console.error('readBoxesPixels app dataUrl path failed', e);
+			}
+			if (!appImg) {
+				try {
+					appImg = await this.loadDomImage(this.imgPath, 8000);
+				} catch (e) {
+					appErr = appErr || e;
+					console.error('readBoxesPixels app file path failed', e);
+				}
+			}
+			if (!appImg) {
+				throw new Error('图片加载失败' + (appErr && appErr.message ? '：' + appErr.message : ''));
+			}
+			const arrApp = this.readViaLoadedImage(appImg, targets);
+			for (let i = 0; i < arrApp.length; i++) out.push(arrApp[i]);
+			// #endif
+			// #ifdef H5
+			const img = await this.loadDomImage(this.imgPath, 12000);
+			const arr = this.readViaLoadedImage(img, targets);
+			for (let i = 0; i < arr.length; i++) out.push(arr[i]);
+			// #endif
+			return out;
+		},
+		withTimeout(p, ms, msg) {
+			return new Promise((resolve, reject) => {
+				let done = false;
+				const timer = setTimeout(() => {
+					if (done) return;
+					done = true;
+					reject(new Error(msg || 'timeout'));
+				}, ms);
+				p.then(
+					(v) => {
+						if (done) return;
+						done = true;
+						clearTimeout(timer);
+						resolve(v);
+					},
+					(e) => {
+						if (done) return;
+						done = true;
+						clearTimeout(timer);
+						reject(e);
+					}
+				);
 			});
+		},
+		loadDomImage(src, timeoutMs) {
+			return new Promise((resolve, reject) => {
+				const img = new Image();
+				let done = false;
+				const timer = setTimeout(() => {
+					if (done) return;
+					done = true;
+					reject(new Error('image load timeout'));
+				}, timeoutMs || 12000);
+				img.onload = () => {
+					if (done) return;
+					done = true;
+					clearTimeout(timer);
+					resolve(img);
+				};
+				img.onerror = () => {
+					if (done) return;
+					done = true;
+					clearTimeout(timer);
+					reject(new Error('image load failed'));
+				};
+				img.src = src;
+			});
+		},
+		readViaLoadedImage(img, targets) {
 			const cvs = document.createElement('canvas');
-			const ctx2 = cvs.getContext('2d');
+			const ctx = cvs.getContext('2d');
+			if (!ctx) throw new Error('canvas 2d context unavailable');
+			const arr = [];
 			for (let i = 0; i < targets.length; i++) {
 				const t = targets[i];
 				cvs.width = t.outW;
 				cvs.height = t.outH;
-				ctx2.drawImage(img2, t.sx, t.sy, t.sw, t.sh, 0, 0, t.outW, t.outH);
-				out.push({ px: ctx2.getImageData(0, 0, t.outW, t.outH).data, w: t.outW, h: t.outH });
+				ctx.drawImage(img, t.sx, t.sy, t.sw, t.sh, 0, 0, t.outW, t.outH);
+				arr.push({ px: ctx.getImageData(0, 0, t.outW, t.outH).data, w: t.outW, h: t.outH, inner: t.inner });
 			}
-			// #endif
-			return out;
+			return arr;
 		},
-		// 单张卡的识别：先用常规路径（近拍最准），不通过再走容差+多阈值的兜底候选
-		recognizeOne(px, w, h) {
-			const area = { x: 0, y: 0, w, h };
-			const skips = [0.1, 0.2, 0.3];
-			const percs = [];
-			for (let i = 0; i < skips.length; i++) {
+		// App 端把本地图片读成 dataURL（避免 file:// 把 canvas 标脏 / 加载不出）
+		readAppImageDataUrl() {
+			return new Promise((resolve, reject) => {
+				// #ifdef APP-PLUS
 				try {
-					percs.push(recognizePass(px, w, h, area, { stripSkip: skips[i], topK: 6 }));
-				} catch (e) {}
+					if (this._pxDataUrl && this._pxDataUrlPath === this.imgPath) {
+						resolve(this._pxDataUrl);
+						return;
+					}
+					if (typeof plus === 'undefined' || !plus.io) {
+						reject(new Error('plus.io unavailable'));
+						return;
+					}
+					const raw = String(this.imgPath || '');
+					if (!raw) {
+						reject(new Error('empty image path'));
+						return;
+					}
+					// 不同 Android 版本/选图来源返回的 path 形态不一样：原样、补 file://、去 file:// 各试一遍
+					const cands = [raw];
+					if (raw.charAt(0) === '/') cands.push('file://' + raw);
+					if (raw.indexOf('file://') === 0) cands.push(raw.slice(7));
+					// _doc/xxx 这类 App 相对路径：再补一个转成绝对路径的候选
+					try {
+						if (typeof plus.io.convertLocalFileSystemURL === 'function') {
+							const abs = plus.io.convertLocalFileSystemURL(raw);
+							if (abs && cands.indexOf(abs) < 0) cands.push(abs);
+							if (abs && abs.charAt(0) === '/' && cands.indexOf('file://' + abs) < 0) cands.push('file://' + abs);
+						}
+					} catch (e3) {}
+					const tryNext = (i) => {
+						if (i >= cands.length) {
+							reject(new Error('resolve url failed'));
+							return;
+						}
+						plus.io.resolveLocalFileSystemURL(
+							cands[i],
+							(entry) => {
+								entry.file(
+									(file) => {
+										const fr = new plus.io.FileReader();
+										fr.onloadend = (ev) => {
+											const r = (ev && ev.target && ev.target.result) || fr.result;
+											const url = this.normalizeDataUrl(r);
+											if (url) {
+												this._pxDataUrl = url;
+												this._pxDataUrlPath = this.imgPath;
+												resolve(url);
+											} else {
+												tryNext(i + 1);
+											}
+										};
+										fr.onerror = () => tryNext(i + 1);
+										try {
+											fr.readAsDataURL(file);
+										} catch (e2) {
+											tryNext(i + 1);
+										}
+									},
+									() => tryNext(i + 1)
+								);
+							},
+							() => tryNext(i + 1)
+						);
+					};
+					tryNext(0);
+				} catch (e) {
+					reject(e);
+				}
+				// #endif
+			});
+		},
+		// plus.io.FileReader 在某些机型返回纯 base64（不带 data: 前缀），这里补齐
+		normalizeDataUrl(r) {
+			const s = String(r || '');
+			if (!s) return '';
+			if (/^data:/i.test(s)) return s;
+			let mime = 'image/jpeg';
+			const m = /\.(png|jpe?g|webp|gif|bmp)(?:[?#]|$)/i.exec(String(this.imgPath || ''));
+			if (m) {
+				const e = m[1].toLowerCase();
+				if (e === 'png') mime = 'image/png';
+				else if (e === 'webp') mime = 'image/webp';
+				else if (e === 'gif') mime = 'image/gif';
+				else if (e === 'bmp') mime = 'image/bmp';
 			}
-			percs.sort((a, b) => a.score - b.score);
-			const light = percs[0] || { ok: false, score: 1, candidates: [] };
-			let src = light;
-			if (!light.ok || light.score > 0.3) {
-				try {
-					const deep = recognizePassDeep(px, w, h, area, { topK: 6, stripSkips: skips });
-					if (deep && deep.candidates && deep.candidates.length) src = deep;
-				} catch (e) {}
+			return 'data:' + mime + ';base64,' + s.replace(/^base64,/i, '');
+		},
+		// 单张卡的识别：灰度模板相关（visionSoft.js），返回候选列表 + 颜色初判
+		recognizeOne(px, w, h, inner) {
+			let res = null;
+			try {
+				res = recognizeSoft(px, w, h, { inner: inner || null });
+			} catch (e) {
+				console.error('recognizeSoft failed', e);
+				res = { candidates: [], confident: false };
 			}
 			const rows = [];
 			const seen = {};
-			const cands = src.candidates || [];
-			for (let i = 0; i < cands.length; i++) {
+			const cands = (res && res.candidates) || [];
+			for (let i = 0; i < cands.length && rows.length < 8; i++) {
 				const c = cands[i];
-				const ms = c.matches || [];
-				const sc = typeof c.score === 'number' ? c.score : 1;
-				for (let j = 0; j < ms.length; j++) {
-					const m = ms[j];
-					if (!m || !m.cn || seen[m.cn]) continue;
-					seen[m.cn] = 1;
-					rows.push({
-						id: c.key + '|' + m.en,
-						cn: m.cn,
-						en: m.en,
-						score: sc,
-						good: sc <= 0.3,
-						scoreText: Math.round(Math.max(0, 1 - sc) * 100) + '%'
-					});
-				}
-				if (rows.length >= 8) break;
+				if (!c || !c.cn || seen[c.cn]) continue;
+				seen[c.cn] = 1;
+				rows.push({
+					id: c.key + '|' + c.en,
+					cn: c.cn,
+					en: c.en,
+					score: 1 - c.score, // 旧字段语义保留：越小越可信
+					raw: c.score,
+					good: c.score >= 0.46,
+					scoreText: Math.round(c.score * 100) + '%'
+				});
 			}
 			let elite = 1;
 			try {
+				const area = inner && inner.w >= 8 && inner.h >= 8 ? inner : { x: 0, y: 0, w, h };
 				const el = estimateElite(px, w, h, area);
 				elite = el && el.elite === 2 ? 2 : 1;
 			} catch (e) {}
-			return { candRows: rows, eliteGuess: elite, confident: !!light.ok };
+			return { candRows: rows, eliteGuess: elite, confident: !!(res && res.confident) };
 		},
 		async runRecognize() {
 			if (this.busy || !this.boxes.length) return;
@@ -798,7 +1078,7 @@ export default {
 						// 让出一帧，大图多框时进度和界面不会僵住
 						await new Promise((resolve) => setTimeout(resolve, 0));
 					}
-					const r = this.recognizeOne(s.px, s.w, s.h);
+					const r = this.recognizeOne(s.px, s.w, s.h, s.inner);
 					items.push({
 						key: 'it' + (i + 1) + '_' + stamp,
 						boxIndex: i + 1,
@@ -819,11 +1099,12 @@ export default {
 					});
 				}
 				this.items = items;
-				// 默认为每张卡选第一个候选（异步加载盒号）
+				// 只有高置信（达到 CONF_MIN）才把首位候选当作识别结果预选；
+				// 低置信一律显示「未识别」，候选只放在展开列表里供人工核对——避免把挂件/宣传图上的
+				// 竖排 RHODES ISLAND / LUO XIAOHEI 之类硬凑成某个干员名（例如误显示成「艾拉」）。
 				for (let i = 0; i < this.items.length; i++) {
 					const it = this.items[i];
-					// auto=true：只预选第一个候选，不改勾选状态（低置信条目保持未勾选）
-					if (it.candRows.length) this.pickCand(it, it.candRows[0], true);
+					if (it.confident && it.candRows.length) this.pickCand(it, it.candRows[0], true);
 				}
 				uni.hideLoading();
 				if (!this.items.length) {
@@ -837,7 +1118,7 @@ export default {
 				} else {
 					let firstBad = null;
 					for (let i = 0; i < this.items.length; i++) {
-						if (!this.items[i].candRows.length) { firstBad = this.items[i]; break; }
+						if (!this.items[i].confident) { firstBad = this.items[i]; break; }
 					}
 					this.expandedId = firstBad ? firstBad.key : '';
 				}
@@ -845,7 +1126,8 @@ export default {
 			} catch (e) {
 				console.error('recognize failed', e);
 				uni.hideLoading();
-				uni.showToast({ title: '识别出错，请重试或换一张', icon: 'none' });
+				const why = String((e && e.message) || e || '').slice(0, 24);
+				uni.showToast({ title: '识别出错' + (why ? '：' + why : '，请重试或换一张'), icon: 'none', duration: 3000 });
 			}
 			this.busy = false;
 		},
@@ -853,7 +1135,7 @@ export default {
 		// ---------------- 结果确认（按条） ----------------
 		pickCand(item, c, auto) {
 			item.chosenId = c.id;
-			item.manual = false;
+			item.manual = !auto; // 非 auto 是用户点选的候选，按人工确认处理
 			item.char = { cn: c.cn, en: c.en };
 			item.manualHits = [];
 			if (!auto) item.checked = true;
@@ -1216,6 +1498,8 @@ export default {
 			this.items = [];
 			this.expandedId = '';
 			this.busy = false;
+			this.autoBusy = false;
+			this.autoHint = '';
 		}
 	}
 };
@@ -1577,8 +1861,9 @@ export default {
 	margin: 0 6rpx;
 }
 .ps-seg-item.active {
-	background: #22c55e;
-	color: #fff;
+	/* 选中态用浅底深色，实心主色只留给底部的「识别」 */
+	background: #eafaf0;
+	color: #15803d;
 	font-weight: 600;
 }
 .ps-hint {
@@ -1647,6 +1932,35 @@ export default {
 	color: #111;
 	font-weight: 600;
 }
+.ps-auto-bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	width: 100%;
+	margin-bottom: 12rpx;
+}
+.ps-auto-btn {
+	height: 64rpx;
+	line-height: 64rpx;
+	padding: 0 28rpx;
+	border-radius: 999rpx;
+	/* 次要操作：浅底深字，绿色的实心主按钮只留给底部「识别」 */
+	background: #eafaf0;
+	color: #15803d;
+	font-size: 26rpx;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+.ps-auto-btn.disabled {
+	opacity: 0.5;
+}
+.ps-auto-hint {
+	flex: 1;
+	margin-left: 16rpx;
+	font-size: 22rpx;
+	color: #888;
+	line-height: 1.4;
+}
 .ps-grid-bar {
 	display: flex;
 	flex-direction: row;
@@ -1695,9 +2009,10 @@ export default {
 	border: 1rpx solid #dfe2e8;
 }
 .ps-mini-btn.primary {
-	background: #22c55e;
-	color: #fff;
-	border: none;
+	/* 网格模式里的次要操作，同样别抢主按钮的绿色实心 */
+	background: #eafaf0;
+	color: #15803d;
+	border-color: transparent;
 }
 .ps-rect {
 	position: absolute;
@@ -1708,7 +2023,6 @@ export default {
 }
 .ps-rect.active {
 	border-color: #22c55e;
-	box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.4);
 }
 .ps-rect-tag {
 	position: absolute;
@@ -1734,8 +2048,9 @@ export default {
 	top: -18rpx;
 	width: 40rpx;
 	height: 40rpx;
-	line-height: 40rpx;
-	text-align: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	border-radius: 50%;
 	background: #ef4444;
 	color: #fff;
@@ -1767,7 +2082,8 @@ export default {
 	color: #888;
 }
 .ps-weak-tip {
-	display: block;
+	display: flex;
+	align-items: flex-start;
 	font-size: 22rpx;
 	color: #b45309;
 	background: #fffbeb;
@@ -1830,6 +2146,12 @@ export default {
 	color: #fff;
 	margin-right: 16rpx;
 	flex-shrink: 0;
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 .ps-check.on {
 	background: #22c55e;
@@ -1894,4 +2216,6 @@ export default {
 	padding: 8rpx 12rpx 0;
 	line-height: 1.5;
 }
+
+.ps-weak-tip .ak-icon { margin-right: 8rpx; margin-top: 4rpx; }
 </style>

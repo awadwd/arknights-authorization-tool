@@ -102,8 +102,8 @@
 						<text class="opt-text">{{ opt.text }}</text>
 						<text class="opt-sub" v-if="opt.sub">{{ opt.sub }}</text>
 					</view>
-					<text class="opt-mark" v-if="quizLocked && i === quizQ.answer">✓</text>
-					<text class="opt-mark" v-else-if="quizLocked && i === quizSelected && i !== quizQ.answer">×</text>
+					<view class="opt-mark" v-if="quizLocked && i === quizQ.answer"><ak-icon name="check" size="32" tone="white" /></view>
+					<view class="opt-mark" v-else-if="quizLocked && i === quizSelected && i !== quizQ.answer"><ak-icon name="close" size="30" /></view>
 				</view>
 			</view>
 
@@ -197,8 +197,8 @@
 						<text class="chain-opt-text">{{ opt.id }}</text>
 						<text class="chain-opt-names">{{ (opt.names || []).join(' · ') }}</text>
 					</view>
-					<text class="opt-mark" v-if="chain.reveal && opt.id === chain.round.answerId">✓</text>
-					<text class="opt-mark" v-else-if="chain.reveal && opt.id === chain.picked">×</text>
+					<view class="opt-mark" v-if="chain.reveal && opt.id === chain.round.answerId"><ak-icon name="check" size="32" tone="white" /></view>
+					<view class="opt-mark" v-else-if="chain.reveal && opt.id === chain.picked"><ak-icon name="close" size="30" /></view>
 				</view>
 			</view>
 

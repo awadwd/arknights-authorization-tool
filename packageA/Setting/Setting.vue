@@ -462,7 +462,7 @@
 
 
 
-						<text class="warning-title">⚠️ 使用自定义数据请注意</text>
+						<view class="warning-title"><ak-icon name="warning-on" size="26" /><text>使用自定义数据请注意</text></view>
 
 
 
@@ -2253,7 +2253,7 @@
 				<view class="avp-name-list" v-if="avatarPref.white.length">
 					<view class="avp-name-chip" v-for="nm in avatarPref.white" :key="'w' + nm" @click="removeName('white', nm)">
 						<text class="avp-name-text">{{ nm }}</text>
-						<text class="avp-name-x">✕</text>
+						<ak-icon class="avp-name-x" name="close" size="20" />
 					</view>
 				</view>
 				<view class="avp-empty" v-else>暂无干员</view>
@@ -2268,7 +2268,7 @@
 				<view class="avp-name-list" v-if="avatarPref.black.length">
 					<view class="avp-name-chip" v-for="nm in avatarPref.black" :key="'b' + nm" @click="removeName('black', nm)">
 						<text class="avp-name-text">{{ nm }}</text>
-						<text class="avp-name-x">✕</text>
+						<ak-icon class="avp-name-x" name="close" size="20" />
 					</view>
 				</view>
 				<view class="avp-empty" v-else>暂无干员</view>
@@ -2292,7 +2292,7 @@
 			<view class="avp-modal" @tap.stop>
 				<view class="avp-modal-head">
 					<text class="avp-modal-title">{{ editingRuleId ? '编辑规则' : '新增规则' }}</text>
-					<text class="avp-modal-x" @click="closeRuleModal">✕</text>
+					<view class="avp-modal-x" @click="closeRuleModal"><ak-icon name="close" size="30" /></view>
 				</view>
 				<scroll-view scroll-y class="avp-modal-body">
 					<view class="avp-group" v-for="g in avatarCondGroups" :key="g.key">
@@ -2330,7 +2330,7 @@
 			<view class="avp-modal" @tap.stop>
 				<view class="avp-modal-head">
 					<text class="avp-modal-title">{{ pickerTarget === 'white' ? '添加到精二名单' : '添加到精一名单' }}</text>
-					<text class="avp-modal-x" @click="closePicker">✕</text>
+					<view class="avp-modal-x" @click="closePicker"><ak-icon name="close" size="30" /></view>
 				</view>
 				<view class="avp-search-wrap">
 					<input class="avp-search" v-model="pickerKeyword" placeholder="搜索干员名" confirm-type="search" />
@@ -2338,7 +2338,7 @@
 				<scroll-view scroll-y class="avp-picker-list">
 					<view class="avp-picker-item" v-for="nm in pickerList()" :key="nm" @click="togglePickerValue(nm)">
 						<text class="avp-picker-name">{{ nm }}</text>
-						<text class="avp-picker-check" :class="{ on: pickerSelected.indexOf(nm) >= 0 }">{{ pickerSelected.indexOf(nm) >= 0 ? '✓' : '' }}</text>
+						<view class="avp-picker-check" :class="{ on: pickerSelected.indexOf(nm) >= 0 }"><ak-icon v-if="pickerSelected.indexOf(nm) >= 0" name="check" size="22" tone="white" /></view>
 					</view>
 					<view class="avp-empty" v-if="!pickerList().length">没有匹配的干员</view>
 				</scroll-view>
@@ -2357,7 +2357,7 @@
 			<view class="avp-modal" @tap.stop>
 				<view class="avp-modal-head">
 					<text class="avp-modal-title">{{ ioTitle() }}</text>
-					<text class="avp-modal-x" @click="closeIo">✕</text>
+					<view class="avp-modal-x" @click="closeIo"><ak-icon name="close" size="30" /></view>
 				</view>
 				<view class="avp-io-body">
 					<textarea
@@ -4200,7 +4200,7 @@
 			<view class="error-log-modal" @click.stop>
 				<view class="error-log-modal-header">
 					<text class="error-log-modal-title">报错日志</text>
-					<text class="error-log-modal-close" @click="closeErrorLogViewer">✕</text>
+					<view class="error-log-modal-close" @click="closeErrorLogViewer"><ak-icon name="close" size="32" /></view>
 				</view>
 				<scroll-view scroll-y="true" class="error-log-content">
 					<text class="error-log-text" user-select="true">{{ errorLogText }}</text>
@@ -4248,6 +4248,7 @@
 
 	import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { fmtDateTime } from "@/utils/format.js";
 import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 	import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 	import * as dataSources from "@/utils/dataSources.js";
@@ -6776,8 +6777,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 				if (!n) return '';
 				const d = new Date(n);
 				if (isNaN(d.getTime())) return '';
-				const p = (x) => (x < 10 ? '0' + x : '' + x);
-				return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+				return fmtDateTime(d);
 			},
 
 			async refreshMpAccount() {
@@ -15389,7 +15389,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					result.details.push('❌ 数据应为数组格式');
+					result.details.push('数据应为数组格式');
 
 
 
@@ -15437,7 +15437,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					result.details.push('❌ 数据为空，未找到任何盒号');
+					result.details.push('数据为空，未找到任何盒号');
 
 
 
@@ -15469,7 +15469,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-				result.details.push(`✅ 数据格式正确，共 ${data.length} 个元素`);
+				result.details.push(`数据格式正确，共 ${data.length} 个元素`);
 
 
 
@@ -15549,7 +15549,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-						result.details.push(`❌ 缺少必需字段: ${field}`);
+						result.details.push(`缺少必需字段: ${field}`);
 
 
 
@@ -15565,7 +15565,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-						result.details.push(`✅ 包含必需字段: ${field}`);
+						result.details.push(`包含必需字段: ${field}`);
 
 
 
@@ -15637,7 +15637,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-						result.details.push(`✅ 包含干员字段: ${field}`);
+						result.details.push(`包含干员字段: ${field}`);
 
 
 
@@ -15685,7 +15685,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					result.details.push('❌ 未找到任何干员字段 (character1-character6)');
+					result.details.push('未找到任何干员字段 (character1-character6)');
 
 
 
@@ -15741,7 +15741,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-						result.details.push(`❌ 第 ${index + 1} 个元素 Box_id 类型错误`);
+						result.details.push(`第 ${index + 1} 个元素 Box_id 类型错误`);
 
 
 
@@ -15789,7 +15789,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					result.details.push('✅ 所有Box_id字段类型正确');
+					result.details.push('所有Box_id字段类型正确');
 
 
 
@@ -15917,7 +15917,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					result.details.push('⚠️ 发现重复的Box_id');
+					result.details.push('发现重复的Box_id');
 
 
 
@@ -15933,7 +15933,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					result.details.push('✅ 所有Box_id唯一');
+					result.details.push('所有Box_id唯一');
 
 
 
@@ -16037,7 +16037,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-				result.details.push(`📊 共包含 ${characterCount} 个干员条目`);
+				result.details.push(`共包含 ${characterCount} 个干员条目`);
 
 
 
@@ -16365,7 +16365,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					const uploadTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+					const uploadTime = fmtDateTime(now);
 
 
 
@@ -26178,7 +26178,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 
 
-					return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+					return fmtDateTime(date);
 
 
 
@@ -27645,6 +27645,10 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 	font-size: 32rpx;
 	color: #999;
 	padding: 0 10rpx;
+
+	display: flex;
+
+	align-items: center;
 }
 .error-log-content {
 	flex: 1;
@@ -28236,7 +28240,9 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 		margin-bottom: 15rpx;
 
-	}
+	
+	align-items: center;
+}
 
 	
 
@@ -29970,16 +29976,6 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 		border-radius: 50%;
 
-		box-shadow: 
-
-			0 0 10rpx rgba(226, 88, 132, 0.6),
-
-			0 0 20rpx rgba(226, 88, 132, 0.3),
-
-			inset 0 0 8rpx rgba(226, 88, 132, 0.3);
-
-		animation: glow-pink 2s ease-in-out infinite alternate;
-
 	}
 
 	.theme-jieyuan::after {
@@ -30000,16 +29996,6 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 		border-radius: 50%;
 
-		box-shadow: 
-
-			0 0 10rpx rgba(57, 147, 131, 0.6),
-
-			0 0 20rpx rgba(57, 147, 131, 0.3),
-
-			inset 0 0 8rpx rgba(57, 147, 131, 0.3);
-
-		animation: glow-green 2s ease-in-out infinite alternate;
-
 	}
 
 	.theme-jieyuan .preview-box {
@@ -30024,17 +30010,11 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 		height: 25rpx;
 
-		background: linear-gradient(90deg, rgba(226, 88, 132, 0.3) 0%, rgba(57, 147, 131, 0.3) 100%);
+		background: rgba(226, 88, 132, 0.18);
 
 		border-radius: 8rpx;
 
 		border: 1rpx solid rgba(226, 88, 132, 0.4);
-
-		box-shadow: 
-
-			0 0 10rpx rgba(226, 88, 132, 0.2),
-
-			inset 0 0 10rpx rgba(57, 147, 131, 0.1);
 
 	}
 
@@ -30050,41 +30030,9 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 
 		height: 15rpx;
 
-		background: linear-gradient(90deg, #e25884 0%, #f4a1c0 50%, #399383 100%);
+		background: #e25884;
 
 		border-radius: 6rpx;
-
-		box-shadow: 
-
-			0 0 12rpx rgba(226, 88, 132, 0.5),
-
-			0 0 24rpx rgba(57, 147, 131, 0.3);
-
-		animation: gradient-shift 3s ease infinite;
-
-	}
-
-	@keyframes glow-pink {
-
-		from { box-shadow: 0 0 8rpx rgba(226, 88, 132, 0.4), 0 0 15rpx rgba(226, 88, 132, 0.2); }
-
-		to { box-shadow: 0 0 15rpx rgba(226, 88, 132, 0.7), 0 0 30rpx rgba(226, 88, 132, 0.4); }
-
-	}
-
-	@keyframes glow-green {
-
-		from { box-shadow: 0 0 8rpx rgba(57, 147, 131, 0.4), 0 0 15rpx rgba(57, 147, 131, 0.2); }
-
-		to { box-shadow: 0 0 15rpx rgba(57, 147, 131, 0.7), 0 0 30rpx rgba(57, 147, 131, 0.4); }
-
-	}
-
-	@keyframes gradient-shift {
-
-		0%, 100% { background: linear-gradient(90deg, #e25884 0%, #f4a1c0 50%, #399383 100%); }
-
-		50% { background: linear-gradient(90deg, #399383 0%, #e25884 50%, #f4a1c0 100%); }
 
 	}
 
@@ -30728,7 +30676,11 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 		font-size: 30rpx;
 		color: var(--ak-text-muted, #999);
 		padding: 0 10rpx;
-	}
+	
+	display: flex;
+
+	align-items: center;
+}
 
 	.avp-modal-body {
 		flex: 1;
@@ -30861,7 +30813,13 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 		font-size: 24rpx;
 		color: transparent;
 		border: 1rpx solid var(--ak-hairline, #ddd);
-	}
+	
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
+}
 
 	.avp-picker-check.on {
 		color: #fff;
@@ -30974,5 +30932,7 @@ import { PREF_BACKUP_KEYS } from "@/utils/prefBackup.js";
 		flex: 1;
 		min-width: 0;
 	}
+
+.warning-title .ak-icon { margin-right: 8rpx; flex-shrink: 0; }
 </style>
 

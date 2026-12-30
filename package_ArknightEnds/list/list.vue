@@ -49,10 +49,8 @@
 		
 		<!-- 市价状态提示 -->
 		<view class="market-price-status-section" v-if="hasMarketPriceData">
-			<text class="mp-close-btn" @click="dismissMarketPriceTip">✕</text>
-			<text class="mp-status-text" :class="showMarketPrice ? 'mp-enabled' : 'mp-disabled'">
-				{{ showMarketPrice ? '✓ 正在显示市价信息' : '○ 市价信息已隐藏' }}
-			</text>
+			<view class="mp-close-btn" @click="dismissMarketPriceTip"><ak-icon name="close" size="28" /></view>
+			<view class="mp-status-text ak-row" :class="showMarketPrice ? 'mp-enabled' : 'mp-disabled'"><ak-icon :name="showMarketPrice ? 'check-circle-success' : 'circle'" size="24" /><text class="ak-text-gap">{{ showMarketPrice ? '正在显示市价信息' : '市价信息已隐藏' }}</text></view>
 			<text class="mp-tip" v-if="!showMarketPrice">（前往设置页面开启）</text>
 			<text class="mp-settings-btn" v-if="!showMarketPrice" @click="goToSettings">去设置</text>
 		</view>
@@ -122,7 +120,7 @@
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 市价信息来源于公开渠道，数据仅供参考，请以实际为准</text>
+		  <view class="hint-text ak-row-top"><ak-icon name="bulb" size="24" /><text>市价信息来源于公开渠道，数据仅供参考，请以实际为准</text></view>
 		</view>
 		
 		<!-- 盒号与干员列表 -->
@@ -154,7 +152,7 @@
 							@load="onBoxImageLoad(box.Box_id, $event)"
 						></image>
 						<view class="image-preview-hint">
-							<text class="preview-hint-text">🔍 点击查看大图</text>
+							<view class="preview-hint-text ak-row"><ak-icon name="search" size="24" tone="white" /><text>点击查看大图</text></view>
 						</view>
 					</view>
 					<!-- 展开/收起按钮 -->
@@ -217,7 +215,7 @@
 								class="favorite-indicator"
 								:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 							>
-								{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+								<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 							</view>
 						</view>
 						<view class="character-info-compact">
@@ -404,6 +402,7 @@
 </template>
 
 <script>
+import { fmtDateTime } from "@/utils/format.js";
 	import { endUrlOf } from "../utils/endfieldData.js";
 	import errorLog from "@/utils/errorLog.js";
 	import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
@@ -1002,7 +1001,7 @@
 				if (!isoTime) return '';
 				try {
 					const date = new Date(isoTime);
-					return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+					return fmtDateTime(date);
 				} catch (e) {
 					this.logError(e);
 					console.error('格式化云端时间失败:', e);
@@ -1356,7 +1355,7 @@
 			// 更新本地信息
 			updateLocalInfo() {
 				const now = new Date();
-				this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+				this.localUpdateTime = fmtDateTime(now);
 				
 				// 下载成功后，更新当前版本为最新版本
 				this.currentVersion = this.latestVersion || this.currentVersion || '未知版本';

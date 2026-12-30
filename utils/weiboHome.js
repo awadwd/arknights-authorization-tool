@@ -10,6 +10,7 @@
 //   · 轮播为空但博文有数据也视为成功（主图采集失效时，官博消息仍要能用）。
 
 import { SELF_HOSTED_BASE } from "./boxDataSync.js";
+import { fmtDate, fmtMonthDay, fmtTimeHM } from "./format.js";
 
 const ENDPOINT = SELF_HOSTED_BASE + "/api/weibo/home";
 const TIMEOUT = 3500;
@@ -250,14 +251,13 @@ export function formatWeiboTime(ts) {
   if (!n) return "";
   const d = new Date(n);
   const now = new Date();
-  const pad = (x) => (x < 10 ? "0" + x : "" + x);
-  const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const hm = fmtTimeHM(d);
   const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   if (sameDay(d, now)) return "今天 " + hm;
   const yest = new Date(now.getTime() - 86400000);
   if (sameDay(d, yest)) return "昨天 " + hm;
-  if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
-  return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
+  if (d.getFullYear() === now.getFullYear()) return fmtMonthDay(d) + " " + hm;
+  return d.getFullYear() + "年" + fmtMonthDay(d) + " " + hm;
 }
 
 /** 目标时间点的倒计时文案：还有 3 天 / 还有 5 小时 / 已到点 / 已过去 2 天 */
@@ -388,7 +388,5 @@ export function activityDateText(act) {
   const s = parseYmd(act && act.startDate);
   const e = parseYmd(act && act.endDate) || s;
   if (!s || !e) return "";
-  const f = (d, withYear) => (withYear ? d.getFullYear() + "." : "") + (d.getMonth() + 1) + "." + d.getDate();
-  const crossYear = s.getFullYear() !== e.getFullYear();
-  return f(s, true) + " - " + f(e, crossYear);
+  return fmtDate(s) + " - " + fmtDate(e);
 }

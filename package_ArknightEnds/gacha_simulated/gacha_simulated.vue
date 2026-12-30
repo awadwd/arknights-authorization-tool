@@ -141,7 +141,7 @@
               <text class="character-name">{{ currentResult.name }}</text>
               <text class="character-source" v-if="isSuperMixPool">来源: {{ currentResult.sourceBox }}</text>
               <text class="hot-tag" v-if="currentResult.hotcharacter">热门</text>
-              <text class="character-price" v-if="currentResult.price">￥{{ currentResult.price }}</text>
+              <text class="character-price" v-if="currentResult.price">{{ moneyText(currentResult.price) }}</text>
             </view>
           </view>
         </view>
@@ -217,7 +217,7 @@
                     <view v-if="player1.lastResult" class="result-card battle-card">
                       <image class="battle-avatar" :src="imgSrc(player1.lastResult.avatar)" mode="aspectFit"></image>
                       <text class="battle-name">{{ player1.lastResult.name }}</text>
-                      <text class="battle-price">￥{{ player1.lastResult.price || 0 }}</text>
+                      <text class="battle-price">{{ moneyText(player1.lastResult.price) }}</text>
                     </view>
                   </view>
                   <button class="battle-draw-btn" @click="playerDraw('player1')" :disabled="player1.drew || player1.remainingCount === 0">
@@ -245,7 +245,7 @@
             <view v-if="player2.lastResult" class="result-card battle-card">
               <image class="battle-avatar" :src="imgSrc(player2.lastResult.avatar)" mode="aspectFit"></image>
               <text class="battle-name">{{ player2.lastResult.name }}</text>
-              <text class="battle-price">￥{{ player2.lastResult.price || 0 }}</text>
+              <text class="battle-price">{{ moneyText(player2.lastResult.price) }}</text>
             </view>
           </view>
           <button class="battle-draw-btn" @click="playerDraw('player2')" :disabled="player2.drew || player2.remainingCount === 0">
@@ -320,7 +320,7 @@
 
               <view class="action-buttons">
                 <button class="share-btn" @click="shareHistory">
-                  <text class="share-icon">📤</text>
+                  <view class="share-icon"><ak-icon name="upload" size="36" tone="white" /></view>
                   <text class="button-text">分享记录</text>
                 </button>
                 <button class="clear-btn" @click="clearHistory">
@@ -373,7 +373,7 @@
                 <image class="character-avatar small-avatar" :src="imgSrc(card.avatar)" mode="aspectFit" @error="onAvatarError(card)"></image>
                 <text class="character-name small-name">{{ card.name }}</text>
                 <text class="hot-tag small-hot" v-if="card.hotcharacter">热门</text>
-                <text class="character-price small-price" v-if="card.price">￥{{ card.price }}</text>
+                <text class="character-price small-price" v-if="card.price">{{ moneyText(card.price) }}</text>
               </view>
             </view>
           </view>
@@ -388,6 +388,7 @@
 
 <script>
 import errorLog from "@/utils/errorLog.js";
+import { fmtDateTime, fmtDateTimeSec, fmtMoney } from "@/utils/format.js";
 import { normalizeBoxImageUrls } from "../utils/imageProxy.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
 import { isMpLoggedIn, syncGachaWithAccount, pushGachaToAccount, syncPnlWithAccount, pushPnlToAccount } from "@/utils/mpAccount.js";
@@ -553,6 +554,9 @@ export default {
   },
 
   methods: {
+    // 金额展示统一走 utils/format.js
+    moneyText(v) { return fmtMoney(v); },
+
     logError(e, ctx) {
 				try {
 					errorLog.logError(e, ctx);
@@ -711,8 +715,7 @@ export default {
                 return cleanedBox;
               });
               const now = new Date();
-              const pad = n => (n < 10 ? '0' + n : '' + n);
-              const localUpdateTime = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+              const localUpdateTime = fmtDateTime(now);
               uni.setStorageSync('ae_arknightsData', cleanedData);
               uni.setStorageSync('ae_localUpdateTime', localUpdateTime);
               uni.hideLoading();
@@ -1127,13 +1130,7 @@ export default {
     },
 
     formatTime(date) {
-      const year = date.getFullYear();
-      const month = (date.getMonth() + 1).toString().padStart(2, '0');
-      const day = date.getDate().toString().padStart(2, '0');
-      const hours = date.getHours().toString().padStart(2, '0');
-      const minutes = date.getMinutes().toString().padStart(2, '0');
-      const seconds = date.getSeconds().toString().padStart(2, '0');
-      return `${year}年${month}月${day}日 ${hours}:${minutes}:${seconds}`;
+      return fmtDateTimeSec(date);
     },
 
     // 获取盒子的所有干员，并保留原始 market_price 对象

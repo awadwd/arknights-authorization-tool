@@ -80,14 +80,14 @@
 					<text class="result-title">{{ selectedOptionLabel }}</text>
 				</view>
 				<view class="op-card special-op">
-					<text class="op-emoji-big">✨</text>
+					<view class="op-emoji-big"><ak-icon name="sparkle" size="88" /></view>
 				</view>
 				<view class="reason-box">
 					<text class="reason-text">您的运气今天爆棚，似乎不需要悬挂通行证，放心大胆去做吧~</text>
 				</view>
 				<text class="result-tip">结果随机生成，仅供娱乐</text>
 				<view class="retry-warn" v-if="usedToday >= 3 && !unlimited">
-					<text class="retry-warn-text">⚠ 不推荐一天内多次重试：推荐池有限，重试次数越多越容易抽到重复内容</text>
+					<view class="retry-warn-text ak-inline"><ak-icon name="warning-on" size="24" /><text>不推荐一天内多次重试：推荐池有限，重试次数越多越容易抽到重复内容</text></view>
 				</view>
 				<view class="result-actions">
 					<view class="action-btn" :class="{ disabled: remainingDraws <= 0 }" @click="reset"><text>重新选择</text></view>
@@ -136,13 +136,13 @@
 					<text class="reason-text">{{ currentResult.reason }}</text>
 				</view>
 				<view class="warn-box" v-if="currentResult.warn">
-					<text class="warn-label">⚠ 慎重</text>
+					<view class="warn-label"><ak-icon name="warning-on" size="22" /><text>慎重</text></view>
 					<text class="warn-text">{{ currentResult.warn }}</text>
 				</view>
 
 				<text class="result-tip">结果随机生成，仅供娱乐</text>
 				<view class="retry-warn" v-if="usedToday >= 3 && !unlimited">
-					<text class="retry-warn-text">⚠ 不推荐一天内多次重试：推荐池有限，重试次数越多越容易抽到重复内容</text>
+					<view class="retry-warn-text ak-inline"><ak-icon name="warning-on" size="24" /><text>不推荐一天内多次重试：推荐池有限，重试次数越多越容易抽到重复内容</text></view>
 				</view>
 
 				<view class="result-actions">
@@ -198,7 +198,7 @@
 						<text class="reason-text">{{ currentResult.reason }}</text>
 					</view>
 					<view class="warn-box" v-if="currentResult.warn">
-						<text class="warn-label">⚠ 慎重</text>
+						<view class="warn-label"><ak-icon name="warning-on" size="22" /><text>慎重</text></view>
 						<text class="warn-text">{{ currentResult.warn }}</text>
 					</view>
 					<text class="result-tip">结果随机生成，仅供娱乐</text>
@@ -214,7 +214,7 @@
 						<text class="result-title">{{ selectedOptionLabel }}</text>
 					</view>
 					<view class="op-card special-op">
-						<text class="op-emoji-big">✨</text>
+						<view class="op-emoji-big"><ak-icon name="sparkle" size="88" /></view>
 					</view>
 					<view class="reason-box">
 						<text class="reason-text">您的运气今天爆棚，似乎不需要悬挂通行证，放心大胆去做吧~</text>
@@ -2066,11 +2066,14 @@ loadThemeSetting() {
 }
 .reason-label,
 .warn-label {
-	display: block;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
 	font-size: 22rpx;
 	color: #8e8e93;
 	margin-bottom: 6rpx;
 }
+.warn-label .ak-icon { margin-right: 6rpx; }
 .warn-label { color: #b45309; }
 .reason-text,
 .warn-text {

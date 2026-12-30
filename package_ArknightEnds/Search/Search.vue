@@ -188,7 +188,7 @@
 									@load="onBoxImageLoad(result, $event)"
 								></image>
 								<view class="image-preview-hint">
-									<text class="preview-hint-text">🔍 点击查看大图</text>
+									<view class="preview-hint-text ak-row"><ak-icon name="search" size="24" tone="white" /><text>点击查看大图</text></view>
 								</view>
 							</view>
 							<!-- 展开/收起按钮 -->
@@ -251,7 +251,7 @@
 										class="favorite-indicator" @click.stop="toggleFavoriteCharacterDirectly(character.name)" 
 										:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 									>
-										{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+										<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 									</view>
 								</view>
 								<view class="character-info-compact">
@@ -423,7 +423,7 @@
 									:class="isFavorite(box.boxId) ? 'favorited' : ''"
 									@click.stop="toggleFavorite(box.boxId)"
 								>
-									{{ isFavorite(box.boxId) ? '★' : '☆' }}
+									<ak-icon :name="isFavorite(box.boxId) ? 'star' : 'star-outline'" :tone="isFavorite(box.boxId) ? 'white' : 'default'" size="26" />
 								</button>
 							</view>
 							<view class="box-selection-characters">
@@ -542,7 +542,7 @@
 								mode="widthFix"
 							></image>
 							<view class="image-preview-hint">
-								<text class="preview-hint-text">🔍 点击查看大图</text>
+								<view class="preview-hint-text ak-row"><ak-icon name="search" size="24" tone="white" /><text>点击查看大图</text></view>
 							</view>
 						</view>
 						<view 
@@ -604,7 +604,7 @@
 										class="favorite-indicator" 
 										:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 									>
-										{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+										<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 									</view>
 								</view>
 								<view class="character-info-compact">
@@ -639,7 +639,7 @@
 			<view class="char-boxes-modal" @click.stop>
 				<view class="char-boxes-header">
 					<text class="char-boxes-title">「{{ charBoxesName }}」还在这些盒号</text>
-					<text class="modal-close" @click="closeCharBoxesModal">✕</text>
+					<view class="modal-close" @click="closeCharBoxesModal"><ak-icon name="close" size="32" /></view>
 				</view>
 				<scroll-view class="char-boxes-body" scroll-y>
 					<view v-if="charBoxesList.length === 0" class="char-boxes-empty">
@@ -666,6 +666,7 @@
 	import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 	import { normalizeBoxImageUrls, normalizeImageUrl } from "../utils/imageProxy.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
+import { fmtDateTime, fmtDateTimeSec } from "@/utils/format.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
 import { isMpLoggedIn, syncFavoritesWithAccount, pushFavoritesToAccount } from "@/utils/mpAccount.js";
 	// 开源版本：知晓云配置已禁用，使用 GitHub 直链
@@ -1950,7 +1951,7 @@ validateSearchWords(searchWords) {
 			            return '未知时间';
 			        }
 			        
-			        return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+			        return fmtDateTime(date);
 			    } catch (e) {
 			    	this.logError(e);
 			        console.error('格式化云端时间失败:', e, '原始时间:', time);
@@ -2749,7 +2750,7 @@ validateSearchWords(searchWords) {
 				
 				uni.setStorageSync('ae_arknightsData', cleanedData);
 				const now = new Date();
-					this.localUpdateTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+					this.localUpdateTime = fmtDateTimeSec(now);
 				uni.setStorageSync('ae_localUpdateTime', this.localUpdateTime);
 				uni.setStorageSync('ae_cloudUpdateTime', this.cloudUpdateTime);
 				uni.setStorageSync('ae_dataVersion', this.currentVersion);

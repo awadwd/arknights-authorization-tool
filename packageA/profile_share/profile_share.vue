@@ -230,6 +230,7 @@
 </template>
 
 <script>
+import { fmtDateTime } from "@/utils/format.js";
 	import {
 		PREF_FIELDS,
 		collectPrefs,
@@ -367,8 +368,7 @@
 				if (!n) return '';
 				const d = new Date(n);
 				if (isNaN(d.getTime())) return '';
-				const p = (x) => (x < 10 ? '0' + x : '' + x);
-				return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+				return fmtDateTime(d);
 			},
 
 			/* ---------------- 小程序端：微信登录 · 云同步 ---------------- */

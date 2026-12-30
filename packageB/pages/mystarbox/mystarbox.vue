@@ -8,17 +8,15 @@
 
 		<!-- 市价状态提示区域 -->
 		<view class="market-price-status-section" v-if="hasMarketPriceData">
-			<text class="mp-close-btn" @click="dismissMarketPriceTip">✕</text>
-			<text class="mp-status-text" :class="showMarketPrice ? 'mp-enabled' : 'mp-disabled'">
-				{{ showMarketPrice ? '✓ 正在显示市价信息' : '○ 市价信息已隐藏' }}
-			</text>
+			<view class="mp-close-btn" @click="dismissMarketPriceTip"><ak-icon name="close" size="28" /></view>
+			<view class="mp-status-text ak-row" :class="showMarketPrice ? 'mp-enabled' : 'mp-disabled'"><ak-icon :name="showMarketPrice ? 'check-circle-success' : 'circle'" size="24" /><text class="ak-text-gap">{{ showMarketPrice ? '正在显示市价信息' : '市价信息已隐藏' }}</text></view>
 			<text class="mp-tip" v-if="!showMarketPrice">（前往设置页面开启）</text>
 			<text class="mp-settings-btn" v-if="!showMarketPrice" @click="goToSettings">去设置</text>
 		</view>
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 市价信息不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
+		  <view class="hint-text ak-row-top"><ak-icon name="bulb" size="24" /><text>市价信息不定期更新，参考价固定不变；仅供参考，请自行甄别</text></view>
 		</view>
 
 		<!-- 分类选项 -->
@@ -129,7 +127,7 @@
 									class="favorite-indicator" 
 									:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 								>
-									{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+									<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 								</view>
 							</view>
 							<view class="character-info">
@@ -273,7 +271,7 @@
 									:class="isFavoriteBox(box.boxId) ? 'favorited' : ''"
 									@click.stop="toggleFavoriteBox(box.boxId)"
 								>
-									{{ isFavoriteBox(box.boxId) ? '★' : '☆' }}
+									<ak-icon :name="isFavoriteBox(box.boxId) ? 'star' : 'star-outline'" :tone="isFavoriteBox(box.boxId) ? 'white' : 'default'" size="26" />
 								</button>
 							</view>
 							<view class="box-selection-characters">

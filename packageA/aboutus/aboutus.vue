@@ -228,7 +228,7 @@
 			<view class="qq-modal" @tap.stop>
 				<view class="qq-modal-head">
 					<text class="qq-modal-title">QQ 交流频道</text>
-					<text class="qq-modal-x" @tap="closeQQModal">✕</text>
+					<view class="qq-modal-x" @tap="closeQQModal"><ak-icon name="close" size="30" /></view>
 				</view>
 				<image class="qq-modal-img" :src="qqChannelImage" mode="widthFix" @tap="previewQQChannel"></image>
 				<view class="qq-modal-code" @tap="copyQQChannel">
@@ -247,6 +247,7 @@
 <script>
 	import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { fmtDateTime } from "@/utils/format.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
 import { IS_DOUYIN } from "@/utils/platform.js";
 import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
@@ -546,9 +547,7 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 				this.githubRepos.forEach((repo, i) => {
 					if (data[i]) this.$set ? this.$set(repo, 'stats', data[i]) : (repo.stats = data[i]);
 				});
-				const d = new Date(time);
-				const pad = (n) => (n < 10 ? '0' + n : '' + n);
-				this.githubUpdatedAt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+				this.githubUpdatedAt = fmtDateTime(time);
 			},
 
 			// 仓库卡的点击动作文案（App / H5 = 打开链接，小程序 = 复制链接）
@@ -1164,7 +1163,11 @@ import { SELF_HOSTED_BASE } from "@/utils/boxDataSync.js";
 		font-size: 30rpx;
 		color: #999999;
 		padding: 4rpx 12rpx;
-	}
+	
+	display: flex;
+
+	align-items: center;
+}
 	.qq-modal-img {
 		width: 100%;
 		display: block;

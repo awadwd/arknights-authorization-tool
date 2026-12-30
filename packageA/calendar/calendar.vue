@@ -189,6 +189,7 @@
 
 <script>
 import errorLog from "@/utils/errorLog.js";
+import { fmtDate, fmtMonthDay } from "@/utils/format.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import uniCalendar from '@/uni_modules/uni-calendar/components/uni-calendar/uni-calendar.vue';
 import wideLayout from "@/utils/wideLayout.js";
@@ -281,8 +282,8 @@ export default {
 					kind: pick.kind,
 					badge: pick.kind === 'replicate' ? '复刻' : '上新',
 					title: pick.id + (pick.kind === 'replicate' ? ' 复刻' : ' 上新'),
-					dateKey: pick.date.getFullYear() + '-' + this.pad2(pick.date.getMonth() + 1) + '-' + this.pad2(pick.date.getDate()),
-					dateText: (pick.date.getMonth() + 1) + '月' + pick.date.getDate() + '日',
+					dateKey: fmtDate(pick.date),
+					dateText: fmtMonthDay(pick.date),
 					diff: pick.diff,
 					sub: '',
 					url: ''
@@ -357,7 +358,7 @@ export default {
 		const now = new Date();
 		const y = now.getFullYear();
 		const m = now.getMonth() + 1;
-		this.selectedDate = y + '-' + this.pad2(m) + '-' + this.pad2(now.getDate());
+		this.selectedDate = fmtDate(now);
 		this.calendarSyncDate = y + '-' + this.pad2(m) + '-01';
 	},
 	onShow() {

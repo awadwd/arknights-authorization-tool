@@ -7,7 +7,7 @@
 					<text class="ft-sub">只显示本机提交过的反馈 · 凭据只保存在本机</text>
 				</view>
 				<view class="ft-close" @tap="close">
-					<text class="ft-close-x">✕</text>
+					<view class="ft-close-x"><ak-icon name="close" size="32" /></view>
 				</view>
 			</view>
 
@@ -24,7 +24,7 @@
 				</view>
 
 				<view class="ft-state" v-else-if="loaded && !tickets.length">
-					<text class="ft-empty-icon">📭</text>
+					<view class="ft-empty-icon"><ak-icon name="inbox" size="72" /></view>
 					<text class="ft-state-t">本机还没有提交过反馈工单</text>
 					<text class="ft-state-p">提交数据反馈 / 问题反馈后，工单进度会出现在这里；审核中还可以自行撤回。</text>
 				</view>
@@ -67,6 +67,7 @@
 </template>
 
 <script>
+import { fmtDateTime } from "@/utils/format.js";
 	import { queryMyTickets, withdrawTicket } from "@/utils/feedbackTickets.js";
 
 	const KNOWN_THEMES = ["simple", "ak", "ark", "dark", "jieyuan", "liquid", "liquidDark"];
@@ -104,13 +105,8 @@
 			fmtTime(v) {
 				const s = String(v || "");
 				if (!s) return "";
-				const d = new Date(s);
-				if (isNaN(d.getTime())) return s.slice(0, 16);
-				const p = (n) => (n < 10 ? "0" + n : "" + n);
-				return (
-					d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
-					" " + p(d.getHours()) + ":" + p(d.getMinutes())
-				);
+				const out = fmtDateTime(s);
+				return out || s.slice(0, 16);
 			},
 			decorate(list) {
 				return (list || []).map((t) => Object.assign({}, t, { timeText: this.fmtTime(t.createTime) }));

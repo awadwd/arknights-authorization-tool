@@ -13,6 +13,8 @@
  *         下次联网时按顺序补交，服务端用 rid 做幂等，不会重复计数。
  */
 
+import { fmtDate } from "./format.js";
+
 const API_BASE = 'https://arknightsauthorizationseriesdata-editor.pages.dev';
 const DK_KEY = 'cloudDeviceKey';
 const PENDING_KEY = 'cloudQuotaPending';
@@ -45,9 +47,7 @@ function cacheState(state) {
 
 /** 今天的日期键 YYYY-MM-DD（用设备本地时区，和用户认知一致） */
 export function todayStr() {
-	const d = new Date();
-	const p = (n) => (n < 10 ? '0' + n : '' + n);
-	return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+	return fmtDate(new Date());
 }
 
 /** FNV-1a 32 位，加不同种子跑四轮拼成 32 位 hex */

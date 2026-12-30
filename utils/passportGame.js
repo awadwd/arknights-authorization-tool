@@ -14,6 +14,7 @@
  */
 
 import { fetchQuota, postQuota, makeRid, todayStr } from './cloudSync.js';
+import { fmtDate } from './format.js';
 
 const STATE_KEY = 'passportGameState';
 const BEST_KEY = 'passportGameBest';
@@ -483,8 +484,7 @@ export function sharedCharsOf(idx, aId, bId) {
  * ========================================================================= */
 
 export function todayKey() {
-	const d = new Date();
-	return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+	return fmtDate(new Date());
 }
 
 function readJson(key, fallback) {

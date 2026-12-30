@@ -3,9 +3,9 @@
 
         <!-- 内测提示横幅 -->
     <view class="beta-banner" v-if="showBetaBanner">
-      <text class="beta-icon">🧪</text>
+      <view class="beta-icon"><ak-icon name="flask" size="32" /></view>
       <text class="beta-text">该功能尚在内测阶段，数据暂时不全，欢迎各位博士们通过站内反馈补充~</text>
-      <text class="beta-close" @click="showBetaBanner = false">✕</text>
+      <view class="beta-close" @click="showBetaBanner = false"><ak-icon name="close" size="32" /></view>
     </view>
 
     <!-- 扫描区域 -->
@@ -86,7 +86,7 @@
             <text>查看盒详情</text>
           </view>
           <view class="action-btn highlight" @click="goToCardShare">
-            <text>🏪 去展柜点亮</text>
+            <view class="ak-inline"><ak-icon name="shop" size="32" tone="white" /><text>去展柜点亮</text></view>
           </view>
           <view class="action-btn" @click="clearResult">
             <text>继续扫描</text>
@@ -146,8 +146,8 @@
 
     <!-- 底部链接 -->
     <view class="bottom-links">
-      <text class="bottom-link" @click="goToIncompleteList">📋 数据不全盒号列表</text>
-      <text class="bottom-link" @click="goToGuide">🔍 通行证鉴假指南</text>
+      <view class="bottom-link" @click="goToIncompleteList"><ak-icon name="clipboard" size="30" /><text>数据不全盒号列表</text></view>
+      <view class="bottom-link" @click="goToGuide"><ak-icon name="search" size="30" /><text>通行证鉴假指南</text></view>
     </view>
 
     <!-- 手动输入弹窗 -->
@@ -155,7 +155,7 @@
       <view class="modal-content" @click.stop>
         <view class="modal-header">
           <text class="modal-title">手动输入条码</text>
-          <text class="modal-close" @click="closeModal">✕</text>
+          <view class="modal-close" @click="closeModal"><ak-icon name="close" size="32" /></view>
         </view>
         <view class="modal-body">
           <view class="barcode-input-row">
@@ -197,6 +197,7 @@
   import avatarMixin from "@/utils/avatarMixin.js";
   import { boxCtx } from "@/utils/avatarPref.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { fmtMonthDayTime } from "@/utils/format.js";
 import { askBarcodeSubmit } from "@/utils/feedbackSubmit.js";
   import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import { loadBoxes } from "@/utils/boxLoader.js";
@@ -368,8 +369,15 @@ import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } fr
 
       // 强制刷新数据（用于扫描未收录后）
       async forceRefreshData() {
+        let loading = false;
+        const closeLoading = () => {
+          if (!loading) return;
+          loading = false;
+          uni.hideLoading();
+        };
         try {
           uni.showLoading({ title: '更新数据中...' });
+          loading = true;
           // 直接从 gitcode main 分支下载，绕过知晓云可能的 401 问题
           const data = await this.downloadFromGitcode();
           if (data) {
@@ -387,6 +395,7 @@ import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } fr
             const target = '6975194631900';
             const has = !!this.barcodeMap[target];
             console.log('[刷新后] 包含', target, ':', has);
+            closeLoading();
             uni.showToast({ title: '数据已更新', icon: 'success' });
           } else {
             throw new Error('gitcode 下载失败');
@@ -394,9 +403,8 @@ import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } fr
         } catch (e) {
         	this.logError(e);
           console.error('强制刷新数据失败:', e);
+          closeLoading();
           uni.showToast({ title: '更新失败', icon: 'none' });
-        } finally {
-          uni.hideLoading();
         }
       },
       
@@ -859,7 +867,7 @@ import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } fr
         if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
         if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
         
-        return `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+        return fmtMonthDayTime(date);
       },
 
       goBack() {
@@ -1140,7 +1148,7 @@ import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } fr
   }
 
   .action-btn.primary {
-    background: linear-gradient(135deg, #409EFF, #66b1ff);
+    background: #409EFF;
     color: #fff;
   }
 
@@ -1374,7 +1382,14 @@ import { isMpLoggedIn, syncScanHistoryWithAccount, pushScanHistoryToAccount } fr
     gap: 20rpx;
   }
 
+  .bottom-link .ak-icon {
+    margin-right: 10rpx;
+  }
   .bottom-link {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
     font-size: 28rpx;
     color: #409EFF;
     text-align: center;

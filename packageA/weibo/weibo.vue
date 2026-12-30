@@ -158,6 +158,7 @@
 
 <script>
 import { IS_DOUYIN } from "@/utils/platform.js";
+import { fmtDate } from "@/utils/format.js";
 import {
 	fetchWeiboHome,
 	peekWeiboHome,
@@ -174,10 +175,8 @@ function dateOfPost(p) {
 	let ts = Number(p && p.createdAt) || 0;
 	if (!ts && p && p.targetTime) ts = Number(p.targetTime);
 	if (ts) {
-		const d = new Date(ts);
-		if (!isNaN(d.getTime())) {
-			return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-		}
+		const f = fmtDate(ts);
+		if (f) return f;
 	}
 	const label = String((p && p.targetLabel) || "");
 	const m = label.match(/^(\d{4}-\d{1,2}-\d{1,2})/);

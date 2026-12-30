@@ -271,6 +271,7 @@
 <script>
 	import { endUrlOf, loadEndBoxes, END_URLS } from "../utils/endfieldData.js";
 import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
+import { fmtDateTime } from "@/utils/format.js";
 import { haptic } from "@/utils/haptic.js";
 import { openLink } from "@/utils/openLink.js";
 import { IS_DOUYIN, sanitizeNoticeText } from "@/utils/platform.js";
@@ -1020,7 +1021,7 @@ export default {
                     return '未知时间';
                 }
                 
-                return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+                return fmtDateTime(date);
             } catch (e) {
                 console.error('格式化云端时间失败:', e, '原始时间:', time);
                 return typeof time === 'string' ? time : '时间格式错误';
@@ -1484,7 +1485,7 @@ export default {
                     return '无效时间';
                 }
                 
-                return `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2, '0')}-${d.getDate().toString().padStart(2, '0')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+                return fmtDateTime(d);
             } catch (e) {
                 console.error('格式化本地时间失败:', e);
                 return '时间格式错误';
@@ -1522,7 +1523,7 @@ export default {
                 data: cleanedData,
                 success: () => {
                     const now = new Date();
-                    this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+                    this.localUpdateTime = fmtDateTime(now);
                     uni.setStorage({ key: 'ae_localUpdateTime', data: this.localUpdateTime });
                     uni.setStorage({ key: 'ae_cloudUpdateTime', data: this.cloudUpdateTime });
                     uni.setStorage({ key: 'ae_dataVersion', data: this.currentVersion });
@@ -1613,7 +1614,7 @@ export default {
                                 data: cleanedData,
                                 success: () => {
                                     const now = new Date();
-                                    this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+                                    this.localUpdateTime = fmtDateTime(now);
                                     
                                     uni.setStorage({ key: 'ae_localUpdateTime', data: this.localUpdateTime });
                                     uni.setStorage({ key: 'ae_cloudUpdateTime', data: this.cloudUpdateTime });

@@ -48,11 +48,11 @@
 				<text class="section-title">我的收藏：</text>
 				<view class="fav-quick-row">
 					<view class="fav-quick-chip" :class="{ on: filterFavBox }" @click="toggleFavBoxFilter">
-						<text class="fav-quick-check">{{ filterFavBox ? '✓' : '○' }}</text>
+						<ak-icon class="fav-quick-check" :name="filterFavBox ? 'check' : 'circle'" size="24" />
 						<text class="fav-quick-label">仅看收藏盒号</text>
 					</view>
 					<view class="fav-quick-chip" :class="{ on: filterFavChar }" @click="toggleFavCharFilter">
-						<text class="fav-quick-check">{{ filterFavChar ? '✓' : '○' }}</text>
+						<ak-icon class="fav-quick-check" :name="filterFavChar ? 'check' : 'circle'" size="24" />
 						<text class="fav-quick-label">仅看收藏干员</text>
 					</view>
 					<!-- 高级筛选按钮：跟收藏开关同一行靠右，不再单独占一行 -->
@@ -84,10 +84,8 @@
 		
 		<!-- 市价状态提示 -->
 		<view class="market-price-status-section" v-if="hasMarketPriceData">
-			<text class="mp-close-btn" @click="dismissMarketPriceTip">✕</text>
-			<text class="mp-status-text" :class="showMarketPrice ? 'mp-enabled' : 'mp-disabled'">
-				{{ showMarketPrice ? '✓ 正在显示市价信息' : '○ 市价信息已隐藏' }}
-			</text>
+			<view class="mp-close-btn" @click="dismissMarketPriceTip"><ak-icon name="close" size="28" /></view>
+			<view class="mp-status-text ak-row" :class="showMarketPrice ? 'mp-enabled' : 'mp-disabled'"><ak-icon :name="showMarketPrice ? 'check-circle-success' : 'circle'" size="24" /><text class="ak-text-gap">{{ showMarketPrice ? '正在显示市价信息' : '市价信息已隐藏' }}</text></view>
 			<text class="mp-tip" v-if="!showMarketPrice">（前往设置页面开启）</text>
 			<text class="mp-settings-btn" v-if="!showMarketPrice" @click="goToSettings">去设置</text>
 		</view>
@@ -130,7 +128,7 @@
 		
 		<!-- 市价提示信息（只在开启时显示） -->
 		<view class="market-price-hint" v-if="showMarketPrice && hasMarketPriceData">
-		  <text class="hint-text">💡 市价信息不定期更新，参考价固定不变；仅供参考，请自行甄别</text>
+		  <view class="hint-text ak-row-top"><ak-icon name="bulb" size="24" /><text>市价信息不定期更新，参考价固定不变；仅供参考，请自行甄别</text></view>
 		</view>
 		
 		<!-- 盒号与干员列表 -->
@@ -156,7 +154,7 @@
 							data-eventsync="true"
 							@click.stop="toggleFavorite(box.Box_id)"
 						>
-							{{ isFavorite(box.Box_id) ? '★ 已收藏' : '☆ 收藏' }}
+							<ak-icon :name="isFavorite(box.Box_id) ? 'star' : 'star-outline'" :tone="isFavorite(box.Box_id) ? 'white' : 'default'" size="22" /><text class="ak-text-gap">{{ isFavorite(box.Box_id) ? '已收藏' : '收藏' }}</text>
 						</view>
 						<view class="box-fix-btn" data-eventsync="true" @click.stop="goToBoxFeedback(box.Box_id)">纠错</view>
 						<text class="box-card-type" :class="getBoxTypeClass(box.Box_type)">
@@ -180,7 +178,7 @@
 							@error="onBoxImageError(box.Box_ImageUrl)"
 						></image>
 						<view class="image-preview-hint">
-							<text class="preview-hint-text">🔍 点击查看大图</text>
+							<view class="preview-hint-text ak-row"><ak-icon name="search" size="24" tone="white" /><text>点击查看大图</text></view>
 						</view>
 					</view>
 					<!-- 展开/收起按钮 -->
@@ -243,7 +241,7 @@
 								class="favorite-indicator"
 								:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 							>
-								{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+								<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 							</view>
 						</view>
 						<view class="character-info-compact">
@@ -470,6 +468,7 @@
 <script>
 	import errorLog from "@/utils/errorLog.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
+import { fmtDateTime } from "@/utils/format.js";
 import * as imageCache from "@/utils/imageCache.js";
 	import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import * as boxDataSync from "@/utils/boxDataSync.js";
@@ -1208,7 +1207,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 				if (!isoTime) return '';
 				try {
 					const date = new Date(isoTime);
-					return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+					return fmtDateTime(date);
 				} catch (e) {
 					this.logError(e);
 					console.error('格式化云端时间失败:', e);
@@ -1599,7 +1598,7 @@ import { hasPassportArt as artExists } from "@/utils/passportArt.js";
 			// 更新本地信息
 			updateLocalInfo() {
 				const now = new Date();
-				this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+				this.localUpdateTime = fmtDateTime(now);
 				
 				// 下载成功后，更新当前版本为最新版本
 				this.currentVersion = this.latestVersion || this.currentVersion || '未知版本';

@@ -39,7 +39,7 @@
 
 		<!-- 反馈说明 -->
 		<view class="notice-section">
-			<view class="notice-icon">📢</view>
+			<view class="notice-icon"><ak-icon name="megaphone" size="44" /></view>
 			<view class="notice-content">
 				<text class="notice-title">反馈须知</text>
 				<text class="notice-text">• 请确保反馈内容真实准确</text>
@@ -72,7 +72,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.barcode }" @click="toggleField('barcode')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.barcode }"><text v-if="fieldOn.barcode">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.barcode }"><ak-icon v-if="fieldOn.barcode" name="check" size="24" tone="white" /></view>
 						<text class="field-label">条码</text>
 						<text class="field-cur">当前 {{ originData.barcodes || '暂无条码' }}</text>
 					</view>
@@ -93,7 +93,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.release_date }" @click="toggleField('release_date')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.release_date }"><text v-if="fieldOn.release_date">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.release_date }"><ak-icon v-if="fieldOn.release_date" name="check" size="24" tone="white" /></view>
 						<text class="field-label">发售日期</text>
 						<text class="field-cur">当前 {{ originData.release_date || '暂无记录' }}</text>
 					</view>
@@ -102,7 +102,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.retail_price }" @click="toggleField('retail_price')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.retail_price }"><text v-if="fieldOn.retail_price">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.retail_price }"><ak-icon v-if="fieldOn.retail_price" name="check" size="24" tone="white" /></view>
 						<text class="field-label">零售价格</text>
 						<text class="field-cur">当前 {{ originData.retail_price || '暂无记录' }}</text>
 					</view>
@@ -111,7 +111,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.size_material }" @click="toggleField('size_material')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.size_material }"><text v-if="fieldOn.size_material">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.size_material }"><ak-icon v-if="fieldOn.size_material" name="check" size="24" tone="white" /></view>
 						<text class="field-label">尺寸、材质</text>
 						<text class="field-cur">当前 {{ originData.size_material || '暂无记录' }}</text>
 					</view>
@@ -120,7 +120,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.type }" @click="toggleField('type')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.type }"><text v-if="fieldOn.type">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.type }"><ak-icon v-if="fieldOn.type" name="check" size="24" tone="white" /></view>
 						<text class="field-label">类型</text>
 						<text class="field-cur">当前 {{ originData.type || '暂无记录' }}</text>
 					</view>
@@ -131,7 +131,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.replicate }" @click="toggleField('replicate')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.replicate }"><text v-if="fieldOn.replicate">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.replicate }"><ak-icon v-if="fieldOn.replicate" name="check" size="24" tone="white" /></view>
 						<text class="field-label">复刻状态</text>
 						<text class="field-cur">当前 {{ originData.replicate || '暂无记录' }}</text>
 					</view>
@@ -142,7 +142,7 @@
 
 				<view class="field-modify-item" :class="{ 'is-active': fieldOn.replicate_date }" @click="toggleField('replicate_date')">
 					<view class="field-header">
-						<view class="field-check" :class="{ 'on': fieldOn.replicate_date }"><text v-if="fieldOn.replicate_date">✓</text></view>
+						<view class="field-check" :class="{ 'on': fieldOn.replicate_date }"><ak-icon v-if="fieldOn.replicate_date" name="check" size="24" tone="white" /></view>
 						<text class="field-label">复刻时间</text>
 						<text class="field-cur">当前 {{ originData.replicate_date || '暂无记录' }}</text>
 					</view>
@@ -324,7 +324,7 @@
 				<!-- #ifndef MP-TOUTIAO -->
 				<text class="form-hint" v-if="showRefs">支持图片 / 文字 / 链接，最多 10 份。官方渠道或千岛、淘宝等公开记录都算。</text>
 				<!-- #endif -->
-				<text class="form-warning" v-if="showRefs">⚠️ 没有参考资料的单子审核时更容易被拒</text>
+				<view class="form-warning ak-inline" v-if="showRefs"><ak-icon name="warning-on" size="26" /><text>没有参考资料的单子审核时更容易被拒</text></view>
 
 				<view class="reference-list" v-if="showRefs">
 					<view class="reference-item" v-for="(ref, index) in references" :key="index">
@@ -413,7 +413,7 @@
 			     这里改成纯 view 画的自定义选框，状态只由 privacyAgreed 决定。 -->
 			<view class="privacy-section">
 				<view class="privacy-check" :class="{ on: privacyAgreed }" @tap="togglePrivacyAgreement">
-					<text class="privacy-tick" v-if="privacyAgreed">✓</text>
+					<ak-icon class="privacy-tick" v-if="privacyAgreed" name="check" size="24" tone="white" />
 				</view>
 				<text class="privacy-text" @tap="togglePrivacyAgreement">我已阅读并同意</text>
 				<text class="privacy-link" @tap="showPrivacyPolicy">《隐私政策》</text>
@@ -428,7 +428,7 @@
 				     「点输入框却把署名勾上 / 取消」的鬼现象。 -->
 				<view class="credit-head" @tap="toggleAllowCredit">
 					<view class="privacy-check" :class="{ on: allowCredit }">
-						<text class="privacy-tick" v-if="allowCredit">✓</text>
+						<ak-icon class="privacy-tick" v-if="allowCredit" name="check" size="24" tone="white" />
 					</view>
 					<text class="credit-title">同意公开署名（可选）</text>
 				</view>
@@ -447,7 +447,7 @@
 		<!-- 提交成功提示 -->
 		<view class="success-modal" v-if="showSuccess">
 			<view class="success-content">
-				<text class="success-icon">✓</text>
+				<view class="success-icon"><ak-icon name="check-circle-success" size="84" /></view>
 				<text class="success-title">提交成功</text>
 				<text class="success-text">感谢您的反馈，我们会尽快处理</text>
 				<text class="success-tickets" @tap="openTicketsFromSuccess">查看我的反馈工单 ›</text>
@@ -499,7 +499,7 @@
 				<view class="notice-head">
 					<text class="notice-title">提交前，请先看这三条</text>
 					<text class="notice-sub">这个入口只处理数据勘误与审查更新</text>
-					<text class="notice-x" @tap="closeNotice">✕</text>
+					<view class="notice-x" @tap="closeNotice"><ak-icon name="close" size="32" /></view>
 				</view>
 				<scroll-view class="notice-body" scroll-y>
 					<view class="notice-item">
@@ -540,7 +540,7 @@
 				</scroll-view>
 				<view class="notice-foot">
 					<view class="notice-check" @tap="toggleNoticeAgree">
-						<view class="nbox" :class="{ on: noticeAgree }"><text v-if="noticeAgree" class="ntick">✓</text></view>
+						<view class="nbox" :class="{ on: noticeAgree }"><ak-icon v-if="noticeAgree" name="check" size="22" tone="white" /></view>
 						<text class="nlabel">我已阅读并知悉以上三条</text>
 					</view>
 					<button class="notice-btn" :class="{ ready: noticeAgree && noticeLeft === 0 }"

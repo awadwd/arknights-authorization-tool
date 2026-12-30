@@ -5,6 +5,7 @@
  * 注意：仅记录 error 级别异常，不记录 warn/debug
  */
 const MAX_LOG_COUNT = 10;
+import { fmtDateTimeSec } from './format.js';
 const STORAGE_KEY = 'errorLog';
 
 /**
@@ -120,13 +121,7 @@ function pad2(n) {
 }
 
 function formatTime(date) {
-	const y = date.getFullYear();
-	const m = pad2(date.getMonth() + 1);
-	const d = pad2(date.getDate());
-	const hh = pad2(date.getHours());
-	const mm = pad2(date.getMinutes());
-	const ss = pad2(date.getSeconds());
-	return y + '-' + m + '-' + d + ' ' + hh + ':' + mm + ':' + ss;
+	return fmtDateTimeSec(date);
 }
 
 export default {

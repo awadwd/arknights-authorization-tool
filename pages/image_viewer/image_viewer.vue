@@ -63,7 +63,7 @@
 
     <!-- 加载失败 -->
     <view class="error-mask" v-if="loadError">
-      <text class="error-icon">⚠</text>
+      <view class="error-icon"><ak-icon name="warning-on" size="84" /></view>
       <text class="error-text">图片加载失败</text>
       <text class="error-hint">请检查网络后重试</text>
       <view class="retry-btn" @click="retryLoad">
@@ -74,22 +74,22 @@
     <!-- 底部操作栏 -->
     <view class="tool-bar" v-if="!loading && !loadError && showToolBar">
       <view class="tool-btn" @click="toggleToolBar">
-        <text class="tool-icon">🔻</text>
+        <view class="tool-icon"><ak-icon name="arrow-down" size="40" tone="white" /></view>
         <text class="tool-label">沉浸模式</text>
       </view>
       <!-- <view class="tool-btn" @click="saveImage">
-        <text class="tool-icon">💾</text>
+        <view class="tool-icon"><ak-icon name="save" size="40" tone="white" /></view>
         <text class="tool-label">保存图片</text>
       </view> -->
       <!-- <view class="tool-btn" @click="openInBrowser">
-        <text class="tool-icon">🔗</text>
+        <view class="tool-icon"><ak-icon name="link" size="40" tone="white" /></view>
         <text class="tool-label">原图链接</text>
       </view> -->
     </view>
 
     <!-- 显示工具栏的浮点（隐藏后点击重新出现） -->
     <view v-if="!loading && !loadError && !showToolBar" class="show-toolbar-btn" @click="toggleToolBar">
-      <text class="show-icon">🔺</text>
+      <view class="show-icon"><ak-icon name="arrow-up" size="40" tone="white" /></view>
     </view>
   </view>
 </template>

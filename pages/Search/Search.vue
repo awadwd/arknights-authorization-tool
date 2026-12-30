@@ -21,11 +21,11 @@
 			<view class="fav-quick-row search-fav-row" v-if="!toolbarCollapsed">
 				<text class="fav-quick-title">我的收藏：</text>
 				<view class="fav-quick-chip" :class="{ on: filterFavBox }" @click="toggleFavBoxFilter">
-					<text class="fav-quick-check">{{ filterFavBox ? '✓' : '○' }}</text>
+					<ak-icon class="fav-quick-check" :name="filterFavBox ? 'check' : 'circle'" size="24" />
 					<text class="fav-quick-label">仅看收藏盒号</text>
 				</view>
 				<view class="fav-quick-chip" :class="{ on: filterFavChar }" @click="toggleFavCharFilter">
-					<text class="fav-quick-check">{{ filterFavChar ? '✓' : '○' }}</text>
+					<ak-icon class="fav-quick-check" :name="filterFavChar ? 'check' : 'circle'" size="24" />
 					<text class="fav-quick-label">仅看收藏干员</text>
 				</view>
 			</view>
@@ -147,7 +147,7 @@
 										:class="{ favorited: isFavoriteCharacter(result.characterName) }"
 										@click.stop="toggleFavoriteCharacter(result.characterName)"
 									>
-										{{ isFavoriteCharacter(result.characterName) ? '★ 已收藏' : '☆ 收藏' }}
+										<ak-icon :name="isFavoriteCharacter(result.characterName) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(result.characterName) ? 'white' : 'default'" size="22" /><text class="ak-text-gap">{{ isFavoriteCharacter(result.characterName) ? '已收藏' : '收藏' }}</text>
 									</view>
 								</view>
 							</view>
@@ -262,7 +262,7 @@
 								:class="{ favorited: isFavorite(result.boxId) }"
 								@click.stop="toggleFavorite(result.boxId)"
 							>
-								{{ isFavorite(result.boxId) ? '★ 已收藏' : '☆ 收藏' }}
+								<ak-icon :name="isFavorite(result.boxId) ? 'star' : 'star-outline'" :tone="isFavorite(result.boxId) ? 'white' : 'default'" size="22" /><text class="ak-text-gap">{{ isFavorite(result.boxId) ? '已收藏' : '收藏' }}</text>
 							</view>
 							<view class="box-fix-btn" @click.stop="goToBoxFeedback(result.boxId)">纠错</view>
 							<text class="box-card-type" :class="getBoxTypeClass(result.boxType)">
@@ -286,7 +286,7 @@
 								@load="onBoxImageLoad(result, $event)"
 							></image>
 							<view class="image-preview-hint">
-								<text class="preview-hint-text">🔍 点击查看大图</text>
+								<view class="preview-hint-text ak-row"><ak-icon name="search" size="24" tone="white" /><text>点击查看大图</text></view>
 							</view>
 						</view>
 						<!-- 展开/收起按钮 -->
@@ -349,7 +349,7 @@
 									class="favorite-indicator" @click.stop="toggleFavoriteCharacterDirectly(character.name)" 
 									:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 								>
-									{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+									<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 								</view>
 							</view>
 							<view class="character-info-compact">
@@ -550,7 +550,7 @@
 									:class="isFavorite(box.boxId) ? 'favorited' : ''"
 									@click.stop="toggleFavorite(box.boxId)"
 								>
-									{{ isFavorite(box.boxId) ? '★' : '☆' }}
+									<ak-icon :name="isFavorite(box.boxId) ? 'star' : 'star-outline'" :tone="isFavorite(box.boxId) ? 'white' : 'default'" size="26" />
 								</button>
 							</view>
 							<view class="box-selection-characters">
@@ -662,7 +662,7 @@
 							:class="{ favorited: selectedBox && isFavorite(selectedBox.boxId) }"
 							@click.stop="toggleFavorite(selectedBox.boxId)"
 						>
-							{{ selectedBox && isFavorite(selectedBox.boxId) ? '★ 已收藏' : '☆ 收藏' }}
+							<ak-icon :name="selectedBox && isFavorite(selectedBox.boxId) ? 'star' : 'star-outline'" :tone="selectedBox && isFavorite(selectedBox.boxId) ? 'white' : 'default'" size="22" /><text class="ak-text-gap">{{ selectedBox && isFavorite(selectedBox.boxId) ? '已收藏' : '收藏' }}</text>
 						</view>
 						<view class="box-fix-btn" @click.stop="goToBoxFeedback(selectedBox.boxId)">纠错</view>
 						<text class="box-detail-type-tag" :class="'tag-' + getBoxTypeClass(selectedBox.boxType)">{{ getBoxTypeText(selectedBox.boxType) }}</text>
@@ -690,7 +690,7 @@
 								mode="widthFix"
 							></image>
 							<view class="image-preview-hint">
-								<text class="preview-hint-text">🔍 点击查看大图</text>
+								<view class="preview-hint-text ak-row"><ak-icon name="search" size="24" tone="white" /><text>点击查看大图</text></view>
 							</view>
 						</view>
 						<view 
@@ -752,7 +752,7 @@
 										class="favorite-indicator" 
 										:class="isFavoriteCharacter(character.name) ? 'favorited' : ''"
 									>
-										{{ isFavoriteCharacter(character.name) ? '★' : '☆' }}
+										<ak-icon :name="isFavoriteCharacter(character.name) ? 'star' : 'star-outline'" :tone="isFavoriteCharacter(character.name) ? 'white' : 'default'" size="18" />
 									</view>
 								</view>
 								<view class="character-info-compact">
@@ -776,7 +776,7 @@
 			<view class="char-boxes-modal" @click.stop>
 				<view class="char-boxes-header">
 					<text class="char-boxes-title">「{{ charBoxesName }}」还在这些盒号</text>
-					<text class="modal-close" @click="closeCharBoxesModal">✕</text>
+					<view class="modal-close" @click="closeCharBoxesModal"><ak-icon name="close" size="32" /></view>
 				</view>
 				<scroll-view class="char-boxes-body" scroll-y>
 					<view v-if="charBoxesList.length === 0" class="char-boxes-empty">
@@ -801,6 +801,7 @@
 	import errorLog from "@/utils/errorLog.js";
 	import avatarMixin from "@/utils/avatarMixin.js";
 import wideLayout from "@/utils/wideLayout.js";
+import { fmtDateTime, fmtDateTimeSec } from "@/utils/format.js";
 import { mergeGuessData, pruneStoredGuessData } from "@/utils/guessData.js";
 import { askBarcodeSubmit } from "@/utils/feedbackSubmit.js";
 	import { boxCtx, emptyFacets, FACET_GROUPS, optionsOf, optionLabel, matchCharFacets, hasFacets } from "@/utils/avatarPref.js";
@@ -2287,7 +2288,7 @@ validateSearchWords(searchWords) {
 			            return '未知时间';
 			        }
 			        
-			        return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+			        return fmtDateTime(date);
 			    } catch (e) {
 			    	this.logError(e);
 			        console.error('格式化云端时间失败:', e, '原始时间:', time);
@@ -3274,7 +3275,7 @@ validateSearchWords(searchWords) {
 				
 				uni.setStorageSync('arknightsData', cleanedData);
 				const now = new Date();
-					this.localUpdateTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+					this.localUpdateTime = fmtDateTimeSec(now);
 				uni.setStorageSync('localUpdateTime', this.localUpdateTime);
 				uni.setStorageSync('cloudUpdateTime', this.cloudUpdateTime);
 				uni.setStorageSync('dataVersion', this.currentVersion);

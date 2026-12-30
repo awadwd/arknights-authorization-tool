@@ -1,4 +1,10 @@
 {
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^ak-icon$": "@/components/ak-icon/ak-icon.vue"
+		}
+	},
 	"pages": [
 		{
 			"path": "pages/index/index",

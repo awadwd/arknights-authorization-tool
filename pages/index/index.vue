@@ -569,6 +569,7 @@
 
 <script>
 import errorLog from "@/utils/errorLog.js";
+import { fmtDate, fmtDateTime, fmtMonthDay } from "@/utils/format.js";
 import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 import * as boxDataSync from "@/utils/boxDataSync.js";
 import * as dataSources from "@/utils/dataSources.js";
@@ -1492,6 +1493,8 @@ export default {
         this.checkForDataUpdates(true, false),
         this.loadPrtsToolsConfig()
       ]).then(() => {
+        // 先关 loading 再弹 toast：微信里 showToast 会顶掉 loading，之后再 hideLoading 会告警「未配对」
+        uni.hideLoading();
         uni.showToast({
           title: "刷新成功",
           icon: "success",
@@ -1499,6 +1502,7 @@ export default {
         });
       }).catch((err) => {
         console.error( "刷新失败:", err);
+        uni.hideLoading();
         uni.showToast({
           title: "刷新失败",
           icon: "none",
@@ -1506,7 +1510,6 @@ export default {
         });
       }).finally(() => {
         uni.stopPullDownRefresh();
-        uni.hideLoading();
         this.isRefreshing = false;
       });
     },
@@ -1562,7 +1565,6 @@ export default {
           try { lh = uni.upx2px(28) * 1.6; } catch (e) {}
           const maxHeight = lh * 3 + 2;
           this.noticeOverflow = data.height > maxHeight;
-          console.log( "公告高度:", data.height, "阈值:", maxHeight, "需要折叠:", this.noticeOverflow);
           if (!this.noticeOverflow) {
             this.noticeExpanded = true;
           }
@@ -1907,6 +1909,18 @@ export default {
         url
       });
     },
+    // iOS（JavaScriptCore）不认 "YYYY-MM-DD HH:mm" 这种横杠+空格的格式，统一换成斜杠再解析
+    parseSafeDate(value) {
+      if (value instanceof Date) return value;
+      if (typeof value === "string") {
+        const s = value.trim();
+        if (/^\d{4}-\d{1,2}-\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?)?$/.test(s)) {
+          return new Date(s.replace("T", " ").replace(/-/g, "/"));
+        }
+        if (/^\d{4}-\d{1,2}-\d{1,2}T\d{2}:\d{2}/.test(s)) return new Date(s);
+      }
+      return new Date(value);
+    },
     // 格式化云端时间 - 修改：支持时间戳转换
     formatCloudTime(time) {
       if (!time)
@@ -1917,13 +1931,13 @@ export default {
           const timestamp = parseInt(time);
           date = timestamp.toString().length === 10 ? new Date(timestamp * 1e3) : new Date(timestamp);
         } else {
-          date = new Date(time);
+          date = this.parseSafeDate(time);
         }
         if (isNaN(date.getTime())) {
           console.warn( "无效的时间格式:", time);
           return "未知时间";
         }
-        return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")} ${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
+        return fmtDateTime(date);
       } catch (e) {
       	this.logError(e);
         console.error( "格式化云端时间失败:", e, "原始时间:", time);
@@ -2063,7 +2077,7 @@ export default {
         return;
       }
       try {
-        const lastCheck = new Date(this.lastAutoUpdateCheckTime).getTime();
+        const lastCheck = this.parseSafeDate(this.lastAutoUpdateCheckTime).getTime();
         const nextCheck = lastCheck + this.autoUpdateConfig.checkInterval;
         const now = (/* @__PURE__ */ new Date()).getTime();
         if (now >= nextCheck) {
@@ -2498,11 +2512,11 @@ export default {
       if (!date)
         return "";
       try {
-        const d = date instanceof Date ? date : new Date(date);
+        const d = date instanceof Date ? date : this.parseSafeDate(date);
         if (isNaN(d.getTime())) {
           return "无效时间";
         }
-        return `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, "0")}-${d.getDate().toString().padStart(2, "0")} ${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
+        return fmtDateTime(d);
       } catch (e) {
       	this.logError(e);
         console.error( "格式化本地时间失败:", e);
@@ -2753,8 +2767,8 @@ export default {
         this.recentEvent = {
           kind: pick.kind,
           title: pick.id + " " + (pick.kind === "replicate" ? "复刻" : "上新"),
-          dateKey: pick.date.getFullYear() + "-" + (pick.date.getMonth() + 1) + "-" + pick.date.getDate(),
-          dateText: pick.date.getMonth() + 1 + "月" + pick.date.getDate() + "日",
+          dateKey: fmtDate(pick.date),
+          dateText: fmtMonthDay(pick.date),
           deltaText: deltaText,
           diff: pick.diff,
           // 自动推导出来的活动没有可跳的详情页：留空让状态卡走日历。
@@ -2823,8 +2837,8 @@ export default {
         kind: "manual",
         badge: "消息",
         title: m.title,
-        dateKey: date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate(),
-        dateText: date.getMonth() + 1 + "月" + date.getDate() + "日",
+        dateKey: fmtDate(date),
+        dateText: fmtMonthDay(date),
         deltaText: deltaText,
         diff: diff,
         sub: m.sub,
@@ -2958,8 +2972,7 @@ export default {
       try {
         const d = new Date(iso);
         if (isNaN(d.getTime())) return String(iso || "");
-        const p = (n) => String(n).padStart(2, "0");
-        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        return fmtDateTime(d);
       } catch (e) {
         return String(iso || "");
       }
@@ -3197,7 +3210,7 @@ export default {
             this.calibrateSourceEtags();
           } catch (e) {}
           const now = /* @__PURE__ */ new Date();
-          this.localUpdateTime = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, "0")}-${now.getDate().toString().padStart(2, "0")} ${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+          this.localUpdateTime = fmtDateTime(now);
           uni.setStorage({ key: "localUpdateTime", data: this.localUpdateTime });
           uni.setStorage({ key: "cloudUpdateTime", data: this.cloudUpdateTime });
           uni.setStorage({ key: "dataVersion", data: this.currentVersion });
@@ -3787,24 +3800,10 @@ export default {
 	align-items: stretch;
 }/* ========== 界园风格（粉绿渐变风格） ========== */
 .container.theme-jieyuan {
-		background: linear-gradient(180deg, #fdf6f0 0%, #f5ede8 100%);
+		background: #f8f1ec;
 		position: relative;
 }
 
-	/* 界园风格淡纹背景 */
-.container.theme-jieyuan::before {
-		content: '';
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background-image:
-			radial-gradient(circle at 15% 25%, rgba(226, 88, 132, 0.07) 0%, transparent 45%),
-			radial-gradient(circle at 85% 75%, rgba(57, 147, 131, 0.07) 0%, transparent 45%);
-		pointer-events: none;
-		z-index: 0;
-}
 
 	/* ========== 公告栏样式 ==========
 
@@ -3887,7 +3886,6 @@ export default {
 		flex: 1;
 }.container.theme-jieyuan .notice-title {
 		color: #e25884;
-		text-shadow: 0 0 10rpx rgba(226, 88, 132, 0.4);
 }
 
 	/* 展开/收起按钮样式 */
@@ -4228,14 +4226,13 @@ export default {
 		top: -18rpx;
 		left: 50%;
 		transform: translateX(-50%);
-		background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+		background: #f97316;
 		color: #fff;
 		font-size: 20rpx;
 		font-weight: 700;
 		padding: 6rpx 22rpx;
 		border-radius: 999rpx;
 		letter-spacing: 2rpx;
-		box-shadow: 0 4rpx 12rpx rgba(234, 88, 12, 0.35);
 }
 .ufm-title {
 		font-size: 34rpx;
@@ -4287,9 +4284,8 @@ export default {
 }
 .ufm-btn::after { border: none; }
 .ufm-btn.primary {
-		background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+		background: #f97316;
 		color: #fff;
-		box-shadow: 0 8rpx 20rpx rgba(234, 88, 12, 0.3);
 }
 .ufm-btn-row {
 		width: 100%;
@@ -4352,11 +4348,10 @@ export default {
 		font-size: 24rpx;
 		padding: 12rpx 20rpx;
 		border-radius: 999rpx;
-		background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+		background: #f97316;
 		color: #fff;
 		font-weight: 600;
 		line-height: 1.4;
-		box-shadow: 0 4rpx 12rpx rgba(234, 88, 12, 0.28);
 }
 .update-hint-btn::after { border: none; }
 .update-hint-btn.ghost {
@@ -5086,7 +5081,6 @@ to {
 .highlight-flash {
   border: 2px solid #ff6b35 !important;
   border-radius: 12rpx;
-  box-shadow: 0 0 16rpx rgba(255, 107, 53, 0.6);
   animation: highlightFlash 1s ease-in-out 4;
 }
 @keyframes highlightFlash {

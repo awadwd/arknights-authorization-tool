@@ -98,6 +98,7 @@
 const AE_DATA_KEYS = ['ae_arknightsData', 'ae_currentData', 'ae_githubCharacters'];
 
 import uniCalendar from '@/uni_modules/uni-calendar/components/uni-calendar/uni-calendar.vue';
+import { fmtDate } from "@/utils/format.js";
 import { openLink } from '@/utils/openLink.js';
 
 // 通行证日历活动：服务端后台手工配置（GET /api/app/activities）
@@ -303,7 +304,7 @@ export default {
 			return v < 10 ? '0' + v : '' + v;
 		},
 		toKey(d) {
-			return d.getFullYear() + '-' + this.pad2(d.getMonth() + 1) + '-' + this.pad2(d.getDate());
+			return fmtDate(d);
 		},
 		// 盒子的全部日期（发售 + 两次复刻）
 		boxDateList(box) {
@@ -391,7 +392,7 @@ export default {
 			for (const c of candidates) {
 				const d = this.parseDate(c);
 				if (this.inMonth(d, y, m)) {
-					return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+					return fmtDate(d);
 				}
 			}
 			return '';

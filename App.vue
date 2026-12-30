@@ -239,6 +239,8 @@
 
 	/* #ifdef H5 */
 	/* 桌面端（WinUI 壳）：滚动条收细，别像网页一样占掉 15px */
+	/* 永久预留滚动条槽位：列表由短变长（骨架→内容、筛选结果刷新）时页面不再横向抖一下 */
+	html { scrollbar-gutter: stable; }
 	::-webkit-scrollbar { width: 6px; height: 6px; }
 	::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.18); border-radius: 3px; }
 	::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.32); }
@@ -269,4 +271,15 @@
 		left: 0;
 		height: auto !important;
 	}
+
+	/* 统一图标组件（components/ak-icon）的排版工具类：放全局（app.wxss / 全局 css）是为了
+	   在 mp-weixin 组件样式隔离下，页面里的 .ak-row / .ak-inline 也能作用到图标节点 */
+	.ak-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+	.ak-inline { display: inline-flex; flex-direction: row; align-items: center; }
+	.ak-inline .ak-icon { margin-right: 8rpx; }
+	.ak-row { display: flex; flex-direction: row; align-items: center; }
+	.ak-row-top { display: flex; flex-direction: row; align-items: flex-start; }
+	.ak-row .ak-icon, .ak-row-top .ak-icon { margin-right: 8rpx; }
+	.ak-row-top .ak-icon { margin-top: 3rpx; }
+	.ak-text-gap { margin-left: 6rpx; }
 </style>

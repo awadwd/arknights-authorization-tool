@@ -159,16 +159,6 @@
   gap: 12px;
   min-height: 0;
 }
-.hero-glow {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  width: 190px;
-  height: 120px;
-  margin: -60px 0 0 -95px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(206, 220, 130, .18), rgba(206, 220, 130, 0) 74%);
-}
 .hero-box {
   position: relative;
   width: 168px;
@@ -1265,8 +1255,9 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  text-align: center;
-  font: 400 14px/32px var(--font);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: rgba(255, 255, 255, .9);
   background: rgba(255, 255, 255, .16);
   border: .5px solid rgba(255, 255, 255, .22);
@@ -2054,7 +2045,6 @@
 }
 
 /* ---- 首页小礼盒：盒盖/盒身 = box 色，内托盘 = 浅纸面，每格小袋 = 袋体色，盒盖压条 = band accent ---- */
-.hero-glow { background: radial-gradient(closest-side, var(--boxc), rgba(255, 255, 255, 0) 74%); opacity: .26; }
 .hb-lid { background: linear-gradient(178deg, var(--boxc-hi), var(--boxc) 58%, var(--boxc-lo)); }
 .hb-lid::after {
   content: "";

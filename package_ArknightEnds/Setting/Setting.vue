@@ -72,7 +72,7 @@
 					</view>
 					
 					<view class="custom-data-warning" v-if="dataSource === 'custom'">
-						<text class="warning-title">⚠️ 使用自定义数据请注意</text>
+						<view class="warning-title"><ak-icon name="warning-on" size="26" /><text>使用自定义数据请注意</text></view>
 						<text class="warning-text">1. 自定义数据需符合特定格式要求才能正常使用</text>
 						<text class="warning-text">2. 上传后系统会自动验证数据格式</text>
 						<text class="warning-text">3. 格式错误可能导致功能无法正常使用</text>
@@ -437,6 +437,7 @@
 <script>
 	import { endUrlOf } from "../utils/endfieldData.js";
 import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
+import { fmtDateTime } from "@/utils/format.js";
 	// 知晓云配置 - 使用ClientID认证
 	const KNOW_CLOUD_CONFIG = {
 		clientId: '9f1083b4adad066a3603',
@@ -1407,17 +1408,17 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 				// 1. 检查是否为数组
 				if (!Array.isArray(data)) {
 					result.message = '数据格式错误：数据应为数组格式';
-					result.details.push('❌ 数据应为数组格式');
+					result.details.push('数据应为数组格式');
 					return result;
 				}
 				
 				if (data.length === 0) {
 					result.message = '数据为空：未找到任何盒号数据';
-					result.details.push('❌ 数据为空，未找到任何盒号');
+					result.details.push('数据为空，未找到任何盒号');
 					return result;
 				}
 				
-				result.details.push(`✅ 数据格式正确，共 ${data.length} 个元素`);
+				result.details.push(`数据格式正确，共 ${data.length} 个元素`);
 				
 				// 2. 检查第一个元素的必需字段
 				const sampleItem = data[0];
@@ -1427,9 +1428,9 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 				// 检查必需字段
 				for (const field of requiredFields) {
 					if (sampleItem[field] === undefined) {
-						result.details.push(`❌ 缺少必需字段: ${field}`);
+						result.details.push(`缺少必需字段: ${field}`);
 					} else {
-						result.details.push(`✅ 包含必需字段: ${field}`);
+						result.details.push(`包含必需字段: ${field}`);
 					}
 				}
 				
@@ -1438,26 +1439,26 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 				for (const field of optionalFields) {
 					if (sampleItem[field] !== undefined) {
 						hasCharacterField = true;
-						result.details.push(`✅ 包含干员字段: ${field}`);
+						result.details.push(`包含干员字段: ${field}`);
 						break;
 					}
 				}
 				
 				if (!hasCharacterField) {
-					result.details.push('❌ 未找到任何干员字段 (character1-character6)');
+					result.details.push('未找到任何干员字段 (character1-character6)');
 				}
 				
 				// 3. 检查数据类型
 				let validTypes = true;
 				data.forEach((item, index) => {
 					if (item.Box_id && typeof item.Box_id !== 'string' && typeof item.Box_id !== 'number') {
-						result.details.push(`❌ 第 ${index + 1} 个元素 Box_id 类型错误`);
+						result.details.push(`第 ${index + 1} 个元素 Box_id 类型错误`);
 						validTypes = false;
 					}
 				});
 				
 				if (validTypes) {
-					result.details.push('✅ 所有Box_id字段类型正确');
+					result.details.push('所有Box_id字段类型正确');
 				}
 				
 				// 4. 检查是否有重复Box_id
@@ -1473,9 +1474,9 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 				});
 				
 				if (hasDuplicates) {
-					result.details.push('⚠️ 发现重复的Box_id');
+					result.details.push('发现重复的Box_id');
 				} else {
-					result.details.push('✅ 所有Box_id唯一');
+					result.details.push('所有Box_id唯一');
 				}
 				
 				// 5. 统计干员数量
@@ -1488,7 +1489,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 						}
 					}
 				});
-				result.details.push(`📊 共包含 ${characterCount} 个干员条目`);
+				result.details.push(`共包含 ${characterCount} 个干员条目`);
 				
 				// 判断是否有效
 				const hasRequiredFields = requiredFields.every(field => sampleItem[field] !== undefined);
@@ -1529,7 +1530,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 					// 保存数据信息
 					const dataSize = this.calculateDataSizeString(this.tempCustomData);
 					const now = new Date();
-					const uploadTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+					const uploadTime = fmtDateTime(now);
 					
 					this.customDataInfo = {
 						source: '自定义上传',
@@ -3080,7 +3081,7 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 				if (!isoTime) return '';
 				try {
 					const date = new Date(isoTime);
-					return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+					return fmtDateTime(date);
 				} catch (e) {
 					console.error('格式化云端时间失败:', e);
 					return isoTime;
@@ -3485,7 +3486,9 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 		font-weight: bold;
 		display: block;
 		margin-bottom: 15rpx;
-	}
+	
+	align-items: center;
+}
 	
 	.warning-text {
 		font-size: 24rpx;
@@ -4248,4 +4251,6 @@ import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
 		text-align: center;
 		padding: 20rpx;
 	}
+
+.warning-title .ak-icon { margin-right: 8rpx; flex-shrink: 0; }
 </style>

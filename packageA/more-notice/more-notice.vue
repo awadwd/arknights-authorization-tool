@@ -76,6 +76,7 @@
 
 <script>
 import errorLog from "@/utils/errorLog.js";
+import { fmtDateTime } from "@/utils/format.js";
 import { fetchSelfHosted } from "@/utils/knowCloudProxy.js";
 // 开源版本：知晓云配置已禁用，商业版请配置知晓云
 const KNOW_CLOUD_CONFIG = {
@@ -400,7 +401,7 @@ export default {
           return '未知时间';
         }
         
-        return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+        return fmtDateTime(date);
       } catch (e) {
       	this.logError(e);
         console.error('格式化时间失败:', e, '原始时间:', time);

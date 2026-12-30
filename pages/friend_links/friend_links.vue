@@ -31,7 +31,7 @@
 					</view>
 					<text class="link-desc">{{ item.content }}</text>
 					<view class="link-notice" v-if="item.notice">
-						<text class="notice-icon">⚠</text>
+						<ak-icon class="notice-icon" name="warning-on" size="26" />
 						<text class="notice-text">{{ item.notice }}</text>
 					</view>
 				</view>

@@ -76,6 +76,7 @@
 
 <script>
 import { fetchSelfHosted } from "../utils/knowCloudProxy_ae.js";
+import { fmtDateTime } from "@/utils/format.js";
 // 知晓云配置 - 使用ClientID认证
 const KNOW_CLOUD_CONFIG = {
   clientId: '9f1083b4adad066a3603',
@@ -345,7 +346,7 @@ export default {
           return '未知时间';
         }
         
-        return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+        return fmtDateTime(date);
       } catch (e) {
         console.error('格式化时间失败:', e, '原始时间:', time);
         return typeof time === 'string' ? time : '时间格式错误';

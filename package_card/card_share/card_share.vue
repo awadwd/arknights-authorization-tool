@@ -3,21 +3,21 @@
 				<view class="container" :class="'theme-' + themeMode">
 				<!-- 左侧抽屉：顶部按钮收进来，点左侧把手滑出 -->
 				<view class="left-drawer-handle" @click="toggleLeftDrawer">
-					<text class="left-drawer-handle-icon">☰</text>
+					<view class="left-drawer-handle-icon"><ak-icon name="menu" size="24" /></view>
 				</view>
 				<view class="left-drawer-mask" v-if="leftDrawerOpen" @click="closeLeftDrawer"></view>
 				<view class="left-drawer" :class="{ open: leftDrawerOpen, 'has-top-fns': topRegionInDrawer }">
 					<view class="left-drawer-head">
 						<text class="left-drawer-title">快捷功能</text>
-						<text class="left-drawer-close" @click="closeLeftDrawer">✕</text>
+						<view class="left-drawer-close" @click="closeLeftDrawer"><ak-icon name="close" size="26" /></view>
 					</view>
 					<scroll-view class="left-drawer-scroll" scroll-y>
 						<!-- 顶部功能区（抽屉模式） -->
 						<view class="drawer-block" v-if="topRegionInDrawer">
 							<text class="drawer-block-title">顶部功能区</text>
 							<view class="drawer-mode-tabs">
-								<view class="drawer-mode-tab" :class="{ active: currentMode === 'show' }" @click="changeMode('show')"><text class="mode-icon">🏆</text><text class="mode-text">点亮模式</text></view>
-								<view class="drawer-mode-tab" :class="{ active: currentMode === 'trade' }" @click="changeMode('trade')"><text class="mode-icon">📋</text><text class="mode-text">出物模式</text></view>
+								<view class="drawer-mode-tab" :class="{ active: currentMode === 'show' }" @click="changeMode('show')"><ak-icon class="mode-icon" name="trophy" size="26" /><text class="mode-text">点亮模式</text></view>
+								<view class="drawer-mode-tab" :class="{ active: currentMode === 'trade' }" @click="changeMode('trade')"><ak-icon class="mode-icon" name="clipboard" size="26" /><text class="mode-text">出物模式</text></view>
 							</view>
 							<view class="search-input-wrapper drawer-search"><input class="search-input" v-model="searchKeyword" placeholder="搜索角色名称..." @input="handleSearch" /><view class="search-clear" v-if="searchKeyword" @click="clearSearch">×</view></view>
 							<view class="search-results drawer-search-results" v-if="showSearchResults && searchResults.length > 0">
@@ -25,7 +25,7 @@
 							</view>
 							<view class="no-search-results" v-if="showSearchResults && searchResults.length === 0 && searchKeyword"><text>没有找到匹配的角色</text></view>
 							<view class="drawer-ach-row">
-								<view class="achievement-btn drawer-ach-btn" @click="viewAchievements"><text class="trophy-icon">🏆</text><text class="achievement-text">成就榜</text><text class="achievement-count">{{ unlockedAchievements.length }}/{{ achievements.length }}</text><view class="badge" v-if="unreadAchievement > 0"><text class="badge-num">{{ unreadAchievement }}</text></view></view>
+								<view class="achievement-btn drawer-ach-btn" @click="viewAchievements"><ak-icon class="trophy-icon" name="trophy" size="32" /><text class="achievement-text">成就榜</text><text class="achievement-count">{{ unlockedAchievements.length }}/{{ achievements.length }}</text><view class="badge" v-if="unreadAchievement > 0"><text class="badge-num">{{ unreadAchievement }}</text></view></view>
 								<text class="drawer-ach-tip">单击点亮精一 · 双击点亮精二</text>
 							</view>
 							<view class="drawer-filters">
@@ -86,7 +86,7 @@
 					<!-- 抽屉模式：页面只留一条入口 -->
 					<view class="top-region-entry" v-if="topRegionInDrawer">
 						<view class="tre-main" @click="openLeftDrawer">
-							<text class="tre-icon">☰</text>
+							<ak-icon class="tre-icon" name="menu" size="26" />
 							<text class="tre-text">顶部功能区已收进左侧抽屉</text>
 							<text class="tre-meta">点亮 {{ ownedCount }}/{{ totalCharacters }}</text>
 						</view>
@@ -97,9 +97,9 @@
 						<view class="mode-section">
 							<view class="mode-tabs">
 
-								<view class="mode-tab" :class="{ active: currentMode === 'show' }" @click="changeMode('show')"><text class="mode-icon">🏆</text><text class="mode-text">点亮模式</text></view>
+								<view class="mode-tab" :class="{ active: currentMode === 'show' }" @click="changeMode('show')"><ak-icon class="mode-icon" name="trophy" size="40" /><text class="mode-text">点亮模式</text></view>
 
-								<view class="mode-tab" :class="{ active: currentMode === 'trade' }" @click="changeMode('trade')"><text class="mode-icon">📋</text><text class="mode-text">出物模式</text></view>
+								<view class="mode-tab" :class="{ active: currentMode === 'trade' }" @click="changeMode('trade')"><ak-icon class="mode-icon" name="clipboard" size="40" /><text class="mode-text">出物模式</text></view>
 
 							</view>
 
@@ -122,7 +122,7 @@
 
 						    <view class="achievement-btn" @click="viewAchievements">
 
-						      <text class="trophy-icon">🏆</text>
+						      <ak-icon class="trophy-icon" name="trophy" size="48" />
 
 						      <text class="achievement-text">成就榜</text>
 
@@ -148,9 +148,9 @@
 
 						  </view>
 
-						<view class="achievement-popup" v-if="showAchievementPopup && currentAchievement"><view class="achievement-popup-content" @click.stop><view class="achievement-popup-icon-text"><text class="achievement-popup-icon">{{ currentAchievement.icon }}</text><text class="achievement-popup-name">{{ currentAchievement.name }}</text></view><text class="achievement-popup-desc">{{ currentAchievement.desc }}</text><button class="achievement-popup-close" @click="showAchievementPopup = false">知道了</button></view></view>
+						<view class="achievement-popup" v-if="showAchievementPopup && currentAchievement"><view class="achievement-popup-content" @click.stop><view class="achievement-popup-icon-text"><view class="achievement-popup-icon"><ak-icon :name="currentAchievement.icon" size="80" /></view><text class="achievement-popup-name">{{ currentAchievement.name }}</text></view><text class="achievement-popup-desc">{{ currentAchievement.desc }}</text><button class="achievement-popup-close" @click="showAchievementPopup = false">知道了</button></view></view>
 
-						<view class="achievement-list-mask" v-if="showAchievementList" @click="showAchievementList = false"><view class="achievement-list-panel" @click.stop><view class="achievement-list-header"><text class="achievement-list-title">🏆 成就榜</text><text class="achievement-list-progress">{{ unlockedAchievements.length }}/{{ achievements.length }}</text><button class="achievement-list-close" @click="showAchievementList = false">×</button></view><scroll-view class="achievement-scroll" scroll-y><view class="achievement-item" v-for="item in achievements" :key="item.id" :class="{ unlocked: unlockedAchievements.includes(item.id) }" @click="showAchievementDetail(item)"><text class="achievement-icon">{{ item.icon }}</text><view class="achievement-info"><text class="achievement-name">{{ unlockedAchievements.includes(item.id) ? item.name : '???' }}</text><text class="achievement-desc">{{ item.desc }}</text></view><text class="achievement-status">{{ unlockedAchievements.includes(item.id) ? '已解锁' : '未解锁' }}</text></view></scroll-view><text class="achievement-progress-text">已解锁 {{ unlockedAchievements.length }}/{{ achievements.length }}</text></view></view>
+						<view class="achievement-list-mask" v-if="showAchievementList" @click="showAchievementList = false"><view class="achievement-list-panel" @click.stop><view class="achievement-list-header"><view class="achievement-list-title"><ak-icon name="trophy" size="34" /><text>成就榜</text></view><text class="achievement-list-progress">{{ unlockedAchievements.length }}/{{ achievements.length }}</text><view class="achievement-list-close" @click="showAchievementList = false"><ak-icon name="close" size="32" /></view></view><scroll-view class="achievement-scroll" scroll-y><view class="achievement-item" v-for="item in achievements" :key="item.id" :class="{ unlocked: unlockedAchievements.includes(item.id) }" @click="showAchievementDetail(item)"><view class="achievement-icon"><ak-icon :name="item.icon" size="48" /></view><view class="achievement-info"><text class="achievement-name">{{ unlockedAchievements.includes(item.id) ? item.name : '???' }}</text><text class="achievement-desc">{{ item.desc }}</text></view><text class="achievement-status">{{ unlockedAchievements.includes(item.id) ? '已解锁' : '未解锁' }}</text></view></scroll-view><text class="achievement-progress-text">已解锁 {{ unlockedAchievements.length }}/{{ achievements.length }}</text></view></view>
 
 						<view class="filter-stats-section"><view class="box-filter-buttons"><button class="filter-btn" v-for="(option, index) in boxFilterOptions" :key="index" :class="{ active: boxFilterIndex === index }" @click="setBoxFilter(index)">{{ option }}</button></view><view class="stats-info"><text class="stat-item">点亮: {{ ownedCount }}/{{ totalCharacters }}</text><text class="stat-item">想要: {{ wantedCount }}</text><text class="stat-item">出物: {{ tradeCount }}</text></view></view>
 
@@ -175,7 +175,7 @@
 
 							<view class="character-item" v-for="(character, charIndex) in getFilteredCharacters(box)" :key="charIndex" @click="toggleCharacterOwnership(character, box && box.Box_id)" @longpress="showCharacterActionSheet(character, box && box.Box_id)">
 
-								<view class="character-avatar-wrapper"><image class="character-avatar" :class="{ 'owned': isCharacterOwnedAtLevel(character && character.name, 'elite1', box && box.Box_id) || isCharacterOwnedAtLevel(character && character.name, 'elite2', box && box.Box_id), 'grayed': !isCharacterOwnedAtLevel(character && character.name, 'elite1', box && box.Box_id) && !isCharacterOwnedAtLevel(character && character.name, 'elite2', box && box.Box_id), 'wanted': isCharacterWanted(character && character.name), 'for-trade': isCharacterForTrade(character && character.name) }" :src="imgSrc(displayAvatar(character, box))" mode="aspectFit" @error="onAvatarError(character, box)" /><view class="avatar-level-switch" v-if="canSwitchAvatar(character, box)" @click.stop="toggleAvatarLevel(character, box)"><text class="avatar-level-text">{{ avatarLevelOf(character, box) === 2 ? '精二' : '精一' }}</text></view><view class="status-indicators"><view class="owned-indicator elite1-indicator" v-if="isCharacterOwnedAtLevel(character && character.name, 'elite1', box && box.Box_id)">★</view><view class="owned-indicator elite2-indicator" v-if="isCharacterOwnedAtLevel(character && character.name, 'elite2', box && box.Box_id) && !isCharacterOwnedAtLevel(character && character.name, 'pair', box && box.Box_id)">★★</view><view class="want-indicator" v-if="isCharacterWanted(character && character.name)">💜</view><view class="trade-indicator" v-if="isCharacterForTrade(character && character.name)">📋</view><view class="hot-indicator" v-if="character && character.hotcharacter">🔥</view><view class="pair-indicator" v-if="getCharacterPairCount(character && character.name, box && box.Box_id) > 0"><text class="pair-text">一对</text><text class="pair-count">×{{ getCharacterPairCount(character && character.name, box && box.Box_id) }}</text></view></view><view class="quantity-display" v-if="showQuantityStepper && currentMode !== 'trade' && charHasAnyCount(character && character.name, box && box.Box_id)"><view class="quantity-item" v-if="canHavePair(character)"><text class="elite-label pair-label">对</text><view class="quantity-controls"><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'pair', -1, box && box.Box_id)">-</text><text class="quantity-value">{{ getCharacterPairCount(character && character.name, box && box.Box_id) }}</text><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'pair', 1, box && box.Box_id)">+</text></view></view><view class="quantity-item"><text class="elite-label elite1-label">一</text><view class="quantity-controls"><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite1', -1, box && box.Box_id)">-</text><text class="quantity-value">{{ getCharacterLooseCount(character && character.name, 'elite1', box && box.Box_id) }}</text><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite1', 1, box && box.Box_id)">+</text></view></view><view class="quantity-item" v-if="canHavePair(character)"><text class="elite-label elite2-label">二</text><view class="quantity-controls"><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite2', -1, box && box.Box_id)">-</text><text class="quantity-value">{{ getCharacterLooseCount(character && character.name, 'elite2', box && box.Box_id) }}</text><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite2', 1, box && box.Box_id)">+</text></view></view></view></view>
+								<view class="character-avatar-wrapper"><image class="character-avatar" :class="{ 'owned': isCharacterOwnedAtLevel(character && character.name, 'elite1', box && box.Box_id) || isCharacterOwnedAtLevel(character && character.name, 'elite2', box && box.Box_id), 'grayed': !isCharacterOwnedAtLevel(character && character.name, 'elite1', box && box.Box_id) && !isCharacterOwnedAtLevel(character && character.name, 'elite2', box && box.Box_id), 'wanted': isCharacterWanted(character && character.name), 'for-trade': isCharacterForTrade(character && character.name) }" :src="imgSrc(displayAvatar(character, box))" mode="aspectFit" @error="onAvatarError(character, box)" /><view class="avatar-level-switch" v-if="canSwitchAvatar(character, box)" @click.stop="toggleAvatarLevel(character, box)"><text class="avatar-level-text">{{ avatarLevelOf(character, box) === 2 ? '精二' : '精一' }}</text></view><view class="status-indicators"><view class="owned-indicator elite1-indicator" v-if="isCharacterOwnedAtLevel(character && character.name, 'elite1', box && box.Box_id)"><ak-icon name="star" size="18" tone="white" /></view><view class="owned-indicator elite2-indicator" v-if="isCharacterOwnedAtLevel(character && character.name, 'elite2', box && box.Box_id) && !isCharacterOwnedAtLevel(character && character.name, 'pair', box && box.Box_id)"><ak-icon name="star" size="18" tone="white" /></view><view class="want-indicator" v-if="isCharacterWanted(character && character.name)"><ak-icon name="heart" size="18" tone="white" /></view><view class="trade-indicator" v-if="isCharacterForTrade(character && character.name)"><ak-icon name="clipboard" size="18" tone="white" /></view><view class="hot-indicator" v-if="character && character.hotcharacter"><ak-icon name="flame" size="18" tone="white" /></view><view class="pair-indicator" v-if="getCharacterPairCount(character && character.name, box && box.Box_id) > 0"><text class="pair-text">一对</text><text class="pair-count">×{{ getCharacterPairCount(character && character.name, box && box.Box_id) }}</text></view></view><view class="quantity-display" v-if="showQuantityStepper && currentMode !== 'trade' && charHasAnyCount(character && character.name, box && box.Box_id)"><view class="quantity-item" v-if="canHavePair(character)"><text class="elite-label pair-label">对</text><view class="quantity-controls"><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'pair', -1, box && box.Box_id)">-</text><text class="quantity-value">{{ getCharacterPairCount(character && character.name, box && box.Box_id) }}</text><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'pair', 1, box && box.Box_id)">+</text></view></view><view class="quantity-item"><text class="elite-label elite1-label">一</text><view class="quantity-controls"><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite1', -1, box && box.Box_id)">-</text><text class="quantity-value">{{ getCharacterLooseCount(character && character.name, 'elite1', box && box.Box_id) }}</text><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite1', 1, box && box.Box_id)">+</text></view></view><view class="quantity-item" v-if="canHavePair(character)"><text class="elite-label elite2-label">二</text><view class="quantity-controls"><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite2', -1, box && box.Box_id)">-</text><text class="quantity-value">{{ getCharacterLooseCount(character && character.name, 'elite2', box && box.Box_id) }}</text><text class="quantity-btn" @click.stop="adjustQuantity(character && character.name, 'elite2', 1, box && box.Box_id)">+</text></view></view></view></view>
 
 								<text class="character-name">{{ (character && character.name) || '未知角色' }}</text><text class="loose-line" v-if="currentMode !== 'trade' && looseSummary(character && character.name, box && box.Box_id)">{{ looseSummary(character && character.name, box && box.Box_id) }}</text>
 								<view class="trade-marks" v-if="currentMode === 'trade' && getTradeMarks(character && character.name).length > 0"><text class="trade-mark" v-for="(m, mi) in getTradeMarks(character && character.name)" :key="mi" :class="'mk-' + m.status">{{ m.short }}</text></view>
@@ -188,11 +188,11 @@
 
 					<view class="load-more" v-if="hasMore && filteredBoxes.length > displayBoxes.length"><text>加载更多...</text></view>
 
-					<view class="empty-state" v-if="displayBoxes.length === 0"><image class="empty-icon" src="/static/empty-icon.png" /><text class="empty-text">{{ emptyText }}</text><button class="sync-btn" @click="syncWithFavorites">✅从收藏同步</button><button class="debug-btn" @click="debugLocalStorage">🔍 调试数据</button><button class="load-btn" @click="forceLoadData">🔍 强制加载数据</button></view>
+					<view class="empty-state" v-if="displayBoxes.length === 0"><image class="empty-icon" src="/static/empty-icon.png" /><text class="empty-text">{{ emptyText }}</text><button class="sync-btn" @click="syncWithFavorites"><ak-icon name="check" size="28" tone="white" /><text>从收藏同步</text></button><button class="debug-btn" @click="debugLocalStorage"><ak-icon name="search" size="26" tone="white" /><text>调试数据</text></button><button class="load-btn" @click="forceLoadData"><ak-icon name="search" size="26" tone="white" /><text>强制加载数据</text></button></view>
 
 				</scroll-view>
 
-				<view class="back-to-top" v-if="showBackToTop" @click="scrollToTop"><text class="back-to-top-icon">⬆</text></view>
+				<view class="back-to-top" v-if="showBackToTop" @click="scrollToTop"><view class="back-to-top-icon"><ak-icon name="arrow-up" size="34" tone="white" /></view></view>
 
 				<!-- 完整概览页面 -->
 
@@ -235,11 +235,7 @@
 
 							<button class="overview-close-btn" @click="closeSharePreviewModal">← 返回</button>
 
-							<text class="overview-title">
-
-								{{ currentMode === 'show' ? '🏆 收集概览' : '📋 出物概览' }}
-
-							</text>
+							<view class="overview-title"><ak-icon :name="currentMode === 'show' ? 'trophy' : 'clipboard'" size="32" /><text>{{ currentMode === 'show' ? '收集概览' : '出物概览' }}</text></view>
 
 							<view style="width: 100rpx;"></view>
 
@@ -271,7 +267,7 @@
 
 							<view class="overview-card-item wanted-card">
 
-								<text class="card-icon">{{ currentMode === 'show' ? '💜' : '🙏' }}</text>
+								<view class="card-icon"><ak-icon :name="currentMode === 'show' ? 'heart' : 'star-outline'" size="32" /></view>
 
 								<text class="card-value">{{ currentMode === 'show' ? wantedCount : tradeNeedCount }}</text>
 
@@ -295,7 +291,7 @@
 
 						<view class="progress-ring-section" v-if="currentMode === 'show'">
 
-							<text class="section-title">📊 收集进度</text>
+							<view class="section-title"><ak-icon name="bar-chart" size="28" /><text>收集进度</text></view>
 
 							<view class="progress-ring-wrapper">
 
@@ -359,7 +355,7 @@
 
 						<view class="box-ranking-section">
 
-							<text class="section-title">🏆 盒子完成度排行</text>
+							<view class="section-title"><ak-icon name="trophy" size="28" /><text>盒子完成度排行</text></view>
 
 							<scroll-view class="box-ranking-scroll" scroll-y :scroll-top="boxRankingScrollTop" @scroll="onBoxRankingScroll">
 
@@ -415,7 +411,7 @@
 
 						<view class="distribution-section" v-if="currentMode === 'show'">
 
-							<text class="section-title">📈 精英分布</text>
+							<view class="section-title"><ak-icon name="trending-up" size="28" /><text>精英分布</text></view>
 
 							<view class="distribution-bars">
 
@@ -469,7 +465,7 @@
 
 						<view class="timeline-section" v-if="currentMode === 'show'">
 
-							<text class="section-title">📅 收集记录</text>
+							<view class="section-title"><ak-icon name="calendar" size="28" /><text>收集记录</text></view>
 
 							<view class="timeline-list">
 
@@ -521,7 +517,7 @@
 
 						<view class="overview-list" v-if="currentMode === 'trade'">
 
-							<text class="section-title">📋 出 / 换 / 要 清单</text>
+							<view class="section-title"><ak-icon name="clipboard" size="28" /><text>出 / 换 / 要 清单</text></view>
 
 							<view class="owned-list-items">
 
@@ -555,7 +551,7 @@
 
 								<view class="share-option-checkbox" :class="{ checked: onlyShowProgressBoxes }">
 
-									<text v-if="onlyShowProgressBoxes">✓</text>
+									<ak-icon v-if="onlyShowProgressBoxes" name="check" size="26" tone="white" />
 
 								</view>
 
@@ -575,11 +571,7 @@
 
 						<view class="overview-footer">
 
-							<button class="generate-btn" @click="openBoxesPoster" :disabled="isGeneratingShareImage">
-
-								{{ isGeneratingShareImage ? '生成中..' : (onlyShowProgressBoxes ? '📊 生成进度长图' : '📊 生成进度长图（可能多张）') }}
-
-							</button>
+							<button class="generate-btn" @click="openBoxesPoster" :disabled="isGeneratingShareImage"><ak-icon name="bar-chart" size="30" tone="white" /><text>{{ isGeneratingShareImage ? '生成中..' : (onlyShowProgressBoxes ? '生成进度长图' : '生成进度长图（可能多张）') }}</text></button>
 
 						</view>
 
@@ -640,7 +632,7 @@
 				</view>
 
 
-				<view class="debug-modal" v-if="showDebugModal" @tap="closeDebugModal"><view class="debug-modal-content" @tap.stop><view class="debug-modal-header"><text class="debug-modal-title">调试信息</text><button class="debug-close-btn" @click="closeDebugModal">×</button></view><scroll-view class="debug-body" scroll-y><view class="debug-section"><text class="debug-section-title">数据状态</text><view class="debug-item"><text class="debug-label">过滤后盒号数:</text><text class="debug-value">{{ filteredBoxes.length }}</text></view><view class="debug-item"><text class="debug-label">显示盒子数:</text><text class="debug-value">{{ displayBoxes.length }}</text></view><view class="debug-item"><text class="debug-label">空状态:</text><text class="debug-value">{{ emptyText }}</text></view></view><view class="debug-section"><text class="debug-section-title">用户数据</text><view class="debug-item"><text class="debug-label">已点亮:</text><text class="debug-value">{{ ownedCount }}个</text></view><view class="debug-item"><text class="debug-label">想要:</text><text class="debug-value">{{ wantedCount }}个</text></view><view class="debug-item"><text class="debug-label">出物:</text><text class="debug-value">{{ tradeCount }}个</text></view></view><view class="debug-section"><text class="debug-section-title">本地存储</text><view class="debug-item"><text class="debug-label">arknightsData:</text><text class="debug-value">{{ localStorage.arknightsData ? '存在' : '不存在' }}</text></view><view class="debug-item"><text class="debug-label">收藏:</text><text class="debug-value">{{ localStorage.favoriteCharacterNames ? (localStorage.favoriteCharacterNames.length + '个') : '不存在' }}</text></view></view><view class="debug-section"><button class="test-btn" @click="testCharacterExtraction">测试角色提取</button><view class="test-result" v-if="testResult"><text class="test-result-text">{{ testResult }}</text></view></view></scroll-view><view class="debug-modal-footer"><button class="debug-action-btn" @click="clearLocalStorage">🗑️ 清除所有数据</button><button class="debug-action-btn" @click="reloadData">🔄 重新加载</button></view></view></view>
+				<view class="debug-modal" v-if="showDebugModal" @tap="closeDebugModal"><view class="debug-modal-content" @tap.stop><view class="debug-modal-header"><text class="debug-modal-title">调试信息</text><view class="debug-close-btn" @click="closeDebugModal"><ak-icon name="close" size="28" /></view></view><scroll-view class="debug-body" scroll-y><view class="debug-section"><text class="debug-section-title">数据状态</text><view class="debug-item"><text class="debug-label">过滤后盒号数:</text><text class="debug-value">{{ filteredBoxes.length }}</text></view><view class="debug-item"><text class="debug-label">显示盒子数:</text><text class="debug-value">{{ displayBoxes.length }}</text></view><view class="debug-item"><text class="debug-label">空状态:</text><text class="debug-value">{{ emptyText }}</text></view></view><view class="debug-section"><text class="debug-section-title">用户数据</text><view class="debug-item"><text class="debug-label">已点亮:</text><text class="debug-value">{{ ownedCount }}个</text></view><view class="debug-item"><text class="debug-label">想要:</text><text class="debug-value">{{ wantedCount }}个</text></view><view class="debug-item"><text class="debug-label">出物:</text><text class="debug-value">{{ tradeCount }}个</text></view></view><view class="debug-section"><text class="debug-section-title">本地存储</text><view class="debug-item"><text class="debug-label">arknightsData:</text><text class="debug-value">{{ localStorage.arknightsData ? '存在' : '不存在' }}</text></view><view class="debug-item"><text class="debug-label">收藏:</text><text class="debug-value">{{ localStorage.favoriteCharacterNames ? (localStorage.favoriteCharacterNames.length + '个') : '不存在' }}</text></view></view><view class="debug-section"><button class="test-btn" @click="testCharacterExtraction">测试角色提取</button><view class="test-result" v-if="testResult"><text class="test-result-text">{{ testResult }}</text></view></view></scroll-view><view class="debug-modal-footer"><button class="debug-action-btn" @click="clearLocalStorage"><ak-icon name="trash" size="24" tone="white" /><text>清除所有数据</text></button><button class="debug-action-btn" @click="reloadData"><ak-icon name="refresh" size="24" tone="white" /><text>重新加载</text></button></view></view></view>
 
 			<!-- 分享预览：展柜名片铺满整屏，App 端截图即成品 -->
 			<view class="shot-layer" v-if="sharePosterOpen">
@@ -708,6 +700,7 @@
 <script>
 
 import errorLog from "@/utils/errorLog.js";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/utils/format.js";
 import { isShell } from "@/utils/wideLayout.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import { openLink, linkActionText } from "@/utils/openLink.js";
@@ -1451,7 +1444,7 @@ export default {
 						seenMark[ch.name] = 1;
 						for (let i = 0; i < marks.length; i++) {
 							const m = marks[i];
-							const priceTxt = (m.status === 'out' && m.price > 0) ? (' ¥' + m.price) : '';
+							const priceTxt = (m.status === 'out' && m.price > 0) ? (' ' + fmtMoney(m.price)) : '';
 							chips.push({ name: ch.name + ' ' + m.text + priceTxt, st: m.status });
 							if (m.status === 'out') outN++;
 							else if (m.status === 'swap') swapN++;
@@ -1756,29 +1749,29 @@ loadThemeSetting() {
 
 			this.achievements = [
 
-				{ id: 'first_light', name: '首次点亮', desc: '点亮第一个角色', icon: '🏆', condition: () => this.ownedCount >= 1 },
+				{ id: 'first_light', name: '首次点亮', desc: '点亮第一个角色', icon: 'trophy', condition: () => this.ownedCount >= 1 },
 
-				{ id: 'first_elite2', name: '精锐之证', desc: '获得第一个精二角色', icon: '⚔️', condition: () => this.pairCount >= 1 },
+				{ id: 'first_elite2', name: '精锐之证', desc: '获得第一个精二角色', icon: 'sword', condition: () => this.pairCount >= 1 },
 
-				{ id: 'collector_10', name: '收藏新手', desc: '收集10个不同角色', icon: '💎', condition: () => this.ownedCount >= 10 },
+				{ id: 'collector_10', name: '收藏新手', desc: '收集10个不同角色', icon: 'gem', condition: () => this.ownedCount >= 10 },
 
-				{ id: 'collector_50', name: '收藏达人', desc: '收集50个不同角色', icon: '⭐', condition: () => this.ownedCount >= 50 },
+				{ id: 'collector_50', name: '收藏达人', desc: '收集50个不同角色', icon: 'star', condition: () => this.ownedCount >= 50 },
 
-				{ id: 'collector_100', name: '收藏大师', desc: '收集100个不同角色', icon: '🔥', condition: () => this.ownedCount >= 100 },
+				{ id: 'collector_100', name: '收藏大师', desc: '收集100个不同角色', icon: 'flame', condition: () => this.ownedCount >= 100 },
 
-				{ id: 'pair_1', name: '成双成对', desc: '获得第一对角色', icon: '👫', condition: () => this.pairCount >= 1 },
+				{ id: 'pair_1', name: '成双成对', desc: '获得第一对角色', icon: 'users', condition: () => this.pairCount >= 1 },
 
-				{ id: 'pair_10', name: '配对高手', desc: '拥有10对角色', icon: '🏅', condition: () => this.pairCount >= 10 },
+				{ id: 'pair_10', name: '配对高手', desc: '拥有10对角色', icon: 'medal', condition: () => this.pairCount >= 10 },
 
-				{ id: 'box_clear_1', name: '一盒制霸', desc: '完成任意一个盒子全部收集', icon: '📦', condition: () => this.checkBoxCompletion() >= 1 },
+				{ id: 'box_clear_1', name: '一盒制霸', desc: '完成任意一个盒子全部收集', icon: 'box', condition: () => this.checkBoxCompletion() >= 1 },
 
-				{ id: 'box_clear_3', name: '三盒征服', desc: '完成3个盒子全部收集', icon: '🎯', condition: () => this.checkBoxCompletion() >= 3 },
+				{ id: 'box_clear_3', name: '三盒征服', desc: '完成3个盒子全部收集', icon: 'target', condition: () => this.checkBoxCompletion() >= 3 },
 
-				{ id: 'trade_5', name: '交易新手', desc: '标记5个角色出物', icon: '🔄', condition: () => this.tradeCount >= 5 },
+				{ id: 'trade_5', name: '交易新手', desc: '标记5个角色出物', icon: 'refresh', condition: () => this.tradeCount >= 5 },
 
-				{ id: 'want_10', name: '愿望清单', desc: '标记10个想要的角色', icon: '💜', condition: () => this.wantedCount >= 10 },
+				{ id: 'want_10', name: '愿望清单', desc: '标记10个想要的角色', icon: 'heart', condition: () => this.wantedCount >= 10 },
 
-				{ id: 'first_april', name: '界园访客', desc: '在4月1日使用过界园主题', icon: '🌸', condition: () => uni.getStorageSync('aprilFoolTriggered') === `${new Date().getFullYear()}-4-1` },
+				{ id: 'first_april', name: '界园访客', desc: '在4月1日使用过界园主题', icon: 'flower', condition: () => uni.getStorageSync('aprilFoolTriggered') === `${new Date().getFullYear()}-4-1` },
 
 			];
 
@@ -4037,7 +4030,7 @@ loadThemeSetting() {
 					status: status,
 					price: price,
 					text: stText + '·' + lvText,
-					short: stText + lvText + (status === 'out' && price > 0 ? ' ¥' + price : '')
+					short: stText + lvText + (status === 'out' && price > 0 ? ' ' + fmtMoney(price) : '')
 				});
 			}
 			return marks;
@@ -6163,7 +6156,7 @@ loadThemeSetting() {
 
 			if (isNaN(d.getTime())) return '';
 
-			return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+			return fmtDate(d);
 
 		},
 
@@ -7074,9 +7067,7 @@ loadThemeSetting() {
 					ctx.stroke();
 
 					const now = new Date();
-					const ts = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' +
-						String(now.getDate()).padStart(2, '0') + ' ' + String(now.getHours()).padStart(2, '0') + ':' +
-						String(now.getMinutes()).padStart(2, '0');
+					const ts = fmtDateTime(now);
 					ctx.fillStyle = C.faint2;
 					ctx.font = '9px sans-serif';
 					ctx.textAlign = 'center';
@@ -7227,7 +7218,8 @@ loadThemeSetting() {
 
 .mode-icon {
 
-	display: block;
+	display: inline-block;
+	vertical-align: middle;
 
 	font-size: 40rpx;
 
@@ -8656,6 +8648,12 @@ loadThemeSetting() {
 
 	width: 80%;
 
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
+
 }
 
 
@@ -8752,6 +8750,12 @@ loadThemeSetting() {
 
 	color: #333;
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -8860,7 +8864,9 @@ loadThemeSetting() {
 
 	margin-bottom: 20rpx;
 
-	display: block;
+	display: flex;
+
+	align-items: center;
 
 }
 
@@ -9552,6 +9558,12 @@ loadThemeSetting() {
 
 	border: none;
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -9980,6 +9992,12 @@ loadThemeSetting() {
 
 	font-size: 22rpx;
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -10414,7 +10432,9 @@ loadThemeSetting() {
 
 	margin-bottom: 20rpx;
 
-	display: block;
+	display: flex;
+
+	align-items: center;
 
 }
 
@@ -11124,6 +11144,12 @@ loadThemeSetting() {
 
 	color: #333;
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -11230,7 +11256,9 @@ loadThemeSetting() {
 
 	color: #333;
 
-	display: block;
+	display: flex;
+
+	align-items: center;
 
 	margin-bottom: 20rpx;
 
@@ -12042,6 +12070,12 @@ loadThemeSetting() {
 
 	box-shadow: 0 4rpx 16rpx rgba(64, 158, 255, 0.3);
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -12512,9 +12546,9 @@ loadThemeSetting() {
 
 .achievement-popup-icon {
 
-	font-size: 80rpx;
+	display: flex;
 
-	display: block;
+	justify-content: center;
 
 	margin-bottom: 16rpx;
 
@@ -12620,6 +12654,10 @@ loadThemeSetting() {
 
 	font-weight: bold;
 
+
+	display: flex;
+
+	align-items: center;
 }
 
 
@@ -12632,6 +12670,12 @@ loadThemeSetting() {
 
 	padding: 8rpx 16rpx;
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -12678,6 +12722,10 @@ loadThemeSetting() {
 
 	margin-right: 20rpx;
 
+
+	display: flex;
+
+	align-items: center;
 }
 
 
@@ -13430,6 +13478,12 @@ loadThemeSetting() {
 
 	font-weight: bold;
 
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 
@@ -13585,7 +13639,6 @@ loadThemeSetting() {
 			/* 保持原有样式 */
 		}
 		.box-highlight {
-			box-shadow: 0 0 0 4rpx #409EFF;
 			border-radius: 16rpx;
 			animation: boxHighlightFlash 1.2s ease-in-out 2;
 		}
@@ -13617,6 +13670,12 @@ loadThemeSetting() {
 	font-size: 24rpx;
 	color: #7a7f85;
 	line-height: 1;
+
+	display: flex;
+
+	align-items: center;
+
+	justify-content: center;
 }
 
 .left-drawer-mask {
@@ -13667,6 +13726,10 @@ loadThemeSetting() {
 	font-size: 28rpx;
 	color: #999;
 	padding: 0 8rpx;
+
+	display: flex;
+
+	align-items: center;
 }
 
 .left-drawer-item {
@@ -13866,7 +13929,8 @@ loadThemeSetting() {
 }
 
 .drawer-mode-tab .mode-icon {
-	display: inline;
+	display: inline-block;
+	vertical-align: middle;
 	font-size: 26rpx;
 	margin-bottom: 0;
 	margin-right: 8rpx;
@@ -14418,5 +14482,24 @@ loadThemeSetting() {
 	border: none;
 }
 
+
+/* 图标 + 文案 间距（ak-icon） */
+.left-drawer-handle-icon .ak-icon,
+.left-drawer-close .ak-icon,
+.generate-btn .ak-icon,
+.debug-action-btn .ak-icon,
+.achievement-list-title .ak-icon,
+.overview-title .ak-icon,
+.section-title .ak-icon {
+	flex-shrink: 0;
+}
+.achievement-list-title .ak-icon { margin-right: 10rpx; }
+.overview-title .ak-icon { margin-right: 8rpx; }
+.section-title .ak-icon { margin-right: 10rpx; }
+.generate-btn .ak-icon { margin-right: 10rpx; }
+.debug-action-btn .ak-icon { margin-right: 6rpx; }
+.sync-btn .ak-icon,
+.debug-btn .ak-icon,
+.load-btn .ak-icon { margin-right: 8rpx; }
 </style>
 

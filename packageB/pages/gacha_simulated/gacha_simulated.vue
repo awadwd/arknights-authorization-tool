@@ -158,22 +158,22 @@
           <view class="pnl-row">
             <view class="pnl-item">
               <text class="pnl-label">今日</text>
-              <text class="pnl-value" :class="pnlToday > 0 ? 'up' : (pnlToday < 0 ? 'down' : '')">{{ pnlToday > 0 ? '+' : '' }}{{ pnlToday }}</text>
+              <text class="pnl-value" :class="pnlToday > 0 ? 'up' : (pnlToday < 0 ? 'down' : '')">{{ signedAmount(pnlToday) }}</text>
             </view>
             <view class="pnl-item">
               <text class="pnl-label">余额</text>
-              <text class="pnl-value pnl-balance">￥{{ pnlBalance }}</text>
+              <text class="pnl-value pnl-balance">{{ amountText(pnlBalance) }}</text>
             </view>
             <view class="pnl-item">
               <text class="pnl-label">最近</text>
-              <text class="pnl-value" :class="pnlLastChangeNet > 0 ? 'up' : (pnlLastChangeNet < 0 ? 'down' : '')">{{ pnlLastChangeNet === 0 && !pnlLastChange ? '--' : (pnlLastChangeNet > 0 ? '+' : '') + pnlLastChangeNet }}</text>
+              <text class="pnl-value" :class="pnlLastChangeNet > 0 ? 'up' : (pnlLastChangeNet < 0 ? 'down' : '')">{{ pnlLastChangeNet === 0 && !pnlLastChange ? '--' : signedAmount(pnlLastChangeNet) }}</text>
             </view>
             <view class="pnl-item">
               <text class="pnl-label">已抽</text>
               <text class="pnl-value">{{ pnlDrawCount }}</text>
             </view>
           </view>
-          <text class="pnl-note">每抽￥25 · 日重置￥1000 · 无市价免费 · 收益按参考价计算，缺参考价按市价，仅供参考</text>
+          <text class="pnl-note">每抽 {{ moneyText(25) }} · 日重置 {{ amountText(1000) }} · 无市价免费 · 收益按参考价计算，缺参考价按市价，仅供参考</text>
         </view>
 
         <!-- 抽卡按钮区域 -->
@@ -225,7 +225,7 @@
               <text class="character-elite" v-if="currentResult && currentResult.eliteLevel">{{ getEliteText(currentResult.eliteLevel) }}</text>
               <text class="character-source" v-if="isSuperMixPool">来源: {{ currentResult.sourceBox }}</text>
               <text class="hot-tag" v-if="currentResult.hotcharacter">热门</text>
-              <text class="character-price" v-if="currentResult.price">￥{{ currentResult.price }}</text>
+              <text class="character-price" v-if="currentResult.price">{{ moneyText(currentResult.price) }}</text>
             </view>
           </view>
         </view>
@@ -448,7 +448,7 @@
                       <image class="battle-avatar" :src="player1.lastResult.avatar" mode="aspectFit"></image>
                       <text class="battle-name">{{ player1.lastResult.name }}</text>
                       <text class="battle-elite">{{ getEliteText(player1.lastResult.eliteLevel) }}</text>
-                      <text class="battle-price">￥{{ player1.lastResult.price || 0 }}</text>
+                      <text class="battle-price">{{ moneyText(player1.lastResult.price) }}</text>
                     </view>
                   </view>
                   <button class="battle-draw-btn" @click="playerDraw('player1')" :disabled="player1.drew || player1.remainingCount === 0 || isNetOpponent('player1')">
@@ -477,7 +477,7 @@
               <image class="battle-avatar" :src="player2.lastResult.avatar" mode="aspectFit"></image>
               <text class="battle-name">{{ player2.lastResult.name }}</text>
               <text class="battle-elite">{{ getEliteText(player2.lastResult.eliteLevel) }}</text>
-              <text class="battle-price">￥{{ player2.lastResult.price || 0 }}</text>
+              <text class="battle-price">{{ moneyText(player2.lastResult.price) }}</text>
             </view>
           </view>
           <button class="battle-draw-btn" @click="playerDraw('player2')" :disabled="player2.drew || player2.remainingCount === 0 || isNetOpponent('player2')">
@@ -541,20 +541,20 @@
           <view class="stats-section">
             <view class="pnl-total-head">
               <text class="stats-title">累计盈亏</text>
-              <text class="pnl-total-note">不每日重置 · 每抽￥25 · 无市价免费</text>
+              <text class="pnl-total-note">不每日重置 · 每抽 {{ moneyText(25) }} · 无市价免费</text>
             </view>
             <view class="stats-grid">
               <view class="stat-item">
                 <text class="stat-label">累计投入</text>
-                <text class="stat-value">￥{{ pnlTotal.cost }}</text>
+                <text class="stat-value">{{ amountText(pnlTotal.cost) }}</text>
               </view>
               <view class="stat-item">
                 <text class="stat-label">累计回款</text>
-                <text class="stat-value">￥{{ pnlTotal.gain }}</text>
+                <text class="stat-value">{{ amountText(pnlTotal.gain) }}</text>
               </view>
               <view class="stat-item">
                 <text class="stat-label">净盈亏</text>
-                <text class="stat-value" :class="pnlTotalNet > 0 ? 'pnl-up' : (pnlTotalNet < 0 ? 'pnl-down' : '')">{{ pnlTotalNet > 0 ? '+' : '' }}{{ pnlTotalNet }}</text>
+                <text class="stat-value" :class="pnlTotalNet > 0 ? 'pnl-up' : (pnlTotalNet < 0 ? 'pnl-down' : '')">{{ signedAmount(pnlTotalNet) }}</text>
               </view>
               <view class="stat-item">
                 <text class="stat-label">付费抽数</text>
@@ -588,7 +588,7 @@
 
               <view class="action-buttons">
                 <button class="share-btn" @click="shareHistory">
-                  <text class="share-icon">📤</text>
+                  <view class="share-icon"><ak-icon name="upload" size="36" tone="white" /></view>
                   <text class="button-text">分享记录</text>
                 </button>
                 <button class="clear-btn" @click="clearHistory">
@@ -647,7 +647,7 @@
                 <text class="character-name small-name">{{ card.name }}</text>
                 <text class="character-elite small-elite" v-if="shouldShowEliteLevel(card)">{{ getEliteText(card.eliteLevel) }}</text>
                 <text class="hot-tag small-hot" v-if="card.hotcharacter">热门</text>
-                <text class="character-price small-price" v-if="card.price">￥{{ card.price }}</text>
+                <text class="character-price small-price" v-if="card.price">{{ moneyText(card.price) }}</text>
               </view>
             </view>
           </view>
@@ -662,7 +662,7 @@
         <view class="gs-rest-head">
           <text class="gs-rest-title">一键端盒 · 共 {{ restResult.length }} 张</text>
           <text class="gs-rest-sub">按随机抽出顺序列出</text>
-          <text class="gs-rest-close" @click="restOpen = false">✕</text>
+          <view class="gs-rest-close" @click="restOpen = false"><ak-icon name="close" size="32" /></view>
         </view>
         <scroll-view class="gs-rest-list" scroll-y>
           <view v-for="(r, i) in restResult" :key="i" class="gs-rest-row">
@@ -672,7 +672,7 @@
               <text class="gs-rest-name">{{ r.name }}</text>
               <text class="gs-rest-meta">{{ r.eliteText }}<text v-if="r.boxId"> · {{ r.boxId }}</text></text>
             </view>
-            <text class="gs-rest-price">{{ r.price ? '¥' + r.price : '—' }}</text>
+            <text class="gs-rest-price">{{ moneyText(r.price) }}</text>
           </view>
         </scroll-view>
         <view class="gs-rest-btn" @click="restOpen = false"><text>知道了</text></view>
@@ -685,6 +685,7 @@
 
 <script>
 import errorLog from "@/utils/errorLog.js";
+import { fmtAmount, fmtDate, fmtDateTime, fmtDateTimeSec, fmtMoney } from "@/utils/format.js";
 import { markDailyTask } from "@/utils/dailyTask.js";
 import boxWidget from "@/utils/boxWidget.js";
 import { avatarOf } from "@/utils/eliteAvatar.js";
@@ -1023,6 +1024,11 @@ export default {
   },
 
   methods: {
+    // 金额展示统一走 utils/format.js
+    moneyText(v) { return fmtMoney(v); },
+    amountText(v) { return fmtAmount(v); },
+    signedAmount(v) { const n = Math.round(Number(v) || 0); return (n > 0 ? '+' : '') + fmtAmount(n); },
+
     logError(e, ctx) {
 				try {
 					errorLog.logError(e, ctx);
@@ -1196,8 +1202,7 @@ export default {
                 return cleanedBox;
               });
               const now = new Date();
-              const pad = n => (n < 10 ? '0' + n : '' + n);
-              const localUpdateTime = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+              const localUpdateTime = fmtDateTime(now);
               uni.setStorageSync('arknightsData', cleanedData);
               uni.setStorageSync('localUpdateTime', localUpdateTime);
               uni.hideLoading();
@@ -1898,7 +1903,7 @@ export default {
         shareText += `欧非度: 暂无有效记录\n`;
       }
       const totalNet = this.pnlTotalNet;
-      shareText += `累计盈亏: ${totalNet >= 0 ? '+' : ''}${totalNet} 元（投入${this.pnlTotal.cost}/回款${this.pnlTotal.gain}）\n\n`;
+      shareText += `累计盈亏: ${this.signedAmount(totalNet)}（投入${this.amountText(this.pnlTotal.cost)}/回款${this.amountText(this.pnlTotal.gain)}）\n\n`;
       shareText += '最近5次抽卡记录:\n';
       const recentRecords = this.gachaHistory.slice(0, 5);
       recentRecords.forEach((record, index) => {
@@ -1919,13 +1924,7 @@ export default {
     },
 
     formatTime(date) {
-      const year = date.getFullYear();
-      const month = (date.getMonth() + 1).toString().padStart(2, '0');
-      const day = date.getDate().toString().padStart(2, '0');
-      const hours = date.getHours().toString().padStart(2, '0');
-      const minutes = date.getMinutes().toString().padStart(2, '0');
-      const seconds = date.getSeconds().toString().padStart(2, '0');
-      return `${year}年${month}月${day}日 ${hours}:${minutes}:${seconds}`;
+      return fmtDateTimeSec(date);
     },
 
     // 获取盒子的所有干员，并保留原始 market_price 对象
@@ -1983,10 +1982,7 @@ export default {
     // ---------- 对战模式方法 ----------
     // ---------- 盈亏系统 ----------
     getTodayStr() {
-      const d = new Date();
-      const m = (d.getMonth() + 1).toString().padStart(2, '0');
-      const day = d.getDate().toString().padStart(2, '0');
-      return `${d.getFullYear()}-${m}-${day}`;
+      return fmtDate(new Date());
     },
     loadPnl() {
       const rec = uni.getStorageSync('gacha_pnl_daily');
@@ -3094,16 +3090,13 @@ export default {
   animation: ringPulse 1.8s ease-in-out infinite;
 }
 .card-stage.elite-one .card-rarity-ring {
-  background: radial-gradient(circle, rgba(102, 126, 234, 0.35) 0%, transparent 70%);
-  box-shadow: 0 0 40rpx rgba(102, 126, 234, 0.25);
+  border: 2rpx solid rgba(102, 126, 234, 0.35);
 }
 .card-stage.elite-two .card-rarity-ring {
-  background: radial-gradient(circle, rgba(245, 87, 108, 0.4) 0%, transparent 70%);
-  box-shadow: 0 0 50rpx rgba(245, 87, 108, 0.35);
+  border: 2rpx solid rgba(245, 87, 108, 0.4);
 }
 .card-stage.is-hot.is-revealed .card-rarity-ring {
-  background: radial-gradient(circle, rgba(255, 180, 50, 0.45) 0%, transparent 70%);
-  box-shadow: 0 0 56rpx rgba(255, 160, 40, 0.4);
+  border: 2rpx solid rgba(255, 160, 40, 0.55);
 }
 @keyframes ringPulse {
   0%, 100% { transform: scale(1); opacity: 0.85; }
@@ -3339,14 +3332,13 @@ export default {
 }
 .hot-tag {
   display: inline-block;
-  background: linear-gradient(135deg, #ffb020 0%, #ff6a00 100%);
+  background: #f97316;
   color: #fff;
   font-size: 20rpx;
   font-weight: 600;
   padding: 6rpx 14rpx;
   border-radius: 20rpx;
   margin-top: 10rpx;
-  box-shadow: 0 4rpx 10rpx rgba(255, 120, 0, 0.35);
   animation: hotBounce 0.7s 0.22s ease both;
 }
 @keyframes hotBounce {
@@ -3829,10 +3821,10 @@ export default {
   transition: all 0.25s ease;
 }
 .mode-seg-item.active {
-  background: linear-gradient(135deg, #409EFF 0%, #2b6cb0 100%);
-  color: #fff;
+  /* 选中态浅底深色，不抢主按钮的实心蓝 */
+  background: #e8f3ff;
+  color: #2b6cb0;
   font-weight: bold;
-  box-shadow: 0 4rpx 12rpx rgba(64, 158, 255, 0.35);
 }
 
 /* 盈亏展示信息区（紧凑版） */
@@ -3910,15 +3902,14 @@ export default {
 }
 /* 混池十连按钮 - 金色渐变 */
 .gacha-ten-btn {
-  background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%) !important;
-  color: #fff !important;
+  /* 次要操作：浅底深字，不抢主抽卡按钮 */
+  background: #fff7e6 !important;
+  color: #b45309 !important;
+  border: 1rpx solid #f5c26b;
   font-weight: bold !important;
-  text-shadow: 0 1rpx 2rpx rgba(0, 0, 0, 0.3);
-  box-shadow: 0 4rpx 15rpx rgba(255, 165, 0, 0.4);
 }
 .gacha-ten-btn:active {
-  background: linear-gradient(135deg, #FFC107 0%, #FF9800 100%) !important;
-  box-shadow: 0 2rpx 10rpx rgba(255, 165, 0, 0.3);
+  background: #fdecc8 !important;
 }
 
 /* 十连模态框 */

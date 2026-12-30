@@ -85,7 +85,6 @@
 
       <!-- 摊开的白礼盒：单领/赠品不做盲抽，没有「盒里挑一格」这回事 -->
       <view class="hero" :style="boxThemeStyle" v-if="!unsupported && !isGift">
-        <view class="hero-glow"></view>
         <view class="hero-box">
           <view class="hb-lid"></view>
           <view class="hb-face">
@@ -132,7 +131,7 @@
     <view class="gn-gift" v-else-if="scene === 'gift'">
       <view class="gn-gift">
         <view class="gf-hud" :style="{ top: (sbh + 12) + 'px' }">
-          <view class="hud-btn" @click="closeGift">✕</view>
+          <view class="hud-btn" @click="closeGift"><ak-icon name="close" size="15px" tone="white" /></view>
           <text class="hud-mid">{{ curBox ? '#' + curBox.id : '' }} · 单领/赠品</text>
           <text class="hud-count">{{ giftPool.length }} 张</text>
         </view>
@@ -225,7 +224,7 @@
             <view class="cv-info">
               <text class="cv-name">{{ giftCard.name }}</text>
               <text class="cv-meta">{{ giftCard.elite === 2 ? '精二' : '精一' }} · {{ giftCard.boxId }} · {{ giftCard.code }}</text>
-              <text class="cv-price">{{ giftCard.price ? '参考市价 ¥' + giftCard.price : '参考市价 —' }}</text>
+              <text class="cv-price">参考市价 {{ moneyText(giftCard.price) }}</text>
               <view class="cv-report" @click="openStyleFeedbackOf(giftCard.name)">
                 <text class="cv-report-t">干员样式有误？点我反馈</text>
               </view>
@@ -242,7 +241,7 @@
               @click.stop="giftNext"
             >›</view>
           </view>
-          <text class="cv-close" @click="giftIdx = -1">✕</text>
+          <view class="cv-close" @click="giftIdx = -1"><ak-icon name="close" size="16px" tone="white" /></view>
         </view>
       </view>
     </view>
@@ -250,10 +249,10 @@
     <!-- ==================== 拆卡舞台 ==================== -->
     <view class="gn-stage" :class="{ 'stage-flash': flash }" :style="boxThemeStyle" v-else>
       <view class="stage-hud" :style="{ top: (sbh + 12) + 'px' }">
-        <view class="hud-btn" @click="closeStage">✕</view>
+        <view class="hud-btn" @click="closeStage"><ak-icon name="close" size="15px" tone="white" /></view>
         <text class="hud-mid">{{ hudText }}</text>
         <text class="hud-count">{{ remainLabel }}</text>
-        <view class="hud-btn hud-sfx" :class="{ off: !sfxOn }" @click="toggleSfx">♪</view>
+        <view class="hud-btn hud-sfx" :class="{ off: !sfxOn }" @click="toggleSfx"><ak-icon name="music" size="15px" tone="white" /></view>
       </view>
 
       <!-- 盒内一览：固定位置（按盒内干员顺序，不按洗牌顺序），翻面完成后把抽走的划线置灰；可折叠 -->
@@ -466,7 +465,7 @@
           <text class="rs-meta">{{ card.elite === 2 ? '精二' : '精一' }} · {{ card.boxId }} · {{ card.code }}</text>
         </view>
         <view class="rs-right">
-          <text class="rs-price">{{ card.price ? '¥' + card.price : '—' }}</text>
+          <text class="rs-price">{{ moneyText(card.price) }}</text>
           <text class="rs-note">参考市价</text>
         </view>
         <view class="rs-actions">
@@ -485,7 +484,7 @@
     <view v-if="sheetBox" class="sheet sheet-tall">
       <view class="sheet-head">
         <text class="sheet-title">选择盒号<text class="sheet-title-sub">还能开 {{ openBoxCount }} 盒</text></text>
-        <text class="sheet-close" @click="sheetBox = false">✕</text>
+        <view class="sheet-close" @click="sheetBox = false"><ak-icon name="close" size="30" /></view>
       </view>
       <view class="sheet-search">
         <input class="sheet-input" v-model="kw" placeholder="搜索盒号 / 干员名" />
@@ -506,7 +505,7 @@
     <view v-if="sheetHist" class="sheet sheet-tall">
       <view class="sheet-head">
         <text class="sheet-title">抽卡记录<text class="sheet-title-sub">点一条看卡面</text></text>
-        <text class="sheet-close" @click="sheetHist = false">✕</text>
+        <view class="sheet-close" @click="sheetHist = false"><ak-icon name="close" size="30" /></view>
       </view>
       <view class="hist-stats">
         <view class="hstat"><b>{{ hist.length }}</b><text>总抽数</text></view>
@@ -597,7 +596,7 @@
         <view class="cv-info">
           <text class="cv-name">{{ viewCard.name }}</text>
           <text class="cv-meta">{{ viewCard.elite === 2 ? '精二' : '精一' }} · {{ viewCard.boxId || '—' }}<text v-if="viewCard.code"> · {{ viewCard.code }}</text></text>
-          <text class="cv-price" v-if="!previewOn">{{ viewCard.price ? '参考市价 ¥' + viewCard.price : '参考市价 —' }}</text>
+          <text class="cv-price" v-if="!previewOn">参考市价 {{ moneyText(viewCard.price) }}</text>
 
           <!-- 预览：精一/精二切换 → 免责说明 → 去抽一发 -->
           <view class="pv-bar" v-if="previewOn">
@@ -642,7 +641,7 @@
           @click.stop="previewNext"
         >›</view>
       </view>
-      <text class="cv-close" @click="closeCard">✕</text>
+      <view class="cv-close" @click="closeCard"><ak-icon name="close" size="16px" tone="white" /></view>
     </view>
 
     <!-- ==================== 一键端剩余盒：按随机抽出顺序列出 ==================== -->
@@ -651,7 +650,7 @@
         <view class="gn-rest-head">
           <text class="gn-rest-title">一键端盒 · 共 {{ restResult.length }} 张</text>
           <text class="gn-rest-sub">按随机抽出顺序列出</text>
-          <text class="gn-rest-close" @click="restOpen = false">✕</text>
+          <view class="gn-rest-close" @click="restOpen = false"><ak-icon name="close" size="32" /></view>
         </view>
         <scroll-view class="gn-rest-list" scroll-y>
           <view v-for="(r, i) in restResult" :key="i" class="gn-rest-row">
@@ -661,7 +660,7 @@
               <text class="gn-rest-name">{{ r.name }}</text>
               <text class="gn-rest-meta">{{ r.elite === 2 ? '精二' : '精一' }} · {{ r.code }}</text>
             </view>
-            <text class="gn-rest-price">{{ r.price ? '¥' + r.price : '—' }}</text>
+            <text class="gn-rest-price">{{ moneyText(r.price) }}</text>
           </view>
         </scroll-view>
         <view class="gn-rest-btn" @click="restOpen = false"><text>知道了</text></view>
@@ -674,6 +673,7 @@
 
 <script>
 import artMap from './gacha-art.js';
+import { fmtMoney, fmtMonthDayTime } from "@/utils/format.js";
 import * as sfx from '@/utils/gachaSfx.js';
 import { referencePrice } from '@/utils/marketPrice.js';
 import { isEnabled as isBoxSyncEnabled } from '@/utils/boxDataSync.js';
@@ -1292,6 +1292,9 @@ export default {
   },
 
   methods: {
+    // 金额展示统一走 utils/format.js（¥ + 取整，缺价显示 —）
+    moneyText(v) { return fmtMoney(v); },
+
     /* ---------- 鼠标手势（仅 PC 壳内生效，等价触摸事件，不影响安卓 / 小程序） ---------- */
     pointerOf(e) {
       const t = (e && e.touches && e.touches[0])
@@ -2048,7 +2051,7 @@ export default {
         name: c.name,
         elite: c.elite,
         boxId: c.boxId,
-        time: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'),
+        time: fmtMonthDayTime(d),
         // 记录里能回看卡面：图 / 编码 / 市价都存下来，之后数据换了也不影响旧记录
         art: c.art || '',
         code: c.code || '',
@@ -2274,7 +2277,7 @@ export default {
       }
       if (this.preKey && preload.artsReadyFor(this.preKey)) {
         const at = st.at ? new Date(st.at) : null;
-        const when = at ? (at.getMonth() + 1) + '/' + at.getDate() + ' ' + at.getHours() + ':' + String(at.getMinutes()).padStart(2, '0') : '';
+        const when = at ? fmtMonthDayTime(at) : '';
         this.preNote = '本盒立绘已预载 ' + st.imgs + ' 张' + (when ? ' · ' + when : '') + ' · 换盒号需要重新预载';
         return;
       }

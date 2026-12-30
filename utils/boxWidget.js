@@ -15,6 +15,7 @@
  */
 
 import { elite2Url } from './eliteAvatar.js'
+import { fmtDate, fmtDateTimeSec } from './format.js'
 
 // #ifdef APP-PLUS
 import * as boxWidgetNative from '@/uni_modules/ak-box-widget'
@@ -166,7 +167,7 @@ function readBoxes() {
  * 为什么不能复用上面那份 items：抽卡要照搬页面的逻辑，必须拿到三个字段，
  * 而现有盒号 payload 里一个都没有 ——
  *   t      Box_type        分类筛选 / 混池过滤 / 「整盒无精二」判定
- *   e1/e2  market_price    ELITE1 / ELITE2 市价：￥25/抽 的盈亏与卡面价格
+ *   e1/e2  market_price    ELITE1 / ELITE2 市价：¥25/抽 的盈亏与卡面价格
  *   h      hotcharacter    热门（欧非度统计）
  * 另外 items 被 MAX_ITEMS / MAX_CHARS 截断过，这里必须全量。
  *
@@ -580,17 +581,12 @@ let _draining = false
 
 /** yyyy-MM-dd，与页面 getTodayStr() 一致 */
 function todayStr() {
-	const d = new Date()
-	const m = pad2(d.getMonth() + 1)
-	const day = pad2(d.getDate())
-	return d.getFullYear() + '-' + m + '-' + day
+	return fmtDate(new Date())
 }
 
 /** YYYY年MM月DD日 HH:mm:ss，与页面 formatTime() 一致 */
 function formatTime(ts) {
-	const d = new Date(ts)
-	return d.getFullYear() + '年' + pad2(d.getMonth() + 1) + '月' + pad2(d.getDate()) + '日 ' +
-		pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds())
+	return fmtDateTimeSec(ts)
 }
 
 /**

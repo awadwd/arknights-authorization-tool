@@ -48,7 +48,7 @@
 						:src="current.cover"
 						mode="aspectFill"
 					></image>
-					<text v-else class="ak-mb-cover-ph">♪</text>
+					<view v-else class="ak-mb-cover-ph"><ak-icon name="music" size="34" /></view>
 				</view>
 				<view class="ak-mb-meta" @click="toggleList">
 					<text class="ak-mb-name">{{ current ? pretty(current) : '塞壬唱片 · 纯音乐' }}</text>
